@@ -226,6 +226,7 @@ export function openSession(day, date = ymd(), { key = null, fresh = false, auto
     ...draftFood(resume, existing),
   };
   returnFocus = document.activeElement;
+  sessionStorage.setItem('gymOpenSession',s.key);
   renderSession(resume);
   $('session').inert = false;
   $('session').hidden = false;
@@ -339,15 +340,15 @@ function setLabel(e, r) {
 }
 
 function setRow(e, r, w, reps, done, warmup = false, data = {}) {
-  const label = (warmup ? 'W·' : '') + (data?.setup ? data.setup.side || String(r+1) : setLabel(e,r));
+  const label = (warmup ? 'W·' : '') + (data?.setup?.side ? data.setup.side + (Math.floor(r/2)+1) : setLabel(e,r));
   const setup = !warmup && (data?.setup || (!s.existing && e.attachment ? {attachment:e.attachment,unilateral:!!e.unilateral,...(e.unilateral ? {side:r%2?'R':'L'} : {})} : null));
   const last = !warmup && !s.preview && comparableRows(state.logs,{...e,...setup}).at(-1);
   const clock = data?.clock;
   return html`<tr data-note="${data?.note || ''}" data-has-note="${data?.note !== undefined ? '1' : ''}" data-setup="${setup ? JSON.stringify(setup) : ''}" data-auto="${data?.auto ? '1' : ''}" class="set-row${done ? ' done' : ''}"${warmup ? html` data-warmup="true"` : ''}>
-    <td class="set-label">
-    ${!s.preview && !warmup ? html`<details class="set-tools"><summary aria-label="Adjust set ${label}">${label}</summary>
+    <td>
+    ${!s.preview && !warmup ? html`<details class="set-tools"><summary aria-label="Adjust set ${label}"><span class="set-label">${label}</span></summary>
       <div class="set-adjustments">${['w','r'].map(field => html`<span>${field === 'w' ? 'kg' : isSecondsTarget(e.target) ? 's' : 'reps'} <button type="button" data-step="${field}" aria-label="Decrease ${field==='w'?'weight':'count'}" data-dir="-1">−</button><button type="button" data-step="${field}" aria-label="Increase ${field==='w'?'weight':'count'}" data-dir="1">+</button></span>`)}</div>
-    </details>` : label}
+    </details>` : html`<span class="set-label">${label}</span>`}
     </td>
     <td><input class="w" type="number" inputmode="decimal" step="any" min="0" value="${w}" placeholder="kg" aria-label="${exerciseDisplayName(e.name)}, set ${label}, weight in kg${e.unilateral ? ' per side' : ''}">${last ? html`<button type="button" class="link-btn copy-last" data-copy-last data-weight="${last.w}" data-count="${last.r}" aria-label="Copy last set, ${last.w || 0} kg and ${last.r} ${isSecondsTarget(e.target) ? 'seconds' : 'reps'}">↶ ${last.w ? last.w + ' kg × ' : ''}${last.r}${isSecondsTarget(e.target) ? ' s' : ''}</button>` : ''}</td>
     <td><input class="r" type="number" inputmode="numeric" step="1" min="0" value="${reps}" placeholder="${isSecondsTarget(e.target) ? 'sec' : 'reps'}" aria-label="${exerciseDisplayName(e.name)}, set ${label}, ${isSecondsTarget(e.target) ? 'seconds' : 'reps'}">
@@ -604,6 +605,7 @@ function setBackgroundInert(on) {
 
 function closeSession(fromBack) {
   if (!s) return;
+  sessionStorage.setItem('gymOpenSession','');
   s = null;
   clearInterval(tickTimer);
   unlockScreen();

@@ -69,8 +69,8 @@ test('ranked bodygraph opens muscle and exercise history, with real ranks and ke
   await page.locator('[data-rank-muscle=chest] [data-strength-lift]').click();
   await expect(page.locator('.strength-detail')).toContainText('Barbell Bench Press');
   await expect(page.locator('.strength-detail')).toContainText('101.3');
-  const firstPoint = page.locator('.strength-detail [data-chart-point]').first(); await firstPoint.focus(); await page.keyboard.press('Enter');
-  await expect(page.locator('.strength-detail [data-chart-selection-output]')).toContainText('84 kg');
+  const firstPoint = page.locator('.strength-detail [data-chart-point]:not([data-lift-timeline] *)').first(); await firstPoint.focus(); await page.keyboard.press('Enter');
+  await expect(page.locator('.strength-detail [data-chart-selection-output]:not([data-lift-timeline] *)')).toContainText('84 kg');
   await sheetAction(page, 'Done');
   await page.locator('[data-stats-tab=analytics]').click(); await expect(page.locator('#weightInput')).toBeVisible();
   await page.locator('#strengthSearch').fill('Meow'); await expect(page.locator('.strength-lift-list [data-strength-lift]')).toHaveCount(1);

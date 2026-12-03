@@ -22,9 +22,9 @@ test('plan a workout, log it, and see it in calendar and stats', async ({ page }
   await expect(session.locator('.ex-card').nth(1).locator('.set-label').first()).toHaveText('L1');
   await expect(session.locator('#sessionMain')).toHaveText('Finish workout');
   const bench = session.locator('.ex-card').first();
-  await bench.locator('.w').first().fill('62.5');
-  await bench.locator('.r').first().fill('8');
-  await bench.locator('.check').first().click();
+  await bench.locator('.work-sets .w').first().fill('62.5');
+  await bench.locator('.work-sets .r').first().fill('8');
+  await bench.locator('.work-sets .check').first().click();
   await expect(page.locator('#restBar')).toBeVisible();
   await expect(bench.locator('.ex-count [aria-hidden]')).toHaveText('1/2');
   await session.getByRole('button', { name: 'Finish workout' }).click();
@@ -56,15 +56,15 @@ test('an unfinished workout survives closing and reopening', async ({ page }) =>
   await tab(page, 'today');
   await startTodayWorkout(page);
   await expect(page.locator('#sessionMain')).toHaveText('Finish workout');
-  await page.locator('#session .w').first().fill('100');
-  await page.locator('#session .r').first().fill('8');
-  await page.locator('#session .check').first().click();
-  await expect(page.locator('#session .d').first()).toBeChecked();
+  await page.locator('#session .work-sets .w').first().fill('100');
+  await page.locator('#session .work-sets .r').first().fill('8');
+  await page.locator('#session .work-sets .check').first().click();
+  await expect(page.locator('#session .work-sets .d').first()).toBeChecked();
   await expect(page.locator('#session .ex-count [aria-hidden]').first()).toHaveText('1/2');
   await page.goBack();
   await expect(page.locator('#activeBar')).toBeVisible();
   await page.locator('#activeBar button').click();
-  await expect(page.locator('#session .w').first()).toHaveValue('100');
+  await expect(page.locator('#session .work-sets .w').first()).toHaveValue('100');
   await expect(page.locator('#session .ex-count [aria-hidden]').first()).toHaveText('1/2');
   // The phone's back gesture closes the workout instead of leaving the app.
   await page.goBack();

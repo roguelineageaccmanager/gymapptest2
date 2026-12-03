@@ -479,7 +479,7 @@ test('view, confirmed start and cancel keep workout history safe', async ({ page
   await expect(page.locator('#sessionList')).toContainText('Dips');
   await expect(page.locator('#sessionMain')).toHaveText('Start workout');
   expect(await page.evaluate(() => localStorage.getItem('gymActive'))).toBeNull();
-  await expect(page.locator('#session .d').first()).toBeDisabled();
+  await expect(page.locator('#session .work-sets .d').first()).toBeDisabled();
   await expect(page.locator('#sessionCancel')).toBeHidden();
   await page.goBack();
   await expect(page.locator('#toast.show').filter({ hasText: 'Workout kept' })).toHaveCount(0);
@@ -488,14 +488,14 @@ test('view, confirmed start and cancel keep workout history safe', async ({ page
   await page.locator('#sessionMain').click();
   await sheetAction(page, 'Cancel');
   await expect(page.locator('#sessionMain')).toHaveText('Start workout');
-  await expect(page.locator('#session .d').first()).toBeDisabled();
+  await expect(page.locator('#session .work-sets .d').first()).toBeDisabled();
   await expect(page.locator('#sessionCancel')).toBeHidden();
   await page.locator('#sessionMain').click();
   await sheetAction(page, 'Start workout');
   await expect(page.locator('#sessionMain')).toHaveText('Finish workout');
-  await expect(page.locator('#session .d').first()).toBeEnabled();
+  await expect(page.locator('#session .work-sets .d').first()).toBeEnabled();
   await expect(page.locator('#sessionCancel')).toBeVisible();
-  await page.locator('#session .check').first().click();
+  await page.locator('#session .work-sets .check').first().click();
   const before = await page.evaluate(() => ({ active: localStorage.getItem('gymActive'), logs: localStorage.getItem('gymLogs') }));
   await page.locator('#sessionCancel').click();
   await sheetAction(page, 'Keep workout');
@@ -509,7 +509,7 @@ test('view, confirmed start and cancel keep workout history safe', async ({ page
   expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('gymDrafts') || '{}')))).toEqual(['unrelated']);
   await page.locator('#startToday').click();
   await expect(page.locator('#sessionMain')).toHaveText('Start workout');
-  await expect(page.locator('#session .d').first()).not.toBeChecked();
+  await expect(page.locator('#session .work-sets .d').first()).not.toBeChecked();
 });
 
 test('future previews cannot change drafts or a running workout; today starts after confirmation', async ({ page }) => {
@@ -1014,7 +1014,7 @@ test('Settings patch notes open with saved colors and previous release details',
   await open(page); await page.locator('.page.active [data-open-settings]').click();
   await page.locator('[data-patch-notes]').click();
   await expect(page.locator('.patch-notes-sheet')).toContainText('v4.0.1');
-  await expect(page.locator('.release-notes').first()).toContainText('Weekly plan changes preserve earlier rest days and streaks');
+  await expect(page.locator('details.release-notes').filter({has:page.getByText('v4.9.11',{exact:true})})).toContainText('Weekly plan changes preserve earlier rest days and streaks');
   await expect(page.locator('details.release-notes').filter({has:page.locator('summary',{hasText:'v4.9.9'})})).toContainText('smaller circles and checkmarks');
   await expect(page.locator('details.release-notes').filter({has:page.locator('summary',{hasText:'v4.8.7'})})).toContainText('Quick workout option has been removed');
   await expect(page.locator('details.release-notes').filter({has:page.locator('summary',{hasText:'v4.8.6'})})).toContainText('Exercise search prioritizes names and aliases');

@@ -28,8 +28,8 @@ test('choose a movement, cable, one arm and cuff; switch equipment without touch
  await row.locator('[data-field=note]').fill('Pulley low');await row.locator('[data-field=note]').press('Tab');
  await row.locator('[data-field=warmup]').check();
  await page.goBack();await scheduleToday(page,'Equipment test');await tab(page,'today');await startTodayWorkout(page);
- const card=page.locator('#session .ex-card');await expect(card.locator('h3')).toContainText('Wrist cuff');
- for(let i=0;i<2;i++){await card.locator('.set-row:not(.warmup-row) .w').nth(i).fill('10');await card.locator('.set-row:not(.warmup-row) .r').nth(i).fill('8');await card.locator('.set-row:not(.warmup-row) .check').nth(i).click();}
+ const card=page.locator('#session .ex-card');await expect(card.locator('.ex-meta')).toContainText('Wrist cuff');
+ for(let i=0;i<2;i++){await card.locator('.work-sets .set-row .w').nth(i).fill('10');await card.locator('.work-sets .set-row .r').nth(i).fill('8');await card.locator('.work-sets .set-row .check').nth(i).click();}
  await page.getByRole('button',{name:'Finish workout',exact:true}).click();await sheetAction(page,'Save workout');
  const logs=await page.evaluate(()=>localStorage.getItem('gymLogs'));
  expect(Object.values(JSON.parse(logs))[0][0].exercises[0]).toMatchObject({name:'Single-Arm Cable Lateral Raises',attachment:'cuff',unilateral:true});
