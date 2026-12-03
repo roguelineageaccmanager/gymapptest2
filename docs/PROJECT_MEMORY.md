@@ -1162,3 +1162,4 @@ Last updated: 2026-10-27 (Europe/Vienna).
 ### Plan polish for v5.0.1
 
 - Before publication, the owner requested a more compact Plan list and consistent control sizes in exercise details. Numbered drag grips sit directly on the row, target units are consistent, and long titles wrap. The editor uses 44 px controls, a plain star and a lower-emphasis Remove exercise action.
+- Removed the separate Done action before release. The routine name returns to the list and restores focus. Device and browser Back also return to the list.

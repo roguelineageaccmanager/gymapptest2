@@ -2300,6 +2300,7 @@ html:root .confirmation-sheet .sheet-actions .btn-primary { background: var(--se
 .plan-exercise-open .chev { flex: none; color: var(--muted); }
 .plan-exercise-open .chev .icon { width: 16px; height: 16px; }
 .plan-exercise-top { margin-bottom: 10px; }
+.plan-exercise-top .plan-routine-return { display: block; min-height: 32px; padding: 3px 8px 3px 0; font-size: 13px; }
 .plan-exercise-top h1 { font-size: clamp(22px, 5vw, 27px); }
 .plan-exercise-detail { padding: 10px 14px 12px; }
 .plan-exercise-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

@@ -102,8 +102,9 @@ function exerciseEditorView(e) {
   if (attachment) setupFields.push(!sideChoice && !grip ? html`<div class="setup-attachment">${attachment}</div>` : attachment);
 
   return html`<header class="top editor-top plan-exercise-top" data-view="exercise"><div class="grow">
-      <small class="muted">${editing}</small><h1 class="h1-sm" tabindex="-1">${name}</h1>
-    </div><button type="button" class="btn btn-soft btn-sm" data-close-exercise>Done</button></header>
+      <button type="button" class="link-btn plan-routine-return" data-close-exercise aria-label="Back to ${editing}">${editing}</button>
+      <h1 class="h1-sm" tabindex="-1">${name}</h1>
+    </div></header>
     <section class="ex-edit plan-exercise-detail" data-ex="${e.name}" data-key="exercise-detail">
     <div class="plan-exercise-detail-head">
       <p class="muted small">${catalogueRegionLabels(e).join(' / ')}</p>

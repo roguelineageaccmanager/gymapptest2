@@ -124,7 +124,8 @@ test('Plan editors, Settings and Diet details have entrance motion when enabled'
   expect(exerciseArrived).toBe(true);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect.poll(() => plan.locator('.plan-exercise-detail').evaluate(element => element.getAnimations().length)).toBe(0);
-  await plan.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(plan.getByRole('button', { name: 'Done', exact: true })).toHaveCount(0);
+  await plan.getByRole('button', { name: 'Back to Push' }).click();
   await expect(plan.locator('[data-open-exercise]')).toBeFocused();
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await tab(page, 'diet');
