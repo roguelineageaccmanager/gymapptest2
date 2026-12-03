@@ -56,13 +56,13 @@ it.each([
   const logged={name,target:'10',sets:[{w:'65',r:'10',done:true}]};
   const stats=strengthStats({[date]:[{day:'Upper',exercises:[logged]},{day:'Upper',exercises:[logged]}]},[],
     {Upper:[logged]},date,{0:'Upper'});
-  const rank = {name:'Emerald 4',score:520,lp:80,calibration:'estimated',fixedReferenceKg:50};
+  const rank = {name:'Diamond 4',score:604,lp:16,calibration:'estimated',fixedReferenceKg:43};
   expect(rankSet(name,65,10)).toMatchObject(rank);
-  expect(rankSet(name,65,12)).toMatchObject({name:'Emerald 3',score:546});
+  expect(rankSet(name,65,12)).toMatchObject({name:'Diamond 3',score:634,lp:36});
   expect(stats.exercises[0]).toMatchObject({name,best:65,sets:2,rank});
   expect(bodyRegions(stats).find(region=>region.id===stats.exercises[0].muscle))
     .toMatchObject({training:false,confirmedRank:rank});
-  expect(stats.overall.score).toBe(520);
-  expect(sharedRankSnapshot(stats).exercises).toEqual([expect.objectContaining({name,score:520})]);
+  expect(stats.overall.score).toBe(604);
+  expect(sharedRankSnapshot(stats).exercises).toEqual([expect.objectContaining({name,score:604})]);
   expect(stats.exercises[0].points[0]).toMatchObject({date,w:86.7});
 });

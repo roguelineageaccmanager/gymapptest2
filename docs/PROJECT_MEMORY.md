@@ -1136,4 +1136,4 @@ Last updated: 2026-10-27 (Europe/Vienna).
 
 - Two isolated Chromium clients ran the normal sync client against disposable PostgreSQL and PostgREST with synthetic identities. Repeated sync preserved mixed-setup curl PRs, sets and notes. The split RPC exposed the note to the owner and an accepted friend and returned no rows for an unrelated account. Native Android lock/restart coverage is defined in tests/android/app.spec.js and still needs an attached device.
 
-- Selectorized Abdominal Crunch and Seated Lumbar Extension share a 50 kg estimated game reference. Both score Emerald 4 with 80 LP at 65 kg × 10 and use their existing history.
+- Selectorized Abdominal Crunch and Seated Lumbar Extension share a 43 kg estimated game reference. Both score Diamond 4 with 16 LP at 65 kg × 10 and use their existing history.

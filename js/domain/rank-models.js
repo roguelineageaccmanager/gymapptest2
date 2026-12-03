@@ -66,7 +66,7 @@ export function catalogueRankModel(entry) {
   if(benchmark)use(benchmark.reference,'observed-relative-reference');
   // These two selectorized movements share an estimated in-game reference.
   if (['seated lumbar extension machine','abdominal crunch machine'].includes(name)) {
-    use(50 / RANK_REFERENCE_BODYWEIGHT, 'trunk-machine-reference');
+    use(43 / RANK_REFERENCE_BODYWEIGHT, 'trunk-machine-reference');
   }
   const fixedReferenceKg = +(reference * RANK_REFERENCE_BODYWEIGHT).toFixed(4);
   return { muscle, reference, fixedReferenceKg, mode:bodyweight ? 'bodyweight' : 'load',
