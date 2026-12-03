@@ -104,7 +104,7 @@ function exerciseRow(lift) {
   const count = countLabel(workingRounds(lift), 'working set');
   const summary = best ? `${best.w} ${side ? 'kg/side' : 'kg'} × ${best.r} · ${side || fmtShort(best.date)}`
     : lift.timedSets ? `${lift.bestSeconds} s best · ${count}` : lift.sets ? count : 'Ready to train';
-  return html`<button type="button" class="rank-exercise" data-key="${rankSetupKey(lift)}" data-strength-key="${rankSetupKey(lift)}" data-strength-lift="${lift.name}" data-strength-setup="${lift.attachment||''}" data-rank-color="${color(rank)}">${rankBadge(rank, 'mini')}<span><b>${exerciseDisplayName(lift.name)}${lift.attachment?' · '+attachmentLabel(lift):''}</b><small>${summary}</small></span><span class="rank-exercise-result"><b>${rank?.name || (movement(lift.name).reason==='uncalibrated-stack' ? 'Rank unavailable' : 'History only')}</b><small>${rank ? lpLabel(rank, liftRankType(lift)) : 'View history'}</small></span>${icons.chevron}</button>`;
+  return html`<button type="button" class="rank-exercise" data-key="${rankSetupKey(lift)}" data-strength-key="${rankSetupKey(lift)}" data-strength-lift="${lift.name}" data-strength-setup="${lift.attachment||''}" data-rank-color="${color(rank)}">${rankBadge(rank, 'mini')}<span><b>${exerciseDisplayName(lift.name)}${lift.attachment?' · '+attachmentLabel(lift):''}</b><small>${summary}</small></span><span class="rank-exercise-result"><b>${rank?.name || 'History only'}</b><small>${rank ? lpLabel(rank, liftRankType(lift)) : 'View history'}</small></span>${icons.chevron}</button>`;
 }
 export function bodygraphPanel(stats) {
   stats = { ...stats, muscles: bodyRegions(stats) };
@@ -147,11 +147,6 @@ export function showHiddenStatsExercises() {
 }
 
 function unrankedReason(lift, onlyTimed) {
-  if (movement(lift.name).reason === 'uncalibrated-stack') {
-    return lift.trainingRank
-      ? 'Training LP increases on each day you complete a working set. This machine has no calibrated strength scale.'
-      : 'This machine has no calibrated strength scale. Add it to your weekly split to earn Training LP.';
-  }
   if (!lift.active) return 'Add this exact setup to a routine assigned to your weekly plan to earn LP.';
   if (!lift.trainingDays) return 'Complete a working set with the setup in your split to start earning LP.';
   if (onlyTimed || !movement(lift.name, state.workouts).reference) return 'Training LP advances each day you complete a working set of this exercise.';
@@ -182,7 +177,7 @@ function rankWorkout(lift, best, rank) {
 export function liftRankHeading(lift) {
   const rank = liftDisplayRank(lift);
   const estimate = lift.estimatedBestSet;
-  return html`<div class="lift-rank-heading" data-rank-color="${color(rank)}">${rankBadge(rank, 'large')}<div><span class="eyebrow">${estimate ? 'ESTIMATED STRENGTH' : lift.rank ? 'STRENGTH RANK' : lift.trainingRank ? 'TRAINING RANK' : 'EXERCISE HISTORY'}</span><h3>${rank?.name || (movement(lift.name).reason==='uncalibrated-stack' ? 'Rank unavailable' : 'History only')}</h3>${rank ? html`<b>${lpLabel(rank, liftRankType(lift))}</b>` : ''}</div></div>
+  return html`<div class="lift-rank-heading" data-rank-color="${color(rank)}">${rankBadge(rank, 'large')}<div><span class="eyebrow">${estimate ? 'ESTIMATED STRENGTH' : lift.rank ? 'STRENGTH RANK' : lift.trainingRank ? 'TRAINING RANK' : 'EXERCISE HISTORY'}</span><h3>${rank?.name || 'History only'}</h3>${rank ? html`<b>${lpLabel(rank, liftRankType(lift))}</b>` : ''}</div></div>
     ${rank ? rankMeter(rank) : ''}`;
 }
 

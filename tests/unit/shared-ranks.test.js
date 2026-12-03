@@ -6,7 +6,7 @@ const logs={'2026-01-02':[{exercises:[{name:'Single-Arm Plate-Loaded Row',target
 const weights=[{date:'2026-01-01',weight:80}];
 it('shares the exact qualifying ranks and regional body graph without logs or private body weight',()=>{
  const stats=strengthStats(logs,weights),snapshot=sharedRankSnapshot(stats),back=sharedRankStats(snapshot);
- expect(back.exercises.map(e=>e.name)).not.toContain('Abdominal Crunch Machine');expect(back.exercises).toHaveLength(2);expect(back.overall.score).toBe(stats.overall.score);
+ expect(back.exercises.map(e=>e.name)).toContain('Abdominal Crunch Machine');expect(back.exercises).toHaveLength(3);expect(back.overall.score).toBe(stats.overall.score);
  expect(bodyRegions(back).map(m=>[m.id,m.confirmedRank?.score])).toEqual(bodyRegions(stats).map(m=>[m.id,m.confirmedRank?.score]));
  const row=snapshot.exercises.find(e=>e.name==='Single-Arm Plate-Loaded Row');
  expect(row).toMatchObject({w:25,r:8,paired:true,score:rankSet('Single-Arm Plate-Loaded Row',25,8,80).score});
@@ -27,5 +27,5 @@ it('bounds untrusted shared payloads and derives overall and muscle scores from 
  const good=snapshot.exercises[0];
  snapshot.overall=999;snapshot.exercises.push({...good},{...good,name:'invalid',score:NaN},{...good,name:'bad muscle',muscle:'madeup'},{...good,name:'bad unit',unit:'<script>'});
  const result=sharedRankStats(snapshot);
- expect(result.exercises).toHaveLength(2);expect(result.overall.score).toBe(strengthStats(logs,weights).overall.score);
+ expect(result.exercises).toHaveLength(3);expect(result.overall.score).toBe(strengthStats(logs,weights).overall.score);
 });

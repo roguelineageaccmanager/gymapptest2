@@ -64,8 +64,10 @@ export function catalogueRankModel(entry) {
   const multiplier = unilateral ? 2 : handHeld && !shared ? 2 : 1;
   const benchmark=RANK_BENCHMARKS.get(name);
   if(benchmark)use(benchmark.reference,'observed-relative-reference');
-  // Stack labels alone do not describe the lever arm or pulley ratio.
-  if (['seated lumbar extension machine','abdominal crunch machine'].includes(name)) return unranked(muscle,'uncalibrated-stack', unilateral);
+  // These two selectorized movements share an estimated in-game reference.
+  if (['seated lumbar extension machine','abdominal crunch machine'].includes(name)) {
+    use(50 / RANK_REFERENCE_BODYWEIGHT, 'trunk-machine-reference');
+  }
   const fixedReferenceKg = +(reference * RANK_REFERENCE_BODYWEIGHT).toFixed(4);
   return { muscle, reference, fixedReferenceKg, mode:bodyweight ? 'bodyweight' : 'load',
     factor: /push up/.test(name) ? .65 : 1, multiplier, unilateral,
