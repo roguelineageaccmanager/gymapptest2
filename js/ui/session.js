@@ -33,6 +33,7 @@ const NEW = 'new:';
 let s = null; // the open session
 let closeLayer = null;
 let tickTimer = null;
+let holdClocks;
 let wakeLock = null;
 let requestingWakeLockFor = null;
 
@@ -566,7 +567,7 @@ function paintClock(el) {
 }
 function tick() {
   if (!s) return;
-  $('sessionList').querySelectorAll('.hold-clock[data-since]:not([data-since="0"])').forEach(paintClock);
+  for (const clock of holdClocks) if (Number(clock.dataset.since)) paintClock(clock);
   if (s.started) $('sessionClock').textContent = fmtClock((Date.now() - s.startedAt) / 1000);
   renderRest();
 }
@@ -989,6 +990,7 @@ export function initSession() {
   root.addEventListener('keydown', (e) => { if (e.key === 'Escape' && s && !document.querySelector('.sheet-backdrop')) closeSession(false); });
 
   const list = $('sessionList');
+  holdClocks = list.getElementsByClassName('hold-clock');
   on(list,'click','[data-offer-warmup]',(_,button)=>{
     const card=button.closest('.ex-card'), exercise=s.exercises[+card.dataset.index];
     const draft=saveDraft(), profile=warmupProfile(exercise);

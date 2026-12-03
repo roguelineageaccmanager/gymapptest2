@@ -109,6 +109,8 @@ test('workout motion starts on open and a set logs with either motion preference
   await expect(page.locator('#session').getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const session = page.locator('#session');
+  if (await page.locator('#toast.show.has-action').count()) await page.keyboard.press('Escape');
+  await expect(session).toBeVisible();
   expect(await session.evaluate(root => {
     root.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true}));
     return root.hidden && root.inert &&
