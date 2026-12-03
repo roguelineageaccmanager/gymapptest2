@@ -75,16 +75,16 @@ test('logs a workout offline and keeps it after the app restarts', async () => {
   await page.locator('#startToday').click();
   await page.locator('#sessionMain').click();
   await page.locator('.sheet').getByRole('button', { name: 'Start workout', exact: true }).click();
-  await page.locator('#session .w').first().fill('60');
-  await page.locator('#session .r').first().fill('8');
-  await page.locator('#session .check').first().click();
+  await page.locator('#session .work-sets .w').first().fill('60');
+  await page.locator('#session .work-sets .r').first().fill('8');
+  await page.locator('#session .work-sets .check').first().click();
 
   // Hardware back closes the workout but keeps it running.
   await back();
   await expect(page.locator('#session')).toBeHidden();
   await expect(page.locator('#activeBar')).toBeVisible();
   await page.locator('#activeBar button').click();
-  await expect(page.locator('#session .w').first()).toHaveValue('60');
+  await expect(page.locator('#session .work-sets .w').first()).toHaveValue('60');
   await page.locator('#sessionMain').click();
   await page.locator('.sheet').getByRole('button', { name: 'Save workout' }).click();
   const savedAt = Math.floor(Date.now() / 1000) - 1;

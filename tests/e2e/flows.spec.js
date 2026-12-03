@@ -41,7 +41,7 @@ test('upcoming days can be previewed but not logged in advance', async ({ page }
   await expect(page.locator('#session')).toHaveClass(/session-preview/);
   await expect(page.locator('#session')).toContainText('Plank');
   await expect(page.locator('#sessionMain')).toBeHidden();
-  await expect(page.locator('#session .w').first()).toBeDisabled();
+  await expect(page.locator('#session .work-sets .w').first()).toBeDisabled();
   await page.goBack();
   const logs = await page.evaluate(() => localStorage.getItem('gymLogs'));
   expect(logs === null || logs === '{}').toBe(true);
@@ -62,8 +62,8 @@ test('editing an older workout leaves the running one untouched', async ({ page 
   await scheduleToday(page, 'Push');
   await tab(page, 'today');
   await startTodayWorkout(page);
-  await page.locator('#session .r').first().fill('25');
-  await page.locator('#session .check').first().click();
+  await page.locator('#session .work-sets .r').first().fill('25');
+  await page.locator('#session .work-sets .check').first().click();
   await page.goBack();
   // Edit last week's Push from the calendar.
   await tab(page, 'calendar');
@@ -71,13 +71,13 @@ test('editing an older workout leaves the running one untouched', async ({ page 
   await page.locator(`[data-day="${oldDay}"]`).click();
   await page.locator('.sheet-backdrop.open [data-edit]').click();
   await expect(page.locator('#sessionMain')).toHaveText('Save changes');
-  await page.locator('#session .r').first().fill('12');
+  await page.locator('#session .work-sets .r').first().fill('12');
   await page.locator('#sessionMain').click();
   await sheetAction(page, 'Save workout');
   // Today's running workout still has its sets and timer.
   await expect(page.locator('#activeBar')).toBeVisible();
   await page.locator('#activeBar button').click();
-  await expect(page.locator('#session .r').first()).toHaveValue('25');
+  await expect(page.locator('#session .work-sets .r').first()).toHaveValue('25');
   await expect(page.locator('#sessionMain')).toHaveText('Finish workout');
   expect(errors).toEqual([]);
 });

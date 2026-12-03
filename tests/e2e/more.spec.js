@@ -137,7 +137,7 @@ test('editing an old session shows exactly what was logged', async ({ page }) =>
   await page.locator(`[data-day="${day}"]`).click();
   await page.locator('.sheet-backdrop.open [data-edit]').click();
   await expect(page.locator('#session .ex-card h3')).toHaveText(['Bench', 'Dips']);
-  await page.locator('#session .r').first().fill('9');
+  await page.locator('#session .work-sets .r').first().fill('9');
   await page.locator('#sessionMain').click();
   await sheetAction(page, 'Save workout');
   const saved = await page.evaluate((d) => JSON.parse(localStorage.getItem('gymLogs'))[d][0], day);
@@ -154,12 +154,12 @@ test('an unsaved workout for a past day can be reopened', async ({ page }) => {
   const day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   await page.locator(`[data-day="${day}"]`).click();
   await page.locator('.sheet-backdrop.open').getByRole('option', { name: 'Legs', exact: true }).click();
-  await page.locator('#session .w').first().fill('100');
+  await page.locator('#session .work-sets .w').first().fill('100');
   await page.goBack();
   await expect(page.locator('#toast.show').filter({ hasText: 'Workout kept' })).toHaveCount(0);
   await page.locator(`[data-day="${day}"]`).click();
   await page.locator('.sheet-backdrop.open').getByRole('option', { name: 'Legs', exact: true }).click();
-  await expect(page.locator('#session .w').first()).toHaveValue('100');
+  await expect(page.locator('#session .work-sets .w').first()).toHaveValue('100');
 });
 
 test('a workout is not lost when the phone storage is full', async ({ page }) => {
@@ -169,8 +169,8 @@ test('a workout is not lost when the phone storage is full', async ({ page }) =>
   await scheduleToday(page, 'Core');
   await tab(page, 'today');
   await startTodayWorkout(page);
-  await page.locator('#session .r').first().fill('60');
-  await page.locator('#session .check').first().click();
+  await page.locator('#session .work-sets .r').first().fill('60');
+  await page.locator('#session .work-sets .check').first().click();
   await page.evaluate(() => {
     const set = Storage.prototype.setItem;
     Storage.prototype.setItem = function (k, v) { if (k === 'gymLogs') throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); };
@@ -272,9 +272,9 @@ test('a workout open in one tab does not overwrite what another tab saved', asyn
     logs['2026-01-05'] = [{ id: 'b1', day: 'Yoga', time: '2026-01-05T10:00:00.000Z', exercises: [{ name: 'Plank', target: '1', sets: [{ w: '', r: '60', done: true }] }] }];
     localStorage.setItem('gymLogs', JSON.stringify(logs));
   });
-  await a.locator('#session .w').first().fill('10');
-  await a.locator('#session .r').first().fill('8');
-  await a.locator('#session .check').first().click();
+  await a.locator('#session .work-sets .w').first().fill('10');
+  await a.locator('#session .work-sets .r').first().fill('8');
+  await a.locator('#session .work-sets .check').first().click();
   await a.locator('#session').getByRole('button', { name: 'Finish workout' }).click();
   await sheetAction(a, 'Save workout');
   await expect(a.locator('#session')).toBeHidden();
@@ -291,11 +291,11 @@ test('an unsaved extra workout of a day can be opened again', async ({ page }) =
   // "Log another workout" opens a new session, not the logged one.
   const openFresh = () => page.evaluate(async (ds) => (await import('/js/ui/session.js')).openSession('Legs', ds, { fresh: true }), yesterday);
   await openFresh();
-  await page.locator('#session .w').first().fill('120');
+  await page.locator('#session .work-sets .w').first().fill('120');
   await page.goBack();
   await expect(page.locator('#toast.show').filter({ hasText: 'Workout kept' })).toHaveCount(0);
   await openFresh();
-  await expect(page.locator('#session .w').first()).toHaveValue('120');
+  await expect(page.locator('#session .work-sets .w').first()).toHaveValue('120');
 });
 
 test('a link with someone else\'s session does not sign in or take this phone\'s data', async ({ page }) => {
@@ -516,11 +516,11 @@ test('show more days, the Undo shortcut and the rest-timer toast behave', async 
   await startTodayWorkout(page);
   await expect(page.locator('#sessionMain')).toHaveText('Finish workout');
   const card = page.locator('#session .ex-card').first();
-  await card.locator('.w').first().fill('10');
-  await card.locator('.r').first().fill('5');
-  await card.locator('.check').first().click();
+  await card.locator('.work-sets .w').first().fill('10');
+  await card.locator('.work-sets .r').first().fill('5');
+  await card.locator('.work-sets .check').first().click();
   await expect(page.locator('#restBar')).toBeVisible();
-  await card.locator('.w').nth(1).fill('10');
+  await card.locator('.work-sets .w').nth(1).fill('10');
   await card.locator('[data-remove]').click();
   await expect(page.locator('#toast .toast-action')).toBeVisible();
   const toast = await page.locator('#toast').boundingBox();
@@ -602,7 +602,7 @@ test('the Undo goes when the workout closes, and is out of reach under a dialog'
   await startTodayWorkout(page);
   await expect(page.locator('#sessionMain')).toHaveText('Finish workout');
   const card = page.locator('#session .ex-card').first();
-  await card.locator('.w').last().fill('10');
+  await card.locator('.work-sets .w').last().fill('10');
   await card.locator('[data-remove]').click();
   await expect(page.locator('#toast .toast-action')).toBeVisible();
   // A dialog opens: Tab can't reach the Undo behind it.
@@ -685,7 +685,7 @@ test('prompts describe their field, the Undo ring is solid, and Escape in a work
   await startTodayWorkout(page);
   await expect(page.locator('#sessionMain')).toHaveText('Finish workout');
   const card = page.locator('#session .ex-card').first();
-  await card.locator('.w').last().fill('10');
+  await card.locator('.work-sets .w').last().fill('10');
   await card.locator('[data-remove]').click();
   await expect(page.locator('#toast .toast-action')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -993,9 +993,9 @@ test('a routine with a long name keeps its finished workout after syncing and pr
   await expect(pa.locator('#page-today .hero-title')).toHaveText(name, { timeout: 15000 });
   await startTodayWorkout(pa);
   await expect(pa.locator('#sessionMain')).toHaveText('Finish workout');
-  await pa.locator('#session .w').first().fill('10');
-  await pa.locator('#session .r').first().fill('8');
-  await pa.locator('#session .check').first().click();
+  await pa.locator('#session .work-sets .w').first().fill('10');
+  await pa.locator('#session .work-sets .r').first().fill('8');
+  await pa.locator('#session .work-sets .check').first().click();
   await pa.locator('#session').getByRole('button', { name: 'Finish workout' }).click();
   await sheetAction(pa, 'Save workout');
   await expect(pa.locator('.hero-card.done')).toBeVisible();
@@ -1705,12 +1705,12 @@ test('an open workout follows a rename of its routine and is saved under the new
   const session = page.locator('#session');
   await expect(session.locator('#sessionMain')).toHaveText('Finish workout');
   const card = session.locator('.ex-card').first();
-  await card.locator('.w').first().fill('100');
-  await card.locator('.r').first().fill('5');
-  await card.locator('.check').first().click();
+  await card.locator('.work-sets .w').first().fill('100');
+  await card.locator('.work-sets .r').first().fill('5');
+  await card.locator('.work-sets .check').first().click();
   await page.evaluate(async () => (await import('/js/core/store.js')).emit('gym:routines-renamed', { Legs: 'Legs 2' }));
   await expect(page.locator('#sessionTitle')).toHaveText('Legs 2');
-  await card.locator('.r').nth(1).fill('5');
+  await card.locator('.work-sets .r').nth(1).fill('5');
   await session.getByRole('button', { name: 'Finish workout' }).click();
   await sheetAction(page, 'Save workout');
   await expect(session).toBeHidden();
@@ -1988,8 +1988,8 @@ test('an open workout follows a sync that defuses its exercise names', async ({ 
   const session = page.locator('#session');
   await expect(session.locator('#sessionMain')).toHaveText('Finish workout');
   const card = session.locator('.ex-card').first();
-  await card.locator('.w').first().fill('100');
-  await card.locator('.r').first().fill('5');
+  await card.locator('.work-sets .w').first().fill('100');
+  await card.locator('.work-sets .r').first().fill('5');
   await page.evaluate(async () => {
     const { state, savePlan } = await import('/js/state.js');
     state.workouts.Legs = state.workouts.Legs.map((e) => ({ ...e, name: 'Press ‹b>', target: '8 ‹i>slow‹/i>' }));

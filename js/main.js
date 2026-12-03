@@ -16,7 +16,7 @@ import { initSharing } from './ui/sharing.js';
 import { initSession, getActive, isOpen, openSession } from './ui/session.js';
 import { openSheet } from './ui/sheet.js';
 import { navIcons } from './ui/icons.js';
-import { initNative } from './native.js';
+import { initNative, isNativeApp } from './native.js';
 import { fmtClock, ymd } from './core/dates.js';
 import { initStreak } from './ui/streak.js';
 import { initTheme, applyTheme } from './ui/theme.js';
@@ -158,7 +158,8 @@ onAccountSwitch(({ email, first, deleted }) => openSheet(first ? {
 
 go('today');
 const unfinished = getActive();
-if (unfinished) {
+const openSessionKey = sessionStorage.getItem('gymOpenSession');
+if (unfinished && (openSessionKey === unfinished.key || (openSessionKey === null && isNativeApp()))) {
   const restore = () => {
     if (state.sync.accountId && (!account.ready || state.sync.accountId !== account.user?.id)) return;
     stopListening();

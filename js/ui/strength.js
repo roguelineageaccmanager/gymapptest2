@@ -104,7 +104,7 @@ function exerciseRow(lift) {
   const count = countLabel(workingRounds(lift), 'working set');
   const summary = best ? `${best.w} ${side ? 'kg/side' : 'kg'} × ${best.r} · ${side || fmtShort(best.date)}`
     : lift.timedSets ? `${lift.bestSeconds} s best · ${count}` : lift.sets ? count : 'Ready to train';
-  return html`<button type="button" class="rank-exercise" data-key="${rankSetupKey(lift)}" data-strength-key="${rankSetupKey(lift)}" data-strength-lift="${lift.name}" data-strength-setup="${lift.attachment||''}" data-rank-color="${color(rank)}">${rankBadge(rank, 'mini')}<span><b>${exerciseDisplayName(lift.name)}${lift.attachment?' · '+attachmentLabel(lift):''}</b><small>${summary}</small></span><span class="rank-exercise-result"><b>${rank?.name || 'Rank unavailable'}</b><small>${rank ? lpLabel(rank, liftRankType(lift)) : 'View history'}</small></span>${icons.chevron}</button>`;
+  return html`<button type="button" class="rank-exercise" data-key="${rankSetupKey(lift)}" data-strength-key="${rankSetupKey(lift)}" data-strength-lift="${lift.name}" data-strength-setup="${lift.attachment||''}" data-rank-color="${color(rank)}">${rankBadge(rank, 'mini')}<span><b>${exerciseDisplayName(lift.name)}${lift.attachment?' · '+attachmentLabel(lift):''}</b><small>${summary}</small></span><span class="rank-exercise-result"><b>${rank?.name || (movement(lift.name).reason==='uncalibrated-stack' ? 'Rank unavailable' : 'History only')}</b><small>${rank ? lpLabel(rank, liftRankType(lift)) : 'View history'}</small></span>${icons.chevron}</button>`;
 }
 export function bodygraphPanel(stats) {
   stats = { ...stats, muscles: bodyRegions(stats) };
@@ -130,7 +130,7 @@ export function yourRankPanel(stats) {
 }
 export function exerciseRankingList(stats, query = '') {
   const lifts = stats.exercises.filter(lift => ([lift.name, exerciseDisplayName(lift.name), attachmentLabel(lift)].join(' ')).toLowerCase().includes(query.toLowerCase()));
-  return html`<div class="strength-lift-list">${lifts.length ? lifts.filter((lift,i)=>i===lifts.findIndex(other=>baseLift(other.name)===baseLift(lift.name))).map(exerciseRow) : html`<p class="empty-inline">${query ? 'No matching exercises.' : 'Your completed exercises appear here.'}</p>`}</div>`;
+  return html`<div class="strength-lift-list">${lifts.length ? lifts.filter((lift,i)=>baseLift(lift.name)!=='Cable Curl' || i===lifts.findIndex(other=>baseLift(other.name)==='Cable Curl')).map(exerciseRow) : html`<p class="empty-inline">${query ? 'No matching exercises.' : 'Your completed exercises appear here.'}</p>`}</div>`;
 }
 function setStatsExerciseHidden(name, hidden) {
   const list=cleanHiddenStatsExercises(state.settings.hiddenStatsExercises).filter(item=>exerciseId(item)!==exerciseId(name));
@@ -178,7 +178,7 @@ function rankWorkout(lift, best, rank) {
 export function liftRankHeading(lift) {
   const rank = liftDisplayRank(lift);
   const estimate = lift.estimatedBestSet;
-  return html`<div class="lift-rank-heading" data-rank-color="${color(rank)}">${rankBadge(rank, 'large')}<div><span class="eyebrow">${estimate ? 'ESTIMATED STRENGTH' : lift.rank ? 'STRENGTH RANK' : lift.trainingRank ? 'TRAINING RANK' : 'EXERCISE HISTORY'}</span><h3>${rank?.name || 'Rank unavailable'}</h3>${rank ? html`<b>${lpLabel(rank, liftRankType(lift))}</b>` : ''}</div></div>
+  return html`<div class="lift-rank-heading" data-rank-color="${color(rank)}">${rankBadge(rank, 'large')}<div><span class="eyebrow">${estimate ? 'ESTIMATED STRENGTH' : lift.rank ? 'STRENGTH RANK' : lift.trainingRank ? 'TRAINING RANK' : 'EXERCISE HISTORY'}</span><h3>${rank?.name || (movement(lift.name).reason==='uncalibrated-stack' ? 'Rank unavailable' : 'History only')}</h3>${rank ? html`<b>${lpLabel(rank, liftRankType(lift))}</b>` : ''}</div></div>
     ${rank ? rankMeter(rank) : ''}`;
 }
 
@@ -227,7 +227,7 @@ export async function openStrengthLift(lift, {shared=false,onOpen} = {}) {
   const timeline=shared ? [] : liftTimeline(state.logs,lift.name);
   const localTimeline=timeline.length>0;
   const nextLoad = nextDivisionLoad(rank,best);
-  const result=await openSheet({ title: exerciseDisplayName(baseLift(lift.name))+(!localTimeline && lift.attachment?' · '+attachmentLabel(lift):''), className: shared ? 'strength-detail shared-rank-calculation' : 'strength-detail', onMount(sheet,close){onOpen?.(close);paintStrength(sheet);
+  const result=await openSheet({ title: exerciseDisplayName(baseLift(lift.name))+(baseLift(lift.name)!=='Cable Curl' && lift.attachment?' · '+attachmentLabel(lift):''), className: shared ? 'strength-detail shared-rank-calculation' : 'strength-detail', onMount(sheet,close){onOpen?.(close);paintStrength(sheet);
     sheet.addEventListener('change',event=>{
       if(event.target.matches('[data-timeline-filter]'))render(sheet.querySelector('[data-lift-timeline]'),timelinePanel(timeline,event.target.value));
     });

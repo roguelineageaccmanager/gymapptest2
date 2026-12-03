@@ -49,7 +49,7 @@ test('the row rank sheet floats clear of the phone edges and identifies the scor
   await expect(sheet.locator('.scoring-set')).toContainText('40 kg per side × 8');
   await sheet.locator('.rank-formula summary').click();
   await expect(sheet.locator('.rank-formula b')).toHaveText('380');
-  await expect(sheet.locator('.rank-formula')).toContainText('80 kg for everyone');
+  await expect(sheet.locator('.rank-formula')).toContainText('40 kg for everyone');
   for (const width of [320, 390, 800]) {
     await page.setViewportSize({width, height:640});
     const box = await sheet.boundingBox();

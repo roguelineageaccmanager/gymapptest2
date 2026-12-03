@@ -66,7 +66,7 @@ test('workout progress advances along header and phone Back closes workout',asyn
   await page.locator('#sheetRoot').getByRole('button',{name:'Start workout'}).click();
   const bar=page.locator('.session-top [role=progressbar]');
   await expect(bar).toHaveAttribute('aria-valuenow','0');
-  const row=page.locator('.sets tr').filter({has:page.locator('input[type=checkbox]')}).first();
+  const row=page.locator('.work-sets tr').filter({has:page.locator('input[type=checkbox]')}).first();
   await row.locator('input[type=number]').first().fill('40');
   await row.locator('input[type=number]').last().fill('8');
   await row.locator('label.check').click();

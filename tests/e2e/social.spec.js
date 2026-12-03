@@ -10,9 +10,9 @@ test('workouts sync between two devices, including deletions', async ({ browser 
   await scheduleToday(a, 'Push');
   await tab(a, 'today');
   await startTodayWorkout(a);
-  await a.locator('#session .r').first().fill('20');
+  await a.locator('#session .work-sets .r').first().fill('20');
   // Ticking the first set starts the timer, so the main button now finishes.
-  await a.locator('#session .check').first().click();
+  await a.locator('#session .work-sets .check').first().click();
   await expect(a.locator('#sessionMain')).toHaveText('Finish workout');
   await a.locator('#sessionMain').click();
   await sheetAction(a, 'Save workout');

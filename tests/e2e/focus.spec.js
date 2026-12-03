@@ -257,9 +257,9 @@ test('a lift added from another tab does not change what the focused card shows'
   await open(a);
   await tab(a, 'stats');
   await a.locator('[data-stats-tab=analytics]').click();
-  const heading = a.locator('[data-key="lift-Deadlift"] b').first();
+  const heading = a.locator('[data-strength-lift="Deadlift"] b').first();
   await expect(heading).toHaveText('Deadlift');
-  await a.evaluate(() => { window.__h = document.querySelector('[data-key="lift-Deadlift"] b'); });
+  await a.evaluate(() => { window.__h = document.querySelector('[data-strength-lift="Deadlift"] b'); });
   const b = await ctx.newPage();
   await open(b);
   await b.evaluate(() => {
@@ -267,6 +267,6 @@ test('a lift added from another tab does not change what the focused card shows'
     logs['2026-10-02'] = [{ id: 's2', day: 'A', time: '2026-10-02T10:00:00.000Z', exercises: [{ name: 'Cable Curl', target: '10', sets: [{ w: '15', r: '10', done: true }] }] }];
     localStorage.setItem('gymLogs', JSON.stringify(logs));
   });
-  await expect(a.locator('[data-key="lift-Cable Curl"]')).toHaveCount(1);
+  await expect(a.locator('[data-strength-lift="Cable Curl"]')).toHaveCount(1);
   expect(await a.evaluate(() => window.__h.isConnected && window.__h.textContent)).toBe('Deadlift');
 });

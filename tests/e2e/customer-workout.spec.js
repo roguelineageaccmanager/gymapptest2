@@ -191,10 +191,10 @@ test('saved cable wrist flexion can switch from D-handle to straight bar with bo
   }]})));
   await open(page);
   await page.evaluate(async () => (await import('/js/ui/session.js')).openSession('Pull','2026-01-01'));
-  await expect(page.locator('#session h3')).toContainText('D-handle');
+  await expect(page.locator('#session .ex-meta')).toContainText('D-handle');
   await page.getByRole('button',{name:'Edit attachment'}).click();
   await page.getByRole('option',{name:'Straight bar'}).click();
-  await expect(page.locator('#session h3')).toContainText('Straight bar');
+  await expect(page.locator('#session .ex-meta')).toContainText('Straight bar');
   await page.locator('#sessionMain').click();
   await page.getByRole('button',{name:'Save workout',exact:true}).click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('gymLogs'))['2026-01-01'][0].exercises[0])).toMatchObject({

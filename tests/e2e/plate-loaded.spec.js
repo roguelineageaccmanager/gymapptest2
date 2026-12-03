@@ -108,8 +108,8 @@ test('two working sets at 40 kg per arm match two 80 kg bilateral pulldowns afte
     const sets = detail.locator('.strength-metrics > div').filter({ has: page.getByText('Working sets', { exact: true }) });
     await expect(sets.locator('b')).toHaveText('2');
     await expect(detail.getByLabel('Workout used for rank').locator('li')).toHaveCount(2);
-    await expect(detail.locator('.strength-metrics')).toContainText('106.7 kg');
-    if (name === oneArm) await expect(detail).toContainText('Load used for LP is 80 kg');
+    await expect(detail.locator('.strength-metrics')).toContainText(name === oneArm ? '53.3 kg' : '106.7 kg');
+    if (name === oneArm) await expect(detail).toContainText('Load used for LP is 40 kg per side');
     await sheetAction(page, 'Done');
   }
 });
@@ -138,7 +138,7 @@ test('old untagged one-arm sets retain their per-arm load when the other side is
   await expect(detail.locator('.lift-rank-heading')).toContainText('ESTIMATED STRENGTH');
   await expect(detail.locator('.lift-rank-heading h3')).toHaveText('Platinum 4');
   await expect(detail).toContainText(/confirmed.*Silver 4/i);
-  await expect(detail).toContainText('Load used for LP is 80 kg');
+  await expect(detail).toContainText('Load used for LP is 40 kg per side');
   await expect(detail).toContainText('2 one-sided sets');
   expect(await page.evaluate(() => localStorage.getItem('gymLogs'))).toBe(saved);
 });
