@@ -1163,3 +1163,4 @@ Last updated: 2026-10-27 (Europe/Vienna).
 
 - Before publication, the owner requested a more compact Plan list and consistent control sizes in exercise details. Numbered drag grips sit directly on the row, target units are consistent, and long titles wrap. The editor uses 44 px controls, a plain star and a lower-emphasis Remove exercise action.
 - Removed the separate Done action before release. The routine name returns to the list and restores focus. Device and browser Back also return to the list.
+- Plan uses a clipboard icon and Diet uses a fork and knife in the floating navigation.

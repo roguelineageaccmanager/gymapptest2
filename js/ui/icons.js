@@ -36,9 +36,9 @@ export const icons = {
 
 export const navIcons = {
   today: icons.flame,
-  plan: svg('<path d="M9 5h11M9 12h11M9 19h11"/><path d="m3.5 5 1.2 1.2L7 4M3.5 12l1.2 1.2L7 11M3.5 19l1.2 1.2L7 18"/>'),
+  plan: svg('<path d="M8.5 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-1.5"/><rect x="8.5" y="3" width="7" height="4" rx="1.5"/><path d="m8.5 12.5 1.5 1.5 2.5-3M14.5 13h1M8.5 17.5h7"/>'),
   calendar: svg('<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/>'),
-  diet: svg('<path d="M4 12h16a8 8 0 0 1-16 0ZM9 20h6M8 8l4-4M13 8l4-4"/>'),
+  diet: svg('<path d="M4 3.5v5a3 3 0 0 0 6 0v-5M7 3.5v17M19.5 20.5V3.5c-3.5 1.7-5 5.2-5 9h5"/>'),
   stats: svg('<path d="M5 20V12M12 20V5M19 20v-9"/>'),
   crew: icons.users,
 };
