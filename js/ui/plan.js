@@ -4,6 +4,7 @@ import { ATTACHMENTS, attachmentOptions, attachmentFor, attachmentLabel, attachm
 import { streakBadge } from './streak.js';
 import { measurement, targetValue, withUnit } from '../domain/measurement.js';
 import { exerciseFamily, sideLabel, changeExerciseVariant, variantAlreadyIn } from '../domain/exercise-families.js';
+import { baseLift } from '../domain/set-setup.js';
 import { exerciseDisplayName, matchesExerciseName, sameExercise, workoutExerciseTitle } from '../domain/exercises.js';
 // Plan: weekly schedule, routine library and the routine editor.
 import { sharedRoutinesPanel, loadSharing } from './sharing.js';
@@ -72,7 +73,7 @@ function executionControl(e) {
 }
 
 function exerciseRow(e, index) {
-  const name = workoutExerciseTitle(e.name, e.unilateral);
+  const name = workoutExerciseTitle(baseLift(e.name), e.unilateral);
   const entry=CATALOG.find(x=>sameExercise(x.name,e.name));
   const sideChoice=exerciseFamily(e.name)?.variants.length>1||!entry;
   const warmup=html`<label class="toggle compact side-toggle warmup-toggle"><input type="checkbox" data-field="warmup" aria-label="Warm-up sets for ${e.name}"${e.warmupSets>0?' checked':''}><span>Warm-up</span></label>`;
@@ -90,6 +91,7 @@ function exerciseRow(e, index) {
       <button type="button" class="drag-handle exercise-position" data-drag aria-label="Exercise ${index + 1}: ${e.name}. Drag to reorder or use Alt and arrow up or down." aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" title="Drag to reorder · Alt + ↑ / ↓"><span data-ex-position>${index + 1}</span>${icons.grip}</button>
       <div class="row-main"><b>${name}${e.attachment && e.attachment !== 'none' ? ' · '+attachmentLabel(e) : ''}</b><small>${catalogueRegionLabels(e).join(' / ')}</small></div>
 
+      <button type="button" class="icon-btn sm" data-favorite="${e.name}" aria-label="Favorite ${e.name}" aria-pressed="${(state.settings.favoriteExercises || []).includes(e.name)}">${(state.settings.favoriteExercises || []).includes(e.name)?'★':'☆'}</button>
       <button type="button" class="icon-btn sm" data-remove aria-label="Remove ${e.name}">${icons.x}</button>
     </div>
     <div class="exercise-setup${sideChoice?'':' fixed-execution'}">${setupFields}</div>
@@ -103,6 +105,9 @@ function exerciseRow(e, index) {
       ${choiceField({ label: 'Rest', value: e.rest ? fmtClock(e.rest) : 'None', field: 'rest', context: e.name })}
     </div>
 
+    <details class="plan-weight"><summary>Planned weight${e.plannedWeight ? ' · '+e.plannedWeight+' kg' : ''}</summary>
+      <label class="field compact"><span>Planned weight (kg)</span><input type="number" step="any" min="0" inputmode="decimal" class="input" data-field="plannedWeight" value="${e.plannedWeight || ''}" placeholder="Optional"></label>
+    </details>
     <label class="field compact"><span class="sr-only">Note for ${e.name}</span><input class="input input-note" data-field="note" value="${e.note}" maxlength="200" placeholder="Note (seat height, grip…)"></label>
   </li>`;
 }
@@ -118,7 +123,7 @@ function searchResults(list) {
   const recent = !query.trim() && group === 'All' && equipment === 'All equipment'
     ? recentExerciseEntries(state.lastUsed).filter(entry => !variantAlreadyIn(list, entry)) : [];
   return html`<div class="library-results-head"><p class="muted small picks-count" role="status">${all.length} movements${group === 'All' ? '' : ' · ' + group}${all.length > results.length ? ' · showing ' + results.length + ', search to narrow down' : ''}</p>${group!=='All'||equipment!=='All equipment'?html`<button type="button" class="link-btn" data-reset-library>Reset filters</button>`:''}</div>
-    ${recent.length ? html`<div class="library-recent"><p class="muted small">Recent</p>${recent.map(entry => html`<button type="button" class="pick" data-add="${entry.name}" data-add-recent data-key="recent-${entry.name}"><span class="row-main"><b>${exerciseDisplayName(entry.name)}</b><small>${equipmentLabel(entry.equipment)}</small></span><span class="pick-tag">${icons.plus} Add</span></button>`)}</div>` : ''}
+    ${recent.length ? html`<div class="library-recent"><p class="muted small">Favorites and recent</p>${recent.map(entry => html`<button type="button" class="pick" data-add="${entry.name}" data-add-recent data-key="recent-${entry.name}"><span class="row-main"><b>${exerciseDisplayName(entry.name)}</b><small>${equipmentLabel(entry.equipment)}</small></span><span class="pick-tag">${icons.plus} Add</span></button>`)}</div>` : ''}
     ${results.map(x => {
       const available = x.movement.variants;
       const exact = matchesExerciseName(x.name, query) || x.movement.id === 't bar row' && available.length === 1;
@@ -443,6 +448,12 @@ export function initPlan() {
         const value=await chooseOption({trigger:button,title:'Attachment',selected:ex.attachment||'none',options:attachmentOptions(ex.name).map(value=>({value,label:ATTACHMENTS[value],description:attachmentHint(ex,value)}))});
         if(!value)return;
         const family = exerciseFamily(ex.name);
+        if (family?.name === 'Cable Curl' && ['handle','bar','handles','ezbar'].includes(value)){
+          const one=value==='handle';
+          result={exercise:{...ex,name:'Cable Curl',unilateral:one,sides:one?'both':undefined,sets:displaySets(ex)*(one?2:1),attachment:value}};
+          if(ex.warmupSets)result.exercise.warmupSets=Math.ceil(ex.warmupSets/(ex.unilateral?2:1))*(one?2:1);
+          if(l.some(item=>item!==ex && item.name==='Cable Curl')){toast('Cable Curl is already in this routine.');return;}
+        }else{
         const single = value === 'handle' && !ex.unilateral && family?.variants.find(v => v.unilateral && family.limb === 'arm');
         result = single ? changeExerciseVariant(ex, single.name, l) : {exercise: {...ex}};
         if (!single && (value === 'handle' || (/^(Cable Wrist (Flexion|Extension)|Reverse Cable Bicep Curls)$/i.test(ex.name) && ['bar','ezbar'].includes(value)))) {
@@ -454,6 +465,7 @@ export function initPlan() {
             result.exercise.sets = displaySets(ex) * multiplier;
             result.exercise.warmupSets = Math.ceil((ex.warmupSets || 0) / (ex.unilateral ? 2 : 1)) * multiplier;
           }
+        }
         }
         if (!result.error) result.exercise.attachment = attachmentFor(result.exercise.name, value);
       }else if(field==='grip'){
@@ -489,6 +501,7 @@ export function initPlan() {
       const current = exerciseOf(button);
       if (current.i < 0 || JSON.stringify(current.l[current.i]) !== snapshot) { toast('Exercise changed. Choose its version again.'); return; }
       const result = changeExerciseVariant(current.l[current.i], chosen, current.l);
+      if(result.exercise && family.name==='Cable Curl')result.exercise.name=ex.name;
       if (result.error) { toast(result.error); return; }
       const top = button.getBoundingClientRect().top;
       current.l[current.i] = result.exercise;
@@ -554,10 +567,17 @@ export function initPlan() {
       if (ex.warmupSets) ex.warmupSets = input.checked ? Math.min(12,ex.warmupSets * 2) : Math.max(1,Math.round(ex.warmupSets / 2));
       ex.unilateral = input.checked;
       if (input.checked) ex.sides = 'both'; else delete ex.sides;
+    } else if(field==='plannedWeight'){
+      if(input.valueAsNumber>0)ex.plannedWeight=input.valueAsNumber;else delete ex.plannedWeight;
     } else if (field === 'target') ex.target = withUnit(input.value, measurement(ex));
     else if (field === 'warmup') ex.warmupSets = input.checked ? (ex.unilateral ? 2 : 1) : 0;
     else ex[field] = input.value.trim().slice(0, field === 'note' ? 200 : 20);
     savePlan();
+  });
+  on(page,'click','[data-favorite]',(_,btn)=>{
+    const list=new Set(state.settings.favoriteExercises || []),name=btn.dataset.favorite;
+    if(list.has(name))list.delete(name);else list.add(name);
+    state.settings.favoriteExercises=[...list];saveSettings();renderPlan();
   });
   on(page,'click','[data-reset-library]',()=>{
     group='All';equipment='All equipment';updateLibraryFilters();render($('exResults'),searchResults(list()));$('exSearch')?.focus({preventScroll:true});

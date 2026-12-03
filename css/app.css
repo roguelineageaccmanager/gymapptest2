@@ -2195,3 +2195,57 @@ html:root .confirmation-sheet .sheet-actions .btn-primary { background: var(--se
 .friend-month-rail::-webkit-scrollbar { display: none; }
 .friend-month { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; padding: 5px 3px; }
 .friend-month h4 { margin: 0 0 6px; text-align: center; }
+
+#toast { touch-action:pan-x; }
+.set-tools summary, .set-tools button, .hold-clock button { min-height:44px; min-width:44px; cursor:pointer; }
+.set-tools button, .hold-clock button { color:inherit; background:var(--surface); border:0; border-radius:.6rem; }
+.set-tools span, .copy-last, .hold-clock output { display:block; font-size:.8rem; }
+.hold-clock, .set-tools { font-size:.82rem; }
+.diet-date { display:flex; align-items:center; justify-content:space-between; margin-block:1rem; }
+.diet-photo { max-height:12rem; max-width:100%; object-fit:contain; }
+.set-tools { position:relative; }
+.set-tools summary { display:grid; place-items:center; list-style:none; color:var(--muted); }
+.set-tools summary::-webkit-details-marker { display:none; }
+.set-tools[open] { width:min(76vw,260px); z-index:2; padding:.35rem; background:var(--surface); color:var(--text); border-radius:1rem; box-shadow:0 6px 24px #0003; }
+.set-adjustments { display:flex; flex-wrap:wrap; justify-content:space-evenly; }
+.row-setup { overflow-wrap:anywhere; color:var(--muted); }
+.diet-food-fields { border:0; margin:.5rem 0 1rem; padding:0; min-width:0; }
+.diet-food-fields legend { font-weight:700; }
+.diet-nutrients { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; }
+
+#session .session-footer:has(#sessionCancel[hidden]) { padding:0; border:0; }
+#session .session-footer #sessionMain { min-height:54px; padding:10px 16px; font:700 16px/1.3 var(--display); }
+.exercise-note { text-align:start; overflow-wrap:anywhere; color:var(--muted); padding:6px 0; }
+.set-tools summary { color:var(--text); text-decoration:underline dotted; text-underline-offset:4px; }
+.set-tools[open] { width:auto; padding:0; box-shadow:none; }
+.set-tools[open] .set-adjustments { position:absolute; z-index:3; inset-inline-start:0; width:max-content; padding:8px; border-radius:12px; background:var(--surface); }
+.copy-last { margin-inline:auto; color:var(--muted); padding:2px 6px; }
+.setup-sheet fieldset { border:0; margin:0; padding:0; }
+.setup-sheet legend { margin-bottom:6px; font-weight:700; }
+.setup-choices { display:flex; flex-wrap:wrap; gap:4px; }
+.setup-choices label { position:relative; cursor:pointer; }
+.setup-choices input { position:absolute; opacity:0; }
+.setup-choices span { display:grid; place-items:center; min-height:40px; padding-inline:12px; border-radius:12px; background:var(--surface-2); }
+.setup-choices input:checked + span { background:var(--accent); color:var(--on-accent,#111); }
+.setup-choices input:focus-visible + span { outline:2px solid currentColor; }
+.setup-sheet .sheet-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+
+.diet-energy .card-head,.diet-goals h2 { margin-bottom:1rem; }
+.energy-dial { width:min(80%,275px); position:relative; margin:1.25rem auto .5rem; }
+.energy-dial svg { display:block; width:100%; overflow:visible; }
+.energy-dial path { fill:none; stroke-width:10; stroke-linecap:round; }
+.dial-track { stroke:var(--line); }
+.dial-fill { stroke:var(--accent); }
+.dial-marker { fill:var(--text); }
+.dial-value { position:absolute; inset:auto 0 5%; text-align:center; }
+.dial-value strong { display:block; font-size:clamp(2rem,7vw,3rem); line-height:1.1; font-variant-numeric:tabular-nums; }
+.dial-caption { text-align:center; }
+.diet-macros { border-top:1px solid var(--line); padding-top:1rem; margin-top:1rem; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; }
+.diet-macros b,.diet-macros small { display:block; }
+.diet-macros small,.dial-value small,.scan-target span { color:var(--muted); }
+.diet-macros progress { width:100%; height:.4rem; accent-color:var(--accent); }
+.scan-target { display:grid; justify-items:center; gap:8px; position:relative; padding:2rem 1rem; border:1px dashed var(--muted); border-radius:18px; text-align:center; }
+.scan-target input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.scan-target:focus-within { outline:2px solid var(--accent); }
+.scan-target .icon { width:36px; height:36px; color:var(--accent); }
+.diet-goals { display:grid; gap:12px; }

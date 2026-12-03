@@ -27,7 +27,7 @@ describe('expanded exercise catalogue', () => {
     const label = 'Single-Arm Plate-Loaded Lat Pulldown';
     expect(workoutExerciseTitle('Plate-Loaded Pulldown', true)).toBe(label);
     expect(workoutExerciseTitle('Single-Arm Plate-Loaded Pulldown')).toBe(label);
-    expect(workoutExerciseTitle('Plate-Loaded Pulldown', false)).toBe('Lat Pulldown');
+    expect(workoutExerciseTitle('Plate-Loaded Pulldown', false)).toBe('Plate-Loaded Lat Pulldown');
   });
   it('prioritizes names, accepts partial words and recovers a single typo', () => {
     for (const [query, expected] of [

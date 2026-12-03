@@ -36,11 +36,11 @@ export function html(strings, ...values) {
 // values escaped) or fixed strings from this codebase.
 const policy = globalThis.trustedTypes?.createPolicy?.('tracker', {
   createHTML: (s) => s,
-  // The service worker is the only script URL the app ever loads at runtime.
-  createScriptURL: (u) => { if (u !== 'sw.js') throw new TypeError('Script URL not allowed: ' + u); return u; },
+  // Allow only the two workers bundled with the app.
+  createScriptURL: (u) => { if (u !== 'sw.js' && u !== 'js/meal-worker.js') throw new TypeError('Script URL not allowed: ' + u); return u; },
 }) ?? null;
 
-/** Script URL accepted by the Trusted Types policy (only the service worker). */
+/** Script URL accepted by the Trusted Types policy. */
 export const scriptURL = (u) => (policy ? policy.createScriptURL(u) : u);
 
 /** Parses content into a fragment. */
@@ -433,6 +433,18 @@ function scheduleHide(el, ms) {
 function wireToast(el) {
   if (el.dataset.wired) return;
   el.dataset.wired = '1';
+  let swipe;
+  el.addEventListener('touchstart', event => {
+    const touch = event.touches[0];
+    swipe = event.touches.length === 1 && {x:touch.clientX,y:touch.clientY,message:current};
+  }, {passive:true});
+  el.addEventListener('touchcancel', () => { swipe = null; });
+  el.addEventListener('touchend', event => {
+    const touch = event.changedTouches[0];
+    if (swipe && swipe.message === current && swipe.y - touch.clientY >= 32 &&
+        swipe.y - touch.clientY > Math.abs(swipe.x - touch.clientX)) hideToast(el);
+    swipe = null;
+  }, {passive:true});
   window.addEventListener('scroll', positionTopToast, { passive: true });
   const hold = () => clearTimeout(toastTimer);
   const resume = () => { if (el.classList.contains('show') && !el.classList.contains('under-sheet')) scheduleHide(el, TOAST_RESUME_MS); };

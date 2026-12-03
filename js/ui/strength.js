@@ -1,3 +1,4 @@
+import {baseLift,liftTimeline,setupText} from '../domain/set-setup.js';
 import {attachmentLabel} from '../domain/attachments.js';
 import { bodyRegions } from '../domain/body-regions.js';
 import { html, render, toast } from '../core/dom.js';
@@ -8,7 +9,7 @@ import { cleanHiddenStatsExercises } from '../domain/settings.js';
 import { exerciseDisplayName, exerciseId, matchesExerciseName } from '../domain/exercises.js';
 import { state, saveSettings } from '../state.js';
 import { account } from '../cloud/sync.js';
-import { RANKS, movement, rankSet } from '../domain/ranks.js';
+import { RANKS, movement, rankSet, rankSetupKey } from '../domain/ranks.js';
 import { isTimedCardioExercise } from '../domain/measurement.js';
 import { searchMovements, pickerMovement, hasExplicitEquipment } from '../domain/movement-groups.js';
 import { chooseMovementVersion } from './exercise-picker.js';
@@ -103,7 +104,7 @@ function exerciseRow(lift) {
   const count = countLabel(workingRounds(lift), 'working set');
   const summary = best ? `${best.w} ${side ? 'kg/side' : 'kg'} × ${best.r} · ${side || fmtShort(best.date)}`
     : lift.timedSets ? `${lift.bestSeconds} s best · ${count}` : lift.sets ? count : 'Ready to train';
-  return html`<button type="button" class="rank-exercise" data-key="${lift.attachment?'setup-'+JSON.stringify([lift.name,lift.attachment]):'lift-'+lift.name}" data-strength-lift="${lift.name}" data-strength-setup="${lift.attachment||''}" data-rank-color="${color(rank)}">${rankBadge(rank, 'mini')}<span><b>${exerciseDisplayName(lift.name)}${lift.attachment?' · '+attachmentLabel(lift):''}</b><small>${summary}</small></span><span class="rank-exercise-result"><b>${rank?.name || 'History only'}</b><small>${rank ? lpLabel(rank, liftRankType(lift)) : 'View history'}</small></span>${icons.chevron}</button>`;
+  return html`<button type="button" class="rank-exercise" data-key="${rankSetupKey(lift)}" data-strength-key="${rankSetupKey(lift)}" data-strength-lift="${lift.name}" data-strength-setup="${lift.attachment||''}" data-rank-color="${color(rank)}">${rankBadge(rank, 'mini')}<span><b>${exerciseDisplayName(lift.name)}${lift.attachment?' · '+attachmentLabel(lift):''}</b><small>${summary}</small></span><span class="rank-exercise-result"><b>${rank?.name || 'Rank unavailable'}</b><small>${rank ? lpLabel(rank, liftRankType(lift)) : 'View history'}</small></span>${icons.chevron}</button>`;
 }
 export function bodygraphPanel(stats) {
   stats = { ...stats, muscles: bodyRegions(stats) };
@@ -129,7 +130,7 @@ export function yourRankPanel(stats) {
 }
 export function exerciseRankingList(stats, query = '') {
   const lifts = stats.exercises.filter(lift => ([lift.name, exerciseDisplayName(lift.name), attachmentLabel(lift)].join(' ')).toLowerCase().includes(query.toLowerCase()));
-  return html`<div class="strength-lift-list">${lifts.length ? lifts.map(exerciseRow) : html`<p class="empty-inline">${query ? 'No matching exercises.' : 'Your completed exercises appear here.'}</p>`}</div>`;
+  return html`<div class="strength-lift-list">${lifts.length ? lifts.filter((lift,i)=>i===lifts.findIndex(other=>baseLift(other.name)===baseLift(lift.name))).map(exerciseRow) : html`<p class="empty-inline">${query ? 'No matching exercises.' : 'Your completed exercises appear here.'}</p>`}</div>`;
 }
 function setStatsExerciseHidden(name, hidden) {
   const list=cleanHiddenStatsExercises(state.settings.hiddenStatsExercises).filter(item=>exerciseId(item)!==exerciseId(name));
@@ -146,6 +147,7 @@ export function showHiddenStatsExercises() {
 }
 
 function unrankedReason(lift, onlyTimed) {
+  if(movement(lift.name).reason==='uncalibrated-stack')return 'This machine has no calibrated strength scale.';
   if (!lift.active) return 'Add this exact setup to a routine assigned to your weekly plan to earn LP.';
   if (!lift.trainingDays) return 'Complete a working set with the setup in your split to start earning LP.';
   if (onlyTimed || !movement(lift.name, state.workouts).reference) return 'Training LP advances each day you complete a working set of this exercise.';
@@ -162,7 +164,7 @@ function rankWorkout(lift, best, rank) {
       <span>Set ${set.round}${set.singleSide ? ' · ' + set.side + ' only' : set.paired ? ' · both sides' : ''}${set.round === best.round ? html`<small>Used for rank</small>` : ''}</span>
       <b>${set.w} ${rank.unit} × ${set.r}</b>
     </li>`)}</ol>
-    ${rank.mode === 'load' && perSide ? html`<p class="muted small">Load used for LP is ${+(best.w * rank.multiplier).toFixed(2)} kg (${best.w} kg per side × ${rank.multiplier}).</p>` : ''}
+    ${rank.mode === 'load' && perSide ? html`<p class="muted small">Load used for LP is ${best.w} kg per side.</p>` : ''}
     ${best.paired ? html`<p class="muted small">Each pair uses its weaker side.</p>` : ''}
     <details class="rank-formula"><summary>Rank calculation</summary>
       <p>Reference target · ${rank.fixedReferenceKg} kg for everyone.</p>
@@ -176,8 +178,42 @@ function rankWorkout(lift, best, rank) {
 export function liftRankHeading(lift) {
   const rank = liftDisplayRank(lift);
   const estimate = lift.estimatedBestSet;
-  return html`<div class="lift-rank-heading" data-rank-color="${color(rank)}">${rankBadge(rank, 'large')}<div><span class="eyebrow">${estimate ? 'ESTIMATED STRENGTH' : lift.rank ? 'STRENGTH RANK' : lift.trainingRank ? 'TRAINING RANK' : 'EXERCISE HISTORY'}</span><h3>${rank?.name || 'History only'}</h3>${rank ? html`<b>${lpLabel(rank, liftRankType(lift))}</b>` : ''}</div></div>
+  return html`<div class="lift-rank-heading" data-rank-color="${color(rank)}">${rankBadge(rank, 'large')}<div><span class="eyebrow">${estimate ? 'ESTIMATED STRENGTH' : lift.rank ? 'STRENGTH RANK' : lift.trainingRank ? 'TRAINING RANK' : 'EXERCISE HISTORY'}</span><h3>${rank?.name || 'Rank unavailable'}</h3>${rank ? html`<b>${lpLabel(rank, liftRankType(lift))}</b>` : ''}</div></div>
     ${rank ? rankMeter(rank) : ''}`;
+}
+
+function nextDivisionLoad(rank,best) {
+  if(!rank?.next || !rank.fixedReferenceKg || !best?.r)return null;
+  const threshold=rank.score+rank.lpToNext/(rank.score<700?4:1);
+  const repFactor=best.r===1 ? 1 : 1+Math.min(12,best.r)/30;
+  const equivalent=threshold*rank.fixedReferenceKg/300;
+  return Math.max(0,Math.ceil((equivalent/repFactor/rank.multiplier-(rank.standardBodyLoadKg||0))*10)/10);
+}
+
+function timelinePanel(entries,filter) {
+  const groups = new Map(), rows = [];
+  let previous;
+  for (const entry of entries) {
+    const {date,key,row,setup,timed} = entry;
+    const label=setupText(setup)+(timed?' · Seconds':'');
+    const group=groups.get(key) || {label,unit:timed?'s':'kg',points:new Map(),best:null};
+    const value=Number(timed?row.r:row.w);
+    if(!group.best || value>group.best.value || (value===group.best.value && +row.r>+group.best.row.r))group.best={...entry,value};
+    group.points.set(date,Math.max(group.points.get(date)||0,value));
+    groups.set(key,group);
+    if(!filter || key===filter){
+      const changed=previous && previous.key!==key;
+      rows.push(html`<li><div><time>${fmtShort(date)}</time> · ${entry.day}
+        ${changed ? html`<p>${setupText(previous.setup)} → ${label}</p>` : ''}
+        <p>${label}${row.setup?.side ? ' · '+row.setup.side : ''} · ${row.w || 0} kg × ${row.r}${timed?' s':''}</p>
+        ${row.note ? html`<small>${row.note}</small>` : ''}</div></li>`);
+    }
+    previous=entry;
+  }
+  return html`<label class="field"><span>Setup</span><select class="input" data-timeline-filter><option value="">All setups</option>${[...groups].map(([key,g])=>html`<option value="${key}"${filter===key?' selected':''}>${g.label}</option>`)}</select></label>
+    ${[...groups].filter(([key])=>!filter||filter===key).map(([,g])=>html`<h3>${g.label}</h3><p>Best · ${g.best.value} ${g.unit}${g.unit==='kg'?' × '+g.best.row.r:''} · ${fmtShort(g.best.date)}</p>
+      ${g.points.size>1 ? lineChart([...g.points].map(([date,w])=>({date,w})),{label:g.label,unit:g.unit}) : ''}`)}
+    <ol class="strength-history">${rows.reverse()}</ol>`;
 }
 
 export async function openStrengthLift(lift, {shared=false,onOpen} = {}) {
@@ -188,8 +224,17 @@ export async function openStrengthLift(lift, {shared=false,onOpen} = {}) {
   const estimate = lift.estimatedBestSet;
   const best = estimate || lift.bestSet;
   const max = rank?.max ?? lift.max;
-  const result=await openSheet({ title: exerciseDisplayName(lift.name)+(lift.attachment?' · '+attachmentLabel(lift):''), className: shared ? 'strength-detail shared-rank-calculation' : 'strength-detail', onMount(sheet,close){onOpen?.(close);paintStrength(sheet);off=listen('gym:account',()=>{if(owner!==account.user?.id)close();});}, body: html`
+  const timeline=shared ? [] : liftTimeline(state.logs,lift.name);
+  const localTimeline=timeline.length>0;
+  const nextLoad = nextDivisionLoad(rank,best);
+  const result=await openSheet({ title: exerciseDisplayName(baseLift(lift.name))+(!localTimeline && lift.attachment?' · '+attachmentLabel(lift):''), className: shared ? 'strength-detail shared-rank-calculation' : 'strength-detail', onMount(sheet,close){onOpen?.(close);paintStrength(sheet);
+    sheet.addEventListener('change',event=>{
+      if(event.target.matches('[data-timeline-filter]'))render(sheet.querySelector('[data-lift-timeline]'),timelinePanel(timeline,event.target.value));
+    });
+    off=listen('gym:account',()=>{if(owner!==account.user?.id)close();});}, body: html`
+    ${localTimeline ? html`<section data-lift-timeline>${timelinePanel(timeline,'')}</section>` : ''}
     ${liftRankHeading(lift)}
+    ${!shared && nextLoad !== null ? html`<p>Next division at ${nextLoad} ${rank.unit} × ${best.r}</p>` : ''}
     ${estimate ? html`
       <p class="muted small">Only one side was logged for this set. Log the other side to confirm the pair.</p>
       <p class="muted small">${lift.rank ? `Last confirmed for your overall rank: ${lift.rank.name} · ${lift.rank.lp} LP.` : 'Confirmed scores count toward your overall rank.'}</p>` : lift.rank ? html`<p class="rank-next">${rank.next ? rank.lpToNext + ' LP to ' + rank.next.name : 'Highest tier reached'}</p>` : html`<p class="muted small">${unrankedReason(lift, onlyTimed)}</p>`}

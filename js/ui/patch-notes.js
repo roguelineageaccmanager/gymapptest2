@@ -5,10 +5,14 @@ import { openSheet } from './sheet.js';
 export function showPatchNotes() {
   return openSheet({ title: 'Patch notes', className: 'patch-notes-sheet', body: html`
     <section class="release-notes"><h3>v${APP_VERSION}</h3><ul>
+      <li>Set calorie and macro goals in Diet, keep a meal diary and scan a food photo on your device.</li>
+      <li>Auto warm-up suggests a weight for your exercise and remembers your edits. Timed sets have a count-up stopwatch.</li>
+      <li>Save exercise notes, change attachments during a workout and compare sets with the same setup.</li>
+    </ul></section><details class="release-notes"><summary>v4.9.11</summary><ul>
       <li>Sync keeps protected routines and exercises while applying independent schedule edits.</li>
       <li>Weekly plan changes preserve earlier rest days and streaks. Today and Calendar refresh from your account when opened.</li>
       <li>Use Sync schedule in Plan to retry a cloud sync and see any errors.</li>
-    </ul></section><details class="release-notes"><summary>v4.9.9</summary><ul>
+    </ul></details><details class="release-notes"><summary>v4.9.9</summary><ul>
       <li>Working and warm-up sets use smaller circles and checkmarks with the same tap area.</li>
       <li>Unranked muscles and knees are transparent. Ranked muscles keep their colors.</li>
       <li>Social transitions show Friends between Leaderboard and Announcements.</li>

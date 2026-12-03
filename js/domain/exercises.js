@@ -29,7 +29,7 @@ export const isPlateLatPulldown = name => /^(single arm )?plate loaded pulldown$
 export function workoutExerciseTitle(name, unilateral = false) {
   if (isTBarRow(name)) return 'T-Bar Row';
   if (exerciseId(name) === 'plate loaded pulldown') {
-    return unilateral ? exerciseDisplayName('Single-Arm Plate-Loaded Pulldown') : 'Lat Pulldown';
+    return unilateral ? exerciseDisplayName('Single-Arm Plate-Loaded Pulldown') : 'Plate-Loaded Lat Pulldown';
   }
   return exerciseDisplayName(name);
 }

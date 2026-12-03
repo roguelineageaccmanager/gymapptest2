@@ -1,7 +1,9 @@
+import { warmupProfile, warmupWeight } from '../domain/auto-warmup.js';
+import { baseLift, comparableRows, recordedSetup, setupText, timerElapsed } from '../domain/set-setup.js';
 import { chooseOption } from "./choice.js";
-import { ATTACHMENTS, attachmentOptions, attachmentLabel, attachmentFor, gripFor, gripLabel } from '../domain/attachments.js';
+import { ATTACHMENTS, attachmentOptions, attachmentFor, gripFor, gripLabel } from '../domain/attachments.js';
 import { measurement, isSecondsTarget, isTimedCardioExercise, defaultTarget, withUnit } from '../domain/measurement.js';
-import { exerciseDisplayName, isPlateLatPulldown, isTBarRow, lastExerciseUse, sameExercise, workoutExerciseTitle } from '../domain/exercises.js';
+import { exerciseDisplayName, isPlateLatPulldown, isTBarRow, sameExercise, workoutExerciseTitle } from '../domain/exercises.js';
 // The workout screen: log sets, smart rest timer, autosave, start/finish.
 // Every opened session has its own draft, so editing an old workout never
 // touches the one that is running.
@@ -9,7 +11,7 @@ import { $, html, render, replaceContent, appendContent, on, toast, haptic, redu
 import { KEYS, read, write, remove, emit, listen } from '../core/store.js';
 import { ymd, parseYmd, fmtLong, fmtClock, fmtShort, relativeDay } from '../core/dates.js';
 import { pushLayer } from '../core/router.js';
-import { state, saveLogs, saveLastUsed, markSessionsDeleted, createWorkout } from '../state.js';
+import { state, saveLogs, saveLastUsed, markSessionsDeleted, createWorkout, setWeight, savePlan } from '../state.js';
 import { sanitizeWorkout, capitalizedWorkoutName, rowCount, REST_DEFAULTS, DEFAULT_REST, defang } from '../domain/plan.js';
 import { bestCompletedWeight, trimSets, loggedWorkingSets, usesSideRows, workingSetProgress, sessionKey, newSessionId } from '../domain/logs.js';
 import { restState, muscleGroup } from '../domain/rest-timer.js';
@@ -176,7 +178,7 @@ export function openSession(day, date = ymd(), { key = null, fresh = false, auto
   let addedFromPlan = false;
   if (existing) {
     // Editing: exactly what was logged, in that order (the routine may have changed since).
-    exercises = existing.exercises.map((e) => ({ ...meta(e.name, e.target), unilateral:resume?.sideModes?.[e.name] ?? usesSideRows(e), attachment:attachmentFor(e.name,resume?.attachments?.[e.name] ?? e.attachment), grip:gripFor(e.name,e.grip), target: e.target || '', sets: Math.max(1, e.sets.length) }));
+    exercises = existing.exercises.map((e) => ({ ...meta(e.name, e.target), note:resume?.exerciseNotes?.[e.name] ?? e.note ?? '', unilateral:resume?.sideModes?.[e.name] ?? usesSideRows(e), attachment:attachmentFor(e.name,resume?.attachments?.[e.name] ?? e.attachment), grip:gripFor(e.name,e.grip), target: e.target || '', sets: Math.max(1, e.sets.length) }));
   } else if (quick) {
     exercises = sanitizeWorkout(resume?.quickExercises || []);
   } else if (Array.isArray(resume?.sessionExercises)) {
@@ -207,6 +209,8 @@ export function openSession(day, date = ymd(), { key = null, fresh = false, auto
   const started = !!(activeHere && activeHere.key === sessionRef);
   s = {
     day, date, key: sessionRef, draftId: id, exercises, existing, quick, owner: account.user?.id ?? null,
+    sessionSetupChanges:resume?.sessionSetupChanges || [],
+    skippedWarmups:resume?.skippedWarmups || [],
     existingText: existing ? JSON.stringify(existing.exercises) : '', // to see a sync change it meanwhile
     started,
     startedAt: started ? activeHere.startedAt : (resume && Date.now() - (resume.active || 0) < DRAFT_STALE_MS ? resume.startedAt || 0 : 0),
@@ -258,16 +262,8 @@ function openFuturePreview(day, date) {
 const updatesLastUsed = () => !!s && s.updatesLastUsed;
 
 function previousUse(e) {
-  const previous = lastExerciseUse(state.lastUsed, e.name);
-  if (previous && isSecondsTarget(previous.target) === isSecondsTarget(e.target)) return previous;
-  // Older saves could drop the timed marker from the last-used cache.
-  for (const date of Object.keys(state.logs).sort().reverse()) {
-    for (const workout of [...state.logs[date]].reverse()) {
-      const exercise = workout.exercises.find(x => sameExercise(x.name, e.name) &&
-        isSecondsTarget(x.target) === isSecondsTarget(e.target) && x.sets.some(set => Number(set.r) > 0));
-      if (exercise) return exercise;
-    }
-  }
+  const sets = comparableRows(state.logs,e);
+  return sets.length ? {sets} : null;
 }
 
 // Apply the current routine to a running draft without reassigning completed sets.
@@ -276,6 +272,7 @@ function applyRunningPlan(previous, routine, draft) {
   const merged = routine.map(next => {
     const old = previous.find(e => e.name === next.name);
     if (!old) return next;
+    if (draft.sessionSetupChanges?.includes(old.name)) return old;
     if (completed(old) && (!!old.unilateral !== !!next.unilateral || old.target !== next.target && isSecondsTarget(old.target) !== isSecondsTarget(next.target))) return old;
     for (const [field, count] of [['ex','sets'], ['warmups','warmupSets']]) {
       const rows = draft[field]?.[next.name];
@@ -298,34 +295,64 @@ function rowsFor(e, resume) {
   const logged = s.existing?.exercises.find((x) => x.name === e.name)?.sets;
   const source = drafted || logged || null;
   let n = source?.length || rowCount(e);
-  if (e.unilateral && n % 2) n++;
+  if (e.unilateral && n % 2 && !source?.some(row => row.setup)) n++;
   const rows = [];
   for (let r = 0; r < n; r++) {
     const src = source ? source[r] : lastUsed[r];
-    rows.push(setRow(e, r, src ? src.w : '', src ? src.r : '', !!(source && source[r] && source[r].done)));
+    rows.push(setRow(e, r, source ? src?.w ?? '' : e.plannedWeight || src?.w || '', src ? src.r : '', !!(source && source[r] && source[r].done), false, source?.[r]));
   }
   return rows;
 }
 
+function warmupPreferenceKey(exercise,side) {
+  return 'gymWarmup:'+JSON.stringify([s.owner,baseLift(exercise.name),exercise.attachment || '',exercise.grip || '',!!exercise.unilateral,side]);
+}
+function warmupSuggestion(exercise,profile,index,draftRows) {
+  const side = exercise.unilateral ? (index%2 ? 'R' : 'L') : '';
+  const previous = comparableRows(state.logs,{...exercise,side}).at(-1);
+  const kg = draftRows?.[index]?.w || exercise.plannedWeight || previous?.w;
+  const saved = read(warmupPreferenceKey(exercise,side),{});
+  return {w:saved.w ?? warmupWeight(kg,profile.fraction,state.settings.weightStep),r:saved.r ?? profile.reps,auto:true};
+}
 function warmupRows(e, resume) {
   const logged=s.existing?.exercises.find(x=>x.name===e.name)?.warmups;
   const source=resume?.warmups?.[e.name] || logged || [];
   let count=Math.max(s.existing ? 0 : e.warmupSets || 0,source.length);
+  const profile = warmupProfile(e);
+  const enabled = profile && !s.preview && !s.retro && state.settings.autoWarmup !== false;
+  const first = s.exercises.find(item => warmupProfile(item)?.compound) || s.exercises.find(item => warmupProfile(item));
+  const hasPreference = enabled && (e.unilateral ? ['L','R'] : ['']).some(side=>
+    Object.keys(read(warmupPreferenceKey(e,side),{})).length>0);
+  const suggested = enabled && !count && !s.skippedWarmups?.includes(e.name) && (first === e || hasPreference);
+  if (suggested) {
+    count = e.unilateral ? 2 : 1;
+    for (let i=0;i<count;i++) source[i]=warmupSuggestion(e,profile,i,resume?.ex?.[e.name]);
+  }
+  if (!count && enabled) return html`<button type="button" class="link-btn" data-offer-warmup>+ Auto warm-up</button>`;
   if(e.unilateral && count%2) count++;
   if(!count) return '';
-  return html`<section class="session-warmups"><h4>Warm-up</h4><table class="sets warmup-sets"><thead><tr><th scope="col">Set</th><th scope="col">${e.unilateral ? 'kg per side' : 'kg'}</th><th scope="col">${isSecondsTarget(e.target) ? 'Seconds' : 'Reps'}</th><th scope="col"><span class="sr-only">Done</span></th></tr></thead><tbody>${Array.from({length:count},(_,i)=>setRow(e,i,source[i]?.w || '',source[i]?.r || '',!!source[i]?.done,true))}</tbody></table></section><h4 class="work-set-heading">Working sets</h4>`;
+  return html`<section class="session-warmups"><h4>${source.some(row=>row?.auto) ? 'Auto warm-up' : 'Warm-up'}</h4>${source.some(row => row?.auto) ? html`<button class="link-btn" type="button" data-skip-warmup>Skip warm-up</button>` : ''}<table class="sets warmup-sets"><thead><tr><th scope="col">Set</th><th scope="col">${e.unilateral ? 'kg per side' : 'kg'}</th><th scope="col">${isSecondsTarget(e.target) ? 'Seconds' : 'Reps'}</th><th scope="col"><span class="sr-only">Done</span></th></tr></thead><tbody>${Array.from({length:count},(_,i)=>setRow(e,i,source[i]?.w ?? '',source[i]?.r || '',!!source[i]?.done,true,source[i]))}</tbody></table></section><h4 class="work-set-heading">Working sets</h4>`;
 }
 
 function setLabel(e, r) {
   return e.unilateral ? (r % 2 ? 'R' : 'L') + (Math.floor(r / 2) + 1) : String(r + 1);
 }
 
-function setRow(e, r, w, reps, done, warmup = false) {
-  const label = (warmup ? 'W·' : '') + setLabel(e, r);
-  return html`<tr class="set-row${done ? ' done' : ''}"${warmup ? html` data-warmup="true"` : ''}>
-    <td class="set-label">${label}</td>
-    <td><input class="w" type="number" inputmode="decimal" step="any" min="0" value="${w}" placeholder="kg" aria-label="${exerciseDisplayName(e.name)}, set ${label}, weight in kg${e.unilateral ? ' per side' : ''}"></td>
-    <td><input class="r" type="number" inputmode="numeric" step="1" min="0" value="${reps}" placeholder="${isSecondsTarget(e.target) ? 'sec' : 'reps'}" aria-label="${exerciseDisplayName(e.name)}, set ${label}, ${isSecondsTarget(e.target) ? 'seconds' : 'reps'}"></td>
+function setRow(e, r, w, reps, done, warmup = false, data = {}) {
+  const label = (warmup ? 'W·' : '') + (data?.setup ? data.setup.side || String(r+1) : setLabel(e,r));
+  const setup = !warmup && (data?.setup || (!s.existing && e.attachment ? {attachment:e.attachment,unilateral:!!e.unilateral,...(e.unilateral ? {side:r%2?'R':'L'} : {})} : null));
+  const last = !warmup && !s.preview && comparableRows(state.logs,{...e,...setup}).at(-1);
+  const clock = data?.clock;
+  return html`<tr data-note="${data?.note || ''}" data-has-note="${data?.note !== undefined ? '1' : ''}" data-setup="${setup ? JSON.stringify(setup) : ''}" data-auto="${data?.auto ? '1' : ''}" class="set-row${done ? ' done' : ''}"${warmup ? html` data-warmup="true"` : ''}>
+    <td class="set-label">
+    ${!s.preview && !warmup ? html`<details class="set-tools"><summary aria-label="Adjust set ${label}">${label}</summary>
+      <div class="set-adjustments">${['w','r'].map(field => html`<span>${field === 'w' ? 'kg' : isSecondsTarget(e.target) ? 's' : 'reps'} <button type="button" data-step="${field}" aria-label="Decrease ${field==='w'?'weight':'count'}" data-dir="-1">−</button><button type="button" data-step="${field}" aria-label="Increase ${field==='w'?'weight':'count'}" data-dir="1">+</button></span>`)}</div>
+    </details>` : label}
+    </td>
+    <td><input class="w" type="number" inputmode="decimal" step="any" min="0" value="${w}" placeholder="kg" aria-label="${exerciseDisplayName(e.name)}, set ${label}, weight in kg${e.unilateral ? ' per side' : ''}">${last ? html`<button type="button" class="link-btn copy-last" data-copy-last data-weight="${last.w}" data-count="${last.r}" aria-label="Copy last set, ${last.w || 0} kg and ${last.r} ${isSecondsTarget(e.target) ? 'seconds' : 'reps'}">↶ ${last.w ? last.w + ' kg × ' : ''}${last.r}${isSecondsTarget(e.target) ? ' s' : ''}</button>` : ''}</td>
+    <td><input class="r" type="number" inputmode="numeric" step="1" min="0" value="${reps}" placeholder="${isSecondsTarget(e.target) ? 'sec' : 'reps'}" aria-label="${exerciseDisplayName(e.name)}, set ${label}, ${isSecondsTarget(e.target) ? 'seconds' : 'reps'}">
+    ${!warmup && !s.preview && !s.retro && isSecondsTarget(e.target) ? html`<div class="hold-clock" data-since="${clock?.since || 0}" data-elapsed="${clock?.elapsed || 0}" data-cued="${clock?.cued ? '1':''}" data-goal="${parseInt(e.target) || 0}">
+      <output>${fmtClock(Math.floor(timerElapsed(clock)/1000))}</output><button type="button" data-clock-toggle>${clock?.since ? 'Pause' : clock?.elapsed ? 'Resume' : 'Start'}</button><button type="button" data-clock-reset>Reset</button></div>` : ''}</td>
     <td><label class="check"><input type="checkbox" class="d"${done ? ' checked' : ''}${!s.started && !s.retro ? ' disabled' : ''} aria-label="${exerciseDisplayName(e.name)}, set ${label} done"><span aria-hidden="true">${icons.check}</span></label></td>
   </tr>`;
 }
@@ -333,8 +360,8 @@ function setRow(e, r, w, reps, done, warmup = false) {
 function lastText(e) {
   const previous = previousUse(e);
   const sets = (previous?.sets || []).filter((x) => x.w !== '' || x.r !== '');
-  if (!sets.length) return '';
-  const top = sets.reduce((m, x) => ((parseFloat(x.w) || 0) > (parseFloat(m.w) || 0) ? x : m), sets[0]);
+  if (!sets.length) return 'No prior set for this setup';
+  const top = sets.at(-1);
   if (isSecondsTarget(e.target)) {
     if (isTimedCardioExercise(e.name)) return 'Last ' + fmtClock(Number(top.r));
     return 'Last ' + top.r + ' s' + (Number(top.w) > 0 ? ' · ' + top.w + ' kg added' : '');
@@ -361,12 +388,12 @@ function renderSession(resume) {
         <div class="ex-head">
           <div class="ex-title">
             <p class="ex-cat">${categoryLabel(e.cat)}${e.rest ? ' · ' + fmtClock(e.rest) + ' rest' : ''}${e.unilateral ? ' · left/right' : ''}</p>
-            <h3 id="ex-title-${i}">${workoutExerciseTitle(e.name, e.unilateral)}${e.attachment && e.attachment!=='none' ? ' · '+attachmentLabel(e) : ''}</h3>
-            <p class="ex-meta">${[setup, gripLabel(e), target ? 'Target ' + target : '', lastText(e)].filter(Boolean).join(' · ')}<span class="ex-saved" aria-hidden="true">Draft saved</span></p>
+            <h3 id="ex-title-${i}">${workoutExerciseTitle(baseLift(e.name), e.unilateral)}</h3>
+            <p class="ex-meta">${[setup, e.attachment ? setupText(recordedSetup(e)) : '', gripLabel(e), target ? 'Target ' + target : '', lastText(e)].filter(Boolean).join(' · ')}<span class="ex-saved" aria-hidden="true">Draft saved</span></p>
           </div>
           <span class="ex-count"><span aria-hidden="true">0/0</span><span class="sr-only"></span></span>
         </div>
-        ${e.note ? html`<p class="ex-note">${e.note}</p>` : ''}
+        ${s.preview ? (e.note ? html`<p class="ex-note">${e.note}</p>` : '') : html`<button type="button" class="link-btn exercise-note" data-exercise-note>${e.note || '+ Exercise note'}</button>`}
         ${warmupRows(e,resume)}
         <table class="sets work-sets">
           <thead><tr><th scope="col">Set</th><th scope="col">${e.unilateral ? 'kg per side' : 'kg'}</th><th scope="col">${cardio ? 'Time (sec)' : isSecondsTarget(e.target) ? 'Seconds' : 'Reps'}</th><th scope="col"><span class="sr-only">Done</span></th></tr></thead>
@@ -374,6 +401,7 @@ function renderSession(resume) {
         </table>
         ${e.unilateral && !s.preview ? html`<div class="matching-side-actions"></div>` : ''}
         <div class="ex-actions">
+          ${!s.preview && !s.existing && attachmentOptions(e.name).length ? html`<button type="button" class="btn btn-soft btn-sm" data-session-setup>Change setup</button>` : ''}
           ${s.existing && attachmentOptions(e.name).length ? html`<button type="button" class="btn btn-soft btn-sm" data-edit-attachment aria-haspopup="dialog">Edit attachment</button>` : ''}
           <button type="button" class="btn btn-soft btn-sm" data-add aria-label="Add a set to ${e.name}">${icons.plus} Set</button>
           <button type="button" class="btn btn-ghost btn-sm" data-remove aria-label="Remove the last set of ${e.name}">${icons.minus} Set</button>
@@ -404,6 +432,10 @@ function collectSets(card, warmup = false) {
     w: tr.querySelector('.w').value.trim(),
     r: tr.querySelector('.r').value.trim(),
     done: tr.querySelector('.d').checked,
+    ...(tr.dataset.hasNote ? {note:tr.dataset.note} : {}),
+    ...(tr.dataset.setup ? {setup:JSON.parse(tr.dataset.setup)} : {}),
+    ...(tr.dataset.auto ? {auto:true} : {}),
+    ...(tr.querySelector('.hold-clock') ? {clock:readClock(tr.querySelector('.hold-clock'))} : {}),
   }));
 }
 
@@ -421,6 +453,7 @@ function updateProgress(changedCard) {
     card.classList.toggle('complete', progress.total > 0 && progress.done === progress.total);
     const actions = card.querySelector('.matching-side-actions');
     if (actions) render(actions, sets.map((set, i) => {
+      if (set.setup && (!set.setup.unilateral || sets[i ^ 1]?.setup?.side === set.setup.side || set.setup.attachment!==sets[i ^ 1]?.setup?.attachment))return '';
       if (!set.done || !sets[i ^ 1] || sets[i ^ 1].done) return '';
       const from = setLabel(exercise, i), to = setLabel(exercise, i ^ 1);
       return html`<button type="button" class="btn btn-soft btn-sm" data-match-side="${i}" data-key="match-${i}" aria-label="Log ${to} with the same weight and ${isSecondsTarget(exercise.target) ? 'seconds' : 'reps'} as ${from}">Match ${to} to ${from}</button>`;
@@ -443,14 +476,14 @@ function updateProgress(changedCard) {
 
 function refreshPersonalRecord(exercise, card) {
   if (isSecondsTarget(exercise.target)) return;
-  const key = exercise.name;
+  const key = JSON.stringify([exercise.name,exercise.attachment,exercise.unilateral]);
   const previous = s.prs.get(key) || {baseline: bestCompletedWeight(state.logs, exercise), current: 0};
   const best = collectSets(card).reduce((max, set) =>
-    set.done && Number(set.r) > 0 ? Math.max(max, Number(set.w) || 0) : max, 0);
-  if (previous.baseline > 0 && best > previous.baseline && best !== previous.current) {
-    toast('New PR · ' + exercise.name + ' · ' + best + ' kg', { tone: 'accent' });
-  }
+    (!set.setup || set.setup.attachment===exercise.attachment && set.setup.unilateral===!!exercise.unilateral) && set.done && Number(set.r) > 0 ? Math.max(max, Number(set.w) || 0) : max, 0);
+  const message = previous.baseline > 0 && best > previous.baseline && best !== previous.current
+    ? 'New PR · ' + exercise.name + ' · ' + best + ' kg' : '';
   s.prs.set(key, {baseline: previous.baseline, current: best});
+  return message;
 }
 
 function partialSetText(n) {
@@ -472,7 +505,7 @@ function saveDraft(changedCard) {
     warmups[exercise.name] = rows.warmups;
     targets[exercise.name] = exercise.target;
   }
-  const draft = { day: s.day, date: s.date, key: s.key, startedAt: s.startedAt, active: Date.now(), ex, warmups, targets,
+  const draft = { exerciseNotes:Object.fromEntries(s.exercises.map(e => [e.name,e.note || ''])), sessionSetupChanges:s.sessionSetupChanges || [], skippedWarmups:s.skippedWarmups || [], day: s.day, date: s.date, key: s.key, startedAt: s.startedAt, active: Date.now(), ex, warmups, targets,
     sideModes: Object.fromEntries(s.exercises.map(e => [e.name, !!e.unilateral])),
     attachments: Object.fromEntries(s.exercises.map(e => [e.name, e.attachment || 'none'])),
     ...(s.quick ? { quick: true, quickExercises: s.exercises } : s.existing ? {} : {sessionExercises:s.exercises}),
@@ -516,8 +549,23 @@ function renderRest() {
 function beep() { if (!nativeRestAlerts()) playRestSound(); }
 function unlockAudio() { unlockRestAudio(); }
 
+function readClock(el) {
+  return {since:Number(el.dataset.since), elapsed:Number(el.dataset.elapsed), cued:!!el.dataset.cued};
+}
+function paintClock(el) {
+  const clock = readClock(el);
+  const seconds = Math.floor(timerElapsed(clock)/1000);
+  el.querySelector('output').textContent = fmtClock(seconds);
+  el.querySelector('[data-clock-toggle]').textContent = clock.since ? 'Pause' : clock.elapsed ? 'Resume' : 'Start';
+  if (clock.since && !clock.cued && +el.dataset.goal > 0 && seconds >= +el.dataset.goal) {
+    el.dataset.cued = '1';
+    if (!document.hidden) { haptic(100); playRestSound(); }
+    saveDraft(el.closest('.ex-card'));
+  }
+}
 function tick() {
   if (!s) return;
+  $('sessionList').querySelectorAll('.hold-clock[data-since]:not([data-since="0"])').forEach(paintClock);
   if (s.started) $('sessionClock').textContent = fmtClock((Date.now() - s.startedAt) / 1000);
   renderRest();
 }
@@ -616,21 +664,33 @@ async function cancelWorkout() {
   toast('Workout cancelled.');
 }
 
+function savedRow({w,r,done,note,setup}) {
+  return {w,r,done,...(note !== undefined ? {note}:{}),...(setup ? {setup}:{})};
+}
 async function finish() {
   if (!s || s.preview) return;
   const current = s;
   const all = cards().map((card) => ({ e: s.exercises[+card.dataset.index], sets: collectSets(card), warmups:collectSets(card,true), hasWarmups:!!card.querySelector('.warmup-sets') || !!s.existing?.exercises.find(x=>x.name===s.exercises[+card.dataset.index].name)?.warmups }));
   const entry = all
-    .map(({ e, sets, warmups, hasWarmups }) => ({ name: e.name, target: e.target, ...(attachmentFor(e.name,e.attachment)!==undefined?{attachment:e.attachment}:{}), ...(gripFor(e.name,e.grip)!==undefined?{grip:e.grip}:{}), ...(e.unilateral || usesSideRows({name:e.name}) ? {unilateral:!!e.unilateral} : {}), sets: loggedWorkingSets(sets,e.unilateral), ...(hasWarmups ? {warmups:loggedWorkingSets(warmups,e.unilateral)} : {}) }))
+    .map(({ e, sets, warmups, hasWarmups }) => ({ name: e.name, note:e.note || '', target: e.target, ...(attachmentFor(e.name,e.attachment)!==undefined?{attachment:e.attachment}:{}), ...(gripFor(e.name,e.grip)!==undefined?{grip:e.grip}:{}), ...(e.unilateral || usesSideRows({name:e.name}) ? {unilateral:!!e.unilateral} : {}), sets: loggedWorkingSets(sets,e.unilateral).map(savedRow), ...(hasWarmups ? {warmups:loggedWorkingSets(warmups.map(row => row.auto && !row.done ? {w:'',r:'',done:false} : row),e.unilateral).map(savedRow)} : {}) }))
     .filter((x) => x.sets.length || x.warmups?.length);
   if (!entry.length) { toast('Log at least one set first.'); return; }
   const {done, total, partial} = s.progress;
   const duration = s.started ? Math.round((Date.now() - s.startedAt) / 1000) : s.existing?.duration;
-  const ok = await confirmDialog(
-    `${done} of ${total} sets complete${partialSetText(partial)}${duration ? ' · ' + fmtClock(duration) : ''}.`,
-    { title: s.existing ? 'Save your changes?' : 'Finish and save this workout?', ok: 'Save workout' },
-  );
-  if (!ok || s !== current || s.owner !== (account.user?.id ?? null)) return;
+  const remindDate = !s.existing && s.date === ymd() && state.settings.weighInReminder !== false &&
+    !state.weights.some(item=>item.date===s.date) ? s.date : null;
+  const summary = `${done} of ${total} sets complete${partialSetText(partial)}${duration ? ' · ' + fmtClock(duration) : ''}.`;
+  const answer = await openSheet({
+    title:s.existing ? 'Save your changes?' : 'Finish and save this workout?',
+    body:html`<p>${summary}</p>${remindDate ? html`<label class="field"><span>Today’s body weight (optional)</span>
+      <input class="input" type="number" inputmode="decimal" step="0.1" min="20" max="350" name="weighIn" placeholder="kg"></label>` : ''}`,
+    actions:[{label:'Cancel',tone:'ghost'},{label:'Save workout',tone:'primary',submit:true,onClick:(close,sheet)=>{
+      const input=sheet.querySelector('[name=weighIn]');
+      if(input && !input.reportValidity())return;
+      close({kg:input?.valueAsNumber});
+    }}],
+  });
+  if (!answer || s !== current || s.owner !== (account.user?.id ?? null)) return;
   const id = s.existing?.id || (s.key.startsWith(NEW) && s.key !== NEW + 'legacy' ? s.key.slice(NEW.length) : newSessionId());
   // A logged workout that a sync defused while it was open: its text stays defused.
   const stored = s.existing && (state.logs[s.date] || []).find((x) => sessionKey(s.date, x) === sessionKey(s.date, s.existing));
@@ -675,6 +735,7 @@ async function finish() {
   const quickRoutine = s.quick && !s.existing ? sanitizeWorkout(s.exercises.filter(exercise => entry.some(logged => logged.name === exercise.name))) : null;
   const changed = before && ranks().find(lift => lift.rank && lift.rank.score !== before.get(rankSetupKey(lift)));
   const owner = s.owner;
+  if(remindDate && Number.isFinite(answer.kg))setWeight(remindDate,answer.kg);
   closeSession(false);
   haptic(30);
   const oldScore = changed ? before.get(rankSetupKey(changed)) : undefined;
@@ -687,6 +748,7 @@ async function finish() {
   toast(savedMessage, quickRoutine?.length ? {
     ms: 10000, action: { label: 'Save as routine', shortcut: false, onClick: () => saveQuickRoutine(owner, quickRoutine) },
   } : { ms: changed ? 5000 : 2600 });
+
 }
 
 async function saveQuickRoutine(owner, exercises) {
@@ -925,6 +987,101 @@ export function initSession() {
   root.addEventListener('keydown', (e) => { if (e.key === 'Escape' && s && !document.querySelector('.sheet-backdrop')) closeSession(false); });
 
   const list = $('sessionList');
+  on(list,'click','[data-offer-warmup]',(_,button)=>{
+    const card=button.closest('.ex-card'), exercise=s.exercises[+card.dataset.index];
+    const draft=saveDraft(), profile=warmupProfile(exercise);
+    if (!profile || !draft) return;
+    s.skippedWarmups=s.skippedWarmups.filter(name=>name!==exercise.name);
+    draft.warmups[exercise.name]=Array.from({length:exercise.unilateral ? 2 : 1},(_,i)=>warmupSuggestion(exercise,profile,i,draft.ex[exercise.name]));
+    renderSession(draft);saveDraft();
+  });
+  on(list,'click','[data-skip-warmup]',(_,button) => {
+    const card = button.closest('.ex-card');
+    s.skippedWarmups.push(s.exercises[+card.dataset.index].name);
+    const draft=saveDraft();
+    draft.warmups[s.exercises[+card.dataset.index].name]=[];
+    renderSession(draft);saveDraft();
+  });
+  on(list,'click','[data-copy-last]',(_,btn) => {
+    const row = btn.closest('tr');
+    row.querySelector('.w').value = btn.dataset.weight;
+    row.querySelector('.w').dispatchEvent(new Event('change',{bubbles:true}));
+    row.querySelector('.r').value = btn.dataset.count;
+    saveDraft(row.closest('.ex-card'));
+  });
+  on(list,'click','[data-step]',(_,btn) => {
+    const input = btn.closest('tr').querySelector('.'+btn.dataset.step);
+    const step = btn.dataset.step === 'w' ? state.settings.weightStep || 2.5 : 1;
+    input.value = Math.max(0,Number(input.value)+step*Number(btn.dataset.dir)).toFixed(btn.dataset.step === 'w' ? 2 : 0).replace(/\.00$/,'');
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+  on(list,'click','[data-exercise-note]',async (_,button) => {
+    const current = s;
+    const card = button.closest('.ex-card');
+    const exercise = current.exercises[Number(card.dataset.index)];
+    const routine = !current.existing && state.workouts[current.day]?.find(item => item.name === exercise.name);
+    const note = await promptDialog({title:'Exercise note',label:exercise.name,value:exercise.note,
+      placeholder:'Seat height, grip…',maxLength:200,hint:routine ? 'Included when friends view or copy this routine.' : ''});
+    if (note == null || s !== current || !button.isConnected) return;
+    exercise.note = note;
+    if (routine && state.workouts[current.day]?.includes(routine)) {
+      routine.note = note;
+      savePlan();
+    }
+    button.textContent = note || '+ Exercise note';
+    saveDraft(card);
+  });
+  on(list,'click','[data-clock-toggle],[data-clock-reset]',(_,btn) => {
+    if (!s?.started) { toast('Start the workout first.'); return; }
+    const row = btn.closest('tr'), el = btn.closest('.hold-clock');
+    if (row.querySelector('.d').checked) return;
+    const clock = readClock(el);
+    if (btn.hasAttribute('data-clock-reset')) {
+      el.dataset.elapsed = el.dataset.since = '0'; el.dataset.cued = '';
+      row.querySelector('.r').value = '';
+    } else if (clock.since) {
+      el.dataset.elapsed = timerElapsed(clock); el.dataset.since = '0';
+      row.querySelector('.r').value = Math.floor(Number(el.dataset.elapsed)/1000);
+    } else el.dataset.since = Date.now();
+    paintClock(el); saveDraft(row.closest('.ex-card'));
+  });
+  on(list,'click','[data-session-setup]',async (_,button) => {
+    const card = button.closest('.ex-card'), index = +card.dataset.index, exercise = s.exercises[index];
+    const current = s, routine = state.workouts[s.day]?.find(item => item.name === exercise.name);
+    const result = await openSheet({ title:'Change setup', className:'setup-sheet',
+      body:html`<fieldset><legend>Attachment</legend><div class="setup-choices">
+        ${attachmentOptions(exercise.name).map(key=>html`<label><input type="radio" name="attachment" value="${key}"${(exercise.attachment || 'none') === key ? ' checked' : ''}><span>${ATTACHMENTS[key]}</span></label>`)}
+        </div></fieldset><fieldset><legend>Arm mode</legend><div class="setup-choices">
+        ${['both','single'].map(mode=>html`<label><input type="radio" name="mode" value="${mode}"${(exercise.unilateral ? 'single' : 'both') === mode ? ' checked' : ''}><span>${mode === 'single' ? 'Single arm' : 'Both arms'}</span></label>`)}
+        </div></fieldset>
+        ${routine ? html`<label class="toggle"><input type="checkbox" name="routine"><span>Save as routine default</span></label>` : ''}`,
+      onMount(sheet) { sheet.addEventListener('change', ({target}) => {
+        if (target.name === 'attachment' && ['handle','handles','bar','ezbar'].includes(target.value)) {
+          sheet.querySelector(target.value === 'handle' ? '[name=mode][value=single]' : '[name=mode][value=both]').checked = true;
+        }
+      }); },
+      actions:[{label:'Cancel'},{label:'Apply',tone:'primary',onClick:(close,sheet)=>close({attachment:sheet.querySelector('[name=attachment]:checked')?.value,
+        unilateral:sheet.querySelector('[name=mode]:checked')?.value === 'single',routine:!!sheet.querySelector('[name=routine]')?.checked})}]});
+    if (!result?.attachment || s !== current || !button.isConnected) return;
+    const draft = saveDraft();
+    const rows = draft.ex[exercise.name];
+    const fixed = rows.findLastIndex(row=>row.done || row.note || row.clock?.since || row.clock?.elapsed)+1;
+    const remaining = Math.max(1,Math.ceil((rows.length-fixed)/(exercise.unilateral ? 2 : 1)));
+    const newSetup = {attachment:result.attachment,unilateral:result.unilateral};
+    const updated = rows.slice(0,fixed).map((row,i)=>({...row,setup:row.setup || {attachment:exercise.attachment || '',unilateral:!!exercise.unilateral,...(exercise.unilateral ? {side:i%2?'R':'L'}:{})}}));
+    for(let i=0;i<remaining*(result.unilateral?2:1);i++) updated.push({w:'',r:'',done:false,setup:{...newSetup,...(result.unilateral?{side:i%2?'R':'L'}:{})}});
+    if(result.routine && state.workouts[s.day]?.includes(routine)){
+      const scale=(result.unilateral?2:1)/(routine.unilateral?2:1);
+      Object.assign(routine,newSetup,{sides:result.unilateral?'both':undefined,sets:Math.ceil(routine.sets*scale)});
+      if(routine.warmupSets) routine.warmupSets=Math.ceil(routine.warmupSets*scale);
+      savePlan();
+    }
+    if (!s.sessionSetupChanges.includes(exercise.name))s.sessionSetupChanges.push(exercise.name);
+    if (draft.warmups[exercise.name]?.every(row=>row.auto && !row.done)) draft.warmups[exercise.name]=[];
+    Object.assign(exercise,newSetup,{sides:result.unilateral?'both':undefined});
+    draft.ex[exercise.name]=updated;
+    renderSession(draft);saveDraft();
+  });
   on(list, 'click', '[data-edit-attachment]', async (_, button) => {
     const current = s;
     if (!current?.existing || current.preview) return;
@@ -989,13 +1146,13 @@ export function initSession() {
     removed.forEach((tr) => tr.remove());
     updateProgress(card); saveDraft(card);
     // A filled set can be brought back.
-    if (values.some((v) => v.w || v.r || v.done)) {
+    if (values.some((v) => v.w || v.r || v.done) || removed.some(row=>row.dataset.note || Number(row.querySelector('.hold-clock')?.dataset.since))) {
       toast('Set removed.', {
         action: {
           label: 'Undo',
           onClick: () => {
             if (!s || !card.isConnected) return;
-            values.forEach((v) => appendContent(body, setRow(ex, body.rows.length, v.w, v.r, v.done)));
+            removed.forEach(row => body.append(row));
             updateProgress(card); saveDraft(card);
           },
         },
@@ -1021,9 +1178,33 @@ export function initSession() {
     const card = e.target.closest('.ex-card');
     if (!card) return;
     const ex = s.exercises[+card.dataset.index];
+    if (!s.retro && !s.preview && e.target.matches('.warmup-sets tr[data-auto="1"] :is(.w,.r)')) {
+      const row=e.target.closest('tr'), side=ex.unilateral ? (row.sectionRowIndex%2 ? 'R':'L') : '';
+      const key=warmupPreferenceKey(ex,side), pref=read(key,{});
+      const field=e.target.matches('.w') ? 'w':'r';
+      if (!e.target.value) delete pref[field];
+      else if (e.target.validity.valid && (field==='w' || validSetCount(e.target))) pref[field]=e.target.valueAsNumber;
+      write(key,pref);
+    }
+    if (e.target.matches('.work-sets .w') && !s.retro && !s.preview) {
+      const index=e.target.closest('tr').sectionRowIndex;
+      const auto=card.querySelectorAll('.warmup-sets tr[data-auto="1"]')[index];
+      if (auto && !auto.querySelector('.d').checked && e.target.valueAsNumber>0) {
+        const profile=warmupProfile(ex), side=ex.unilateral ? (index%2?'R':'L') : '';
+        if (profile && read(warmupPreferenceKey(ex,side),{}).w == null) {
+          auto.querySelector('.w').value=warmupWeight(e.target.valueAsNumber,profile.fraction,state.settings.weightStep);
+          saveDraft(card);
+        }
+      }
+    }
     if (e.target.classList.contains('d')) {
       const row = e.target.closest('tr');
       const count = row.querySelector('.r');
+      const clock = row.querySelector('.hold-clock');
+      if (e.target.checked && Number(clock?.dataset.since)) {
+        clock.dataset.elapsed = timerElapsed(readClock(clock)); clock.dataset.since = '0';
+        count.value = Math.floor(Number(clock.dataset.elapsed)/1000); paintClock(clock);
+      }
       if (e.target.checked && !validSetCount(count)) {
         e.target.checked = false;
         toast(isSecondsTarget(ex.target) ? 'Enter the time in seconds first.' : 'Enter your reps first.');
@@ -1033,6 +1214,7 @@ export function initSession() {
       }
       row.classList.toggle('done', e.target.checked);
       if(row.hasAttribute('data-warmup')) { saveDraft(card); return; }
+      const priorRest = {doneAt:{...s.doneAt},anyAt:s.anyAt,selected:s.selected,wasWaiting:s.wasWaiting};
       const wasComplete = card.classList.contains('complete');
       updateProgress(card);
       if (e.target.checked) {
@@ -1060,15 +1242,27 @@ export function initSession() {
         }
         renderRest();
       }
-      refreshPersonalRecord(ex, card);
+      const record = refreshPersonalRecord(ex, card);
+      if(e.target.checked) {
+        const session=s,loggedAt=s.anyAt;
+        toast(record || 'Set logged.',{tone:record ? 'accent' : 'default',action:{label:'Undo',onClick:()=>{
+          if(s!==session || !row.isConnected || !row.querySelector('.d').checked)return;
+          row.querySelector('.d').checked=false;row.classList.remove('done');
+          if(s.anyAt===loggedAt)Object.assign(s,priorRest);
+          updateProgress(card);saveDraft(card);renderRest();
+        }}});
+      }
     } else if (e.target.matches('.work-sets .w, .work-sets .r')) {
       const row = e.target.closest('tr');
-      if (row.querySelector('.d').checked) refreshPersonalRecord(ex, card);
+      if (row.querySelector('.d').checked) {
+        const record = refreshPersonalRecord(ex, card);
+        if(record)toast(record,{tone:'accent'});
+      }
     }
     saveDraft(card);
   });
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) { if (s?.started) lockScreen(); syncWorkoutStatus(); }
+    if (!document.hidden) { if (s?.started) { tick(); lockScreen(); } syncWorkoutStatus(); }
   });
   syncWorkoutStatus();
 }

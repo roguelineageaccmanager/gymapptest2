@@ -151,7 +151,7 @@ it('uses the same fixed targets for machines, free weights and bodyweight lifts'
     const stats = strengthStats(logs, weighIns, {Pull:[{name}]}, '2026-01-04', {0:'Pull'});
     expect(stats.exercises[0]).toMatchObject({rank:{name:'Gold 1',lp:20}, bestSet:{w:40,r:8,paired:true}});
     expect(stats.exercises[0].estimatedRank).toBeUndefined();
-    expect(sharedRankSnapshot(stats).exercises[0].fixedReferenceKg).toBe(80);
+    expect(sharedRankSnapshot(stats).exercises[0]).toMatchObject({fixedReferenceKg:40,unit:'kg per side',multiplier:1});
   }
 });
 

@@ -8,7 +8,7 @@ import { $, html, render, on, toast } from '../core/dom.js';
 import { ymd, fmtShort, fmtDuration } from '../core/dates.js';
 import { state, setWeight, deleteWeight, streaks } from '../state.js';
 import { totals } from '../domain/logs.js';
-import { strengthStats } from '../domain/ranks.js';
+import { strengthStats, rankSetupKey } from '../domain/ranks.js';
 import { paintStrength, yourRankPanel, openRankCalculator, exerciseRankingList, openStrengthLift, showRankInfo, showHiddenStatsExercises } from './strength.js';
 import { weightTrend } from '../domain/weights.js';
 import { lineChart } from './graph.js';
@@ -119,8 +119,7 @@ export function initStats() {
   on(page, 'keydown', '[data-muscle]', (event, button) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); button.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
   on(page,'click','[data-hidden-stats]',showHiddenStatsExercises);
   on(page, 'click', '[data-strength-lift]', (event, button) => {
-    const { strengthLift, strengthSetup } = button.dataset;
-    const lift = statsData().exercises.find(entry => entry.name === strengthLift && (entry.attachment || '') === strengthSetup);
+    const lift = statsData().exercises.find(entry => rankSetupKey(entry) === button.dataset.strengthKey);
     if (lift) openStrengthLift(lift);
   });
   on(page, 'input', '#strengthSearch', (event, input) => { liftQuery = input.value; render($('strengthExerciseResults'), exerciseRankingList(statsData(), liftQuery)); paintStrength($('strengthExerciseResults')); });

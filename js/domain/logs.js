@@ -1,3 +1,4 @@
+import { setupRuns } from './set-setup.js';
 import { attachmentFor, gripFor } from './attachments.js';
 import { looksUnilateral } from './catalog.js';
 import { rankModelEntry } from './rank-models.js';
@@ -73,7 +74,13 @@ export function canonicalLogDate(raw, session) {
 
 function cleanSet(s) {
   if (!s || typeof s !== 'object') return null;
-  return { w: cut(s.w, 12), r: cut(s.r, 12), done: !!s.done };
+  const row = {w:cut(s.w,12), r:cut(s.r,12), done:!!s.done};
+  if (typeof s.note === 'string') row.note = cut(s.note,240);
+  if (s.setup && typeof s.setup.attachment === 'string' && typeof s.setup.unilateral === 'boolean') {
+    row.setup = {attachment:cut(s.setup.attachment,32), unilateral:s.setup.unilateral};
+    if (['L','R'].includes(s.setup.side)) row.setup.side = s.setup.side;
+  }
+  return row;
 }
 
 /** The stored execution takes precedence over the current catalogue default. */
@@ -85,6 +92,17 @@ export function usesSideRows(exercise) {
 
 /** A completed left/right round counts once. Keep individual sides visible until their partner is logged. */
 export function workingSetProgress(exercise) {
+  if(exercise.sets?.some(row=>row?.setup)){
+    const sum={done:0,total:0,partial:0};
+    for(const run of setupRuns(exercise)){
+      const part=countProgress(run);
+      for(const field of Object.keys(sum))sum[field]+=part[field];
+    }
+    return sum;
+  }
+  return countProgress(exercise);
+}
+function countProgress(exercise){
   const sets = exercise.sets || [];
   if (!usesSideRows(exercise)) return { done: sets.filter(set => set?.done).length, total: sets.length, partial: 0 };
   let done = 0, partial = 0;
@@ -100,6 +118,7 @@ function cleanExercise(e) {
   // Empty side slots have meaning. Compacting them pairs different rounds together.
   const cleanRows = rows => Array.from(rows, row => cleanSet(row) || (sideRows ? {w:'',r:'',done:false} : null)).filter(Boolean);
   const out = { name: cut(e.name, 80), target: cut(e.target, 20), sets: cleanRows(Array.isArray(e.sets) ? e.sets : []) };
+  if (typeof e.note === 'string') out.note = cut(e.note,200);
   const attachment = attachmentFor(e.name, e.attachment);
   if (attachment !== undefined) out.attachment = attachment;
   const grip = gripFor(e.name, e.grip);
@@ -182,7 +201,12 @@ export function mergeLogs(remote, local, { deleted = [], deletedDates = {} } = {
         exercises:current.exercises.map(e=>{
           const known=previous.exercises.find(x=>x.name===e.name);
           const out={...e};
-          for(const field of ['warmups','attachment','unilateral','grip'])if(!Object.hasOwn(e,field)&&known&&Object.hasOwn(known,field))out[field]=known[field];
+          for(const field of ['warmups','attachment','unilateral','grip','note'])if(!Object.hasOwn(e,field)&&known&&Object.hasOwn(known,field))out[field]=known[field];
+          if(known && known.sets.length===e.sets.length)out.sets=e.sets.map((row,i)=>{
+            const old=known.sets[i];
+            if(row.w!==old.w || row.r!==old.r || row.done!==old.done)return row;
+            return {...(old.setup ? {setup:old.setup} : {}),...(old.note!==undefined ? {note:old.note} : {}),...row};
+          });
           return out;
         }),
       };
@@ -246,7 +270,7 @@ export function bestCompletedWeight(logs, exercise) {
   const unilateral = usesSideRows(exercise);
   let best = 0;
   eachSession(logs, session => {
-    for (const entry of session.exercises || []) {
+    for (const entry of (session.exercises || []).flatMap(setupRuns)) {
       if (!sameExercise(entry.name, exercise.name) || isSecondsTarget(entry.target)
           || usesSideRows(entry) !== unilateral
           || (attachmentFor(entry.name, entry.attachment) || 'none') !== attachment) continue;

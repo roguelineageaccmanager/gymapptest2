@@ -1102,3 +1102,36 @@ Last updated: 2026-10-27 (Europe/Vienna).
 - Port the reviewed draft workout and loading UI to the public build. The workout header centers a theme-tinted ouroboros beside the date and workout title, with a static frame for reduced motion. The start prompt shows only its title and actions. Keep the draft simulator, sample notifications, and effects override private.
 
 - The release follow-up lets long workout titles wrap beside the emblem, keeps the wallpaper visible in the appearance preview, and keeps the Plan week clear. Browser assertions cover the independent glass and clear-background options and the simplified friend profile. All five previously failing browser checks and 198 unit tests passed locally.
+
+### Stats, Diet and friend calendar preview
+
+- Stats is the middle tab. Your rank includes the bodygraph and its former tab is Calendar. Diet shows Coming soon.
+- The live Supabase project had only one presence row across thirteen profiles. The migration enrolls missing accounts when they next send a heartbeat, preserves opt-outs recorded after the migration, and keeps the older client's 90-second window. The new client refreshes visible status once per second and sends a separate heartbeat every eight seconds.
+- The private preview shows read-only monthly friend calendars. The database returns only completed dates and workout counts to the owner and accepted friends. Planned labels come from the existing shared split.
+- Plan prompts capitalize the first letter and automatic badges use the first capitalized letter. Added Smith JM Press and Linear Leg Press, with search aliases and a chest-supported wide-grip option for the other split labels.
+- Focused phone-width browser checks and local Postgres authorization checks passed. The hosted migration version is reflected in the local filename and schema snapshot.
+- Preview polish puts rank metrics, lifetime chart and calculator below the Bodygraph, removes the figure backdrop and navigation overlay, and opens shared routines in read-only workout sheets. Friends and the signed-in viewer have next-workout labels. Missing presence reads Offline. New plan names capitalize while typing and on save. Smith JM Press resolves to the existing JM Press exercise.
+- Friend profiles place the workout calendar beneath the name with native horizontal month scrolling and accessible buttons. The status dot remains on the avatar, with no separate status or upcoming text in profiles. Friends and Leaderboard capitalize relative days. The two focused mobile browser checks passed.
+
+- Today’s circles follow the saved selected-control color, with Graphite as the neutral default. Rest-day images preserve their aspect ratio. Verified the neutral default and a saved lime/slate combination in Chromium.
+
+- Appearance has a device-local Full visual effects switch. A saved glass wallpaper supplies the legacy fallback for a missing glass preference. Verified the workout header blur and animated emblem with reduced-motion and reduced-transparency enabled, and after reload.
+
+### Calendar and streak sync
+
+- Calendar and Today refresh the owner’s plan and workout history when opened or resumed. Weekly schedule has a manual sync action and surfaces cloud errors.
+- Schedule changes carry their effective date and retain earlier assignments for missed-day and rest-day calculations. The merge can recover the earlier schedule for a stamped change made by an older app while its cloud plan still holds that earlier schedule.
+- Shared scores wait for the local plan edit to sync before publishing a streak. Focused Chromium validation covered Friday and Saturday assignments in both calendar views, historical rest credit, and persistent schedule history after reload.
+- The private draft reads the live account and keeps edits on its own device. It blocks writes for workout history, plan, preferences, presence, weights, and scores. It still has a separate workout simulator.
+- The monthly calendar uses the letter from each logged routine above completed dates. Two isolated browser sessions verified that an original Full log keeps its letter when the schedule moves to Lower.
+- The 4.9.10 release gate found one browser error on Calendar re-entry after a deep scroll. The Calendar tab now resets the scroll position before the panel switch. The original check and a deterministic scrolled-tab click passed in three phone-width Chromium runs. The release source also includes the completed-workout calendar letters.
+- The 4.9.11 plan merge keeps items whose removal was not approved and syncs independent edits. The original server-side guard still checks the final payload. A two-browser test with a blocked plan edit verified that the prior routine survives, the new schedule reaches the other device, and the streak is restored using the existing workouts and effective dates.
+
+### Training and Diet v5.0.0
+
+- Auto warm-up and the optional weigh-in field default on. The first heavy movement can suggest 70% × 3. Seconds sets count up from zero, keep running past the target and recover from timestamps. Exercises retain editable notes, and each set retains its setup. Changes during a workout are local to the session unless saved as a routine default.
+- The private Diet diary is device-local and account-scoped. The photo flow classifies a single food on-device with SqueezeNet and offers editable nutrient estimates per 100 g. Photos stay on the device.
+- Replayed commit c4dcd20 with synthetic inputs. At 65 kg × 10 the selectorized Abdominal Crunch Machine scored 812 (Grandmaster); Seated Lumbar Extension Machine, displayed as Lower Back Machine, scored 451 (Platinum 2). The old reference loads were 32 kg and 57.6 kg, with no machine-specific calibration. At the 12-rep scoring cap the ceilings on a 65 kg stack were 853 and 473. The review build keeps both histories and raw PRs and withholds these two strength ranks. Machine Crunch, plate-loaded crunch and 45-degree back extension have separate catalogue identities.
+- Phone-width Chromium exercised a mixed curl session, note, swipe dismissal, offline timer recovery, pause/resume, filtered timeline, weigh-in skip, editing a sample photo meal and repeating breakfast. Two isolated browsers exercised the normal sync client with a synthetic HTTP backend. Native Android, physical screen lock and the full Supabase integration suite still require validation. Local PostgreSQL image extraction exhausted the test environment's disk.
+
+- Two isolated Chromium clients ran the normal sync client against disposable PostgreSQL and PostgREST with synthetic identities. Repeated sync preserved mixed-setup curl PRs, sets and notes. The split RPC exposed the note to the owner and an accepted friend and returned no rows for an unrelated account. Native Android lock/restart coverage is defined in tests/android/app.spec.js and still needs an attached device.

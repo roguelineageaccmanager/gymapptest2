@@ -137,3 +137,32 @@ test('signs up and reads announcements without publishing permission', async () 
   expect(profile.error).toBeNull();
   await admin.auth.admin.deleteUser(profile.data.id);
 });
+
+test('a timed set keeps elapsed time through screen lock and app restart', async () => {
+  let page = await launch({clear:true});
+  await page.evaluate(async () => {
+    const {state,savePlan} = await import('/js/state.js');
+    state.workouts.Holds = [{name:'Dead Hang',target:'2 s',sets:1}];
+    savePlan();
+    (await import('/js/ui/session.js')).openSession('Holds',undefined,{autoStart:true});
+  });
+  await page.locator('.sheet').getByRole('button',{name:'Start workout',exact:true}).click();
+  await page.locator('[data-clock-toggle]').click();
+  await device.shell('input keyevent KEYCODE_SLEEP');
+  try {
+    await new Promise(resolve => setTimeout(resolve,3000));
+  } finally {
+    await device.shell('input keyevent KEYCODE_WAKEUP');
+    await device.shell('wm dismiss-keyguard');
+  }
+  await page.locator('[data-clock-toggle]').click();
+  const elapsed = Number(await page.locator('.work-sets .r').inputValue());
+  expect(elapsed).toBeGreaterThanOrEqual(3);
+  await page.locator('[data-clock-toggle]').click();
+  await waitForStorageFlush(Math.floor(Date.now()/1000)-1);
+  page = await launch();
+  await expect(page.locator('[data-clock-toggle]')).toHaveText('Pause');
+  await page.locator('[data-clock-toggle]').click();
+  expect(Number(await page.locator('.work-sets .r').inputValue())).toBeGreaterThan(elapsed);
+  await expect(page.locator('.work-sets .d')).not.toBeChecked();
+});

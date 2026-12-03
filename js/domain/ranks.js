@@ -1,11 +1,12 @@
 // Gym Tracker game scale v2. These are explicit app reference targets, not population percentiles.
+import { setupRuns,baseLift } from './set-setup.js';
 import { measurement } from './measurement.js';
 import { exerciseId, exerciseName } from './exercises.js';
 import { rankModel, rankModelEntry, catalogueRankModel, RANK_REFERENCE_BODYWEIGHT } from './rank-models.js';
 import {attachmentFor} from './attachments.js';
 import { SIDE_VARIANTS } from './side-variants.js';
 export const rankAttachment=exercise=>{const a=attachmentFor(exercise.name,exercise.attachment);return a&&a!=='none'?a:'';};
-export const rankSetupKey=exercise=>JSON.stringify([exerciseId(exercise.name),rankAttachment(exercise)]);
+export const rankSetupKey=exercise=>JSON.stringify([exerciseId(exercise.name),rankAttachment(exercise),exercise.unilateral ?? (exercise.unit ? exercise.unit === 'kg per side' : rankModel(exercise.name).unilateral)]);
 const eligibilityKey = (setup, unilateral, unit) => JSON.stringify([setup, unilateral, unit]);
 const singleSideNames = new Map(SIDE_VARIANTS.map(([both, one]) => [exerciseId(both), one]));
 const recordedSideMode = exercise => exercise.unilateral ?? (exercise.sides === 'both' ? true : undefined);
@@ -13,6 +14,7 @@ const recordedSideMode = exercise => exercise.unilateral ?? (exercise.sides === 
 // Older logs could store the base name with an explicit left/right flag.
 // Match that record to the same one-arm setup without changing the saved log.
 function rankedSetup(exercise, unilateral) {
+  if(baseLift(exercise.name)==='Cable Curl' && unilateral===false)return {...exercise,name:'Cable Curl'};
   const name = unilateral ? singleSideNames.get(exerciseId(exercise.name)) : undefined;
   if (!name) return exercise;
   const attachment = rankAttachment(exercise);
@@ -38,14 +40,20 @@ export function movement(name, workouts = {}, unilateral) {
   let base = rankModel(name);
   if (typeof unilateral === 'boolean' && base.unilateral !== unilateral) {
     const entry = rankModelEntry(name);
-    if (entry) return catalogueRankModel({...entry, unilateral});
+    if (entry) base = catalogueRankModel({...entry, unilateral});
   }
   // Custom lifts use the muscle/side settings the user actually selected.
   if (!base.muscle) {
     const item = Object.values(workouts).flatMap(list => Array.isArray(list) ? list : []).find(e => normalize(e.name) === normalize(name));
     if (item) base = catalogueRankModel({name,cat:item.cat,equipment:'other',unilateral:unilateral ?? !!item.unilateral});
   }
-  return unilateral === true ? {...base,unilateral:true,multiplier:2,unit:'kg per side'} : base;
+  // Express the existing game benchmark in per-side kg. This preserves the
+  // score while the logged load, estimated max and next target all stay per side.
+  if (base.unilateral && base.reference && base.multiplier > 1) {
+    return {...base,reference:base.reference/base.multiplier,
+      fixedReferenceKg:base.fixedReferenceKg/base.multiplier,multiplier:1,unit:'kg per side'};
+  }
+  return base;
 }
 export function estimatedMax(weight, reps) {
   if (!Number.isFinite(weight) || weight <= 0 || !Number.isInteger(reps) || reps < 1 || reps > 12) return null;
@@ -96,7 +104,7 @@ function scoreMax(model, max) {
 }
 function trackedLift(exercise, model) {
   return {
-    name: exerciseName(exercise.name), attachment: rankAttachment(exercise), muscle: model.muscle,
+    name: exerciseName(exercise.name), unilateral:model.unilateral, attachment: rankAttachment(exercise), muscle: model.muscle,
     active: false, rank: null, best: 0, max: 0, sets: 0, points: [], timedPoints: [],
     pairedSets: 0, unpairedSets: 0, timedSets: 0, bestSeconds: 0, timedBestWeight: 0, trainingDays: 0,
   };
@@ -157,7 +165,7 @@ export function strengthStats(logs, _weights, workouts = null, today = '9999-12-
     const sessions = [...(logs[date] || [])].sort((a, b) => (Date.parse(a.performedAt ?? a.time) || 0) - (Date.parse(b.performedAt ?? b.time) || 0));
     for (const session of sessions) {
       const sessionRanks = new Map(), historicalSession = new Map();
-      for (const recorded of session.exercises || []) {
+      for (const recorded of (session.exercises || []).flatMap(setupRuns)) {
         const sideMode = recordedSideMode(recorded);
         const exercise = rankedSetup(recorded, sideMode);
         const key = rankSetupKey(exercise), unit = measurement(exercise, false), timed = unit === 'seconds';
@@ -262,7 +270,7 @@ export function strengthStats(logs, _weights, workouts = null, today = '9999-12-
   // frequency as a load benchmark or using it in the strength leaderboard.
   for (const lift of lifts.values()) {
     lift.rankSession = lift.estimatedRankSession || lift.confirmedRankSession || [];
-    if (lift.active && !lift.rank && !lift.estimatedRank) lift.trainingRank = rankFromScore(lift.trainingDays);
+    if (movement(lift.name).reason !== 'uncalibrated-stack' && lift.active && !lift.rank && !lift.estimatedRank) lift.trainingRank = rankFromScore(lift.trainingDays);
   }
   const displayedStrength = lift => lift.estimatedRank?.score ?? lift.rank?.score ?? -1;
   const exercises = [...lifts.values()].sort((a, b) => displayedStrength(b) - displayedStrength(a)

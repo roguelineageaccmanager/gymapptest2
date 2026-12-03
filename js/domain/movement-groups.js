@@ -124,7 +124,7 @@ export function searchMovements(query,group,equipment,allowed=null){
   const smith=/\bsmith\b/.test(exerciseId(query))||equipment==='smith machine';
   const setupName=exerciseFamily(e.name)?.name||e.name;
   const specific = matchesExerciseName(e.name, query) || matches && movementVersions(movement).length === 1;
-  const displayName = movement.id === 't bar row' ? movement.name
+  const displayName = e.equipment==='cable' && setupName==='Cable Curl' && (equipment==='cable' || /cable/i.test(query)) ? 'Cable Curl' : movement.id === 't bar row' ? movement.name
     : specific ? exerciseDisplayName(e.name) : smith ? setupName.replace(/^Smith (?!Machine)/,'Smith Machine ') : movement.name;
   return [{...e,movement,displayName}];
  });

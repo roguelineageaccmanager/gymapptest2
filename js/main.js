@@ -2,11 +2,12 @@
 import { $, html, render, on, toast, enableArrowKeys } from './core/dom.js';
 import { listen, emit } from './core/store.js';
 import { registerPage, initNav, go, refresh, currentPage, TABS } from './core/router.js';
-import { loadState } from './state.js';
+import { loadState, state } from './state.js';
 import { initAccount, onAccountSwitch, account, answeredElsewhere, refreshCalendarData } from './cloud/sync.js';
 import { renderToday, initToday } from './ui/today.js';
 import { renderPlan, initPlan, onPlanUpdated, leavePlan, onPlanShown } from './ui/plan.js';
 import { initCalendar } from './ui/calendar.js';
+import { renderDiet, initDiet } from './ui/diet.js';
 import { renderStats, initStats, onStatsShown } from './ui/stats.js';
 import { renderCrew, initCrew, onCrewShown } from './ui/crew.js';
 import { renderSettings, initSettings, openSettings, onSettingsShown } from './ui/settings.js';
@@ -31,12 +32,13 @@ render($('bottomNav'), html`${TABS.map((id) => html`<button type="button" class=
 
 registerPage('today', { render: renderToday, shown: () => refreshCalendarData() });
 registerPage('plan', { render: renderPlan, leave: leavePlan, shown: onPlanShown });
-registerPage('diet', {});
+registerPage('diet', {render:renderDiet});
 registerPage('stats', { render: renderStats, shown: onStatsShown });
 registerPage('crew', { render: renderCrew, shown: onCrewShown });
 registerPage('settings', { render: renderSettings, shown: onSettingsShown });
 
 initToday();
+initDiet();
 initPlan();
 initSharing();
 initCalendar();
@@ -155,6 +157,16 @@ onAccountSwitch(({ email, first, deleted }) => openSheet(first ? {
 }));
 
 go('today');
+const unfinished = getActive();
+if (unfinished) {
+  const restore = () => {
+    if (state.sync.accountId && (!account.ready || state.sync.accountId !== account.user?.id)) return;
+    stopListening();
+    if (!isOpen() && getActive()?.key === unfinished.key) openSession(unfinished.day, unfinished.date, {key:unfinished.key});
+  };
+  const stopListening = listen('gym:account', restore);
+  restore();
+}
 initAccount();
 initNative();
 retireChat();

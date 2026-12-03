@@ -76,3 +76,17 @@ it('syncs timed units through existing fields and excludes seconds from server l
   const summary=await a.client.rpc('friend_summaries');
   expect(summary.error).toBeNull();expect(summary.data.find(row=>row.user_id===a.id).volume_kg_reps).toBe(300);
 });
+
+it('shares exercise notes with accepted friends viewing the split', async () => {
+  const owner = await makeUser(uniqueName('note')), friend = await makeUser(uniqueName('pal'));
+  const stranger = await makeUser(uniqueName('other'));
+  const plan = {workouts:{Upper:[{...exercise,note:'Seat 3'}]},schedule:{0:'Upper'}};
+  expect((await owner.client.from('workout_plans').insert({user_id:owner.id,plan})).error).toBeNull();
+  await befriend(owner,friend);
+  for (const viewer of [owner,friend,stranger]) {
+    const result = await viewer.client.rpc('member_workout_split',{member:owner.id});
+    expect(result.error).toBeNull();
+    if (viewer === stranger) expect(result.data).toEqual([]);
+    else expect(result.data[0].exercises[0].note).toBe('Seat 3');
+  }
+});

@@ -372,7 +372,7 @@ function defangNewSessions(remote) {
     state.logs[d] = state.logs[d].map((x) => {
       const k = sessionKey(d, x);
       if (gone.has(k) || theirs.get(k) === stableStringify(x) || snap.sessions?.[k] === hashOf(x)) return x;
-      const clean = { ...x, day: fix(x.day), exercises: x.exercises.map((e) => ({ ...e, name: fix(e.name), target: fix(e.target || ''), sets: e.sets.map((s) => ({ ...s, w: fix(s.w), r: fix(s.r) })) })) };
+      const clean = { ...x, day: fix(x.day), exercises: x.exercises.map((e) => ({ ...e, name: fix(e.name), target: fix(e.target || ''), sets: e.sets.map((s) => ({ ...s, w: fix(s.w), r: fix(s.r), ...(s.note !== undefined ? {note:fix(s.note)} : {}) })) })) };
       if (JSON.stringify(clean) !== JSON.stringify(x)) changed = true;
       return clean;
     });

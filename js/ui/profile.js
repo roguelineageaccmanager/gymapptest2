@@ -93,6 +93,7 @@ function openRoutinePreview(routine, viewer) {
         <div class="ex-title"><p class="ex-cat">${categoryLabel(e.cat)}${e.rest ? ' · ' + fmtClock(e.rest) + ' rest' : ''}</p>
         <h3>${workoutExerciseTitle(e.name, e.unilateral)}</h3>
         <p class="ex-meta">${[count + (count === 1 ? ' set' : ' sets') + (e.unilateral ? ' per side' : ''), e.target, attachment, gripLabel(e)].filter(Boolean).join(' · ')}</p></div>
+        ${e.note ? html`<p class="ex-note">${e.note}</p>` : ''}
       </article>`;
     })}` : html`<p class="muted">No exercises yet.</p>`,
     onMount(sheet, close) { stop = listen('gym:account', () => { if (account.user?.id !== viewer) close(); }); },
@@ -180,7 +181,7 @@ export async function openMemberProfile(userId, { removeFriend } = {}) {
             if(card){card.open=true;card.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});card.querySelector('summary').focus({preventScroll:true});}
           }
           const button=event.target.closest('[data-strength-lift]');
-          if(button&&account.user?.id===viewer){const lift=displayedRanks?.exercises.find(e=>e.name===button.dataset.strengthLift&&(e.attachment||'')===(button.dataset.strengthSetup||''));if(lift)openSharedCalculation(lift,viewer,close=>{closeCalculation=close;openLiftName=rankSetupKey(lift);});}
+          if(button&&account.user?.id===viewer){const lift=displayedRanks?.exercises.find(e=>rankSetupKey(e)===button.dataset.strengthKey);if(lift)openSharedCalculation(lift,viewer,close=>{closeCalculation=close;openLiftName=rankSetupKey(lift);});}
         });
         body.addEventListener('keydown',event=>{if(['Enter',' '].includes(event.key)&&event.target.closest('[data-muscle]')){event.preventDefault();event.target.closest('[data-muscle]').dispatchEvent(new MouseEvent('click',{bubbles:true}));}});
         removers.push(listen('gym:account', () => { if (account.user?.id !== viewer) close(); }));

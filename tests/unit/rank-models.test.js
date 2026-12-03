@@ -64,7 +64,8 @@ it('ranks completed L/R working pairs using the weaker side and keeps raw histor
   const sets=[rows(30),rows(30)], before=structuredClone(sets);
   const one=statsFor(sets), both=statsFor([rows(60)],'Plate-Loaded Pulldown');
   expect(one.exercises[0].rank.score).toBe(both.exercises[0].rank.score);
-  expect(one.exercises[0].max).toBe(both.exercises[0].max);
+  expect(one.exercises[0].max).toBe(38); // 30 kg per side × (1 + 8/30)
+  expect(both.exercises[0].max).toBe(76);
   expect(one.volume).toBe(both.volume);
   expect(one.sets).toBe(2); expect(one.exercises[0].bestSet.paired).toBe(true);
   expect(sets).toEqual(before);

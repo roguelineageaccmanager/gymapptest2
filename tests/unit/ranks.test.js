@@ -100,10 +100,10 @@ it('adds divisions 4 to 1 without rescaling any existing score or tier', () => {
 });
 
 it('gives distinct requested lifts their own rank and leaves mobility/cardio history unranked', () => {
-  for (const name of ['Single-Arm Cable Lateral Raises', 'Single-Arm Cable Rear Delt Fly', 'Smith Machine Shoulder Press', 'Smith Machine Incline Bench Press', 'Chest Press Machine', 'Plate-Loaded Row', 'Plate-Loaded Low Row', 'Plate-Loaded Pulldown', 'Seated Lumbar Extension Machine', '45-Degree Back Extension', 'Preacher Curl', 'Supinating Dumbbell Curl', 'Reverse Cable Bicep Curls', 'Single-Arm Tricep Pushdowns', 'Rope Overhead Cable Triceps Extension', 'Cable Wrist Flexion', 'Cable Wrist Extension', 'JM Press', 'Leg Press', 'Seated Leg Curl', 'Leg Extension', 'Hip Abduction', 'Hip Adduction', 'Standing Calf Raise', 'Leg Press Calf Raise', 'Abdominal Crunch Machine']) {
+  for (const name of ['Single-Arm Cable Lateral Raises', 'Single-Arm Cable Rear Delt Fly', 'Smith Machine Shoulder Press', 'Smith Machine Incline Bench Press', 'Chest Press Machine', 'Plate-Loaded Row', 'Plate-Loaded Low Row', 'Plate-Loaded Pulldown', '45-Degree Back Extension', 'Preacher Curl', 'Supinating Dumbbell Curl', 'Reverse Cable Bicep Curls', 'Single-Arm Tricep Pushdowns', 'Rope Overhead Cable Triceps Extension', 'Cable Wrist Flexion', 'Cable Wrist Extension', 'JM Press', 'Leg Press', 'Seated Leg Curl', 'Leg Extension', 'Hip Abduction', 'Hip Adduction', 'Standing Calf Raise', 'Leg Press Calf Raise']) {
     expect(rankSet(name, 20, 8, 80)?.division, name).not.toBeUndefined();
   }
-  for (const name of ['90/90 Hamstring', 'Neck-SMR', 'Wind Sprints', 'Depth Jump Leap', 'Plank', 'Hanging Leg Raise', 'Farmer Carry']) expect(rankSet(name, 100, 8, 80), name).toBeNull();
+  for (const name of ['Abdominal Crunch Machine','Seated Lumbar Extension Machine','90/90 Hamstring', 'Neck-SMR', 'Wind Sprints', 'Depth Jump Leap', 'Plank', 'Hanging Leg Raise', 'Farmer Carry']) expect(rankSet(name, 100, 8, 80), name).toBeNull();
   expect(rankSet('Hang Clean', 80, 1, 80)).not.toBeNull();
   const logs = {'2026-01-02':[{exercises:[
     {name:'Plate-Loaded Row',sets:[{w:80,r:1,done:true}],warmups:[{w:999,r:1,done:true}]},

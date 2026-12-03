@@ -1,9 +1,9 @@
 // Offline support for the web version: the app shell is cached per version.
 // A new version installs in the background and takes over when the user taps
 // "Install update" in Settings (the page sends 'skip-waiting').
-const VERSION = '4.9.11';
+const VERSION = '5.0.0';
 // Hash of the cached files (tools/sw-hash.mjs), so every change re-caches.
-const BUILD = 'ff8d050f47c8';
+const BUILD = 'ab883450875f';
 const CACHE = 'tracker-' + VERSION + '-' + BUILD;
 // Chat push delivery is retired in this client.
 
@@ -49,6 +49,8 @@ const FILES = [
   'vendor/free-exercise-db-LICENSE.txt',
   'vendor/free-exercise-db-NOTICE.txt',
   'js/domain/gym-dates.js',
+  'js/domain/set-setup.js',
+  'js/domain/auto-warmup.js',
   'js/domain/logs.js',
   'js/domain/calendar.js',
   'js/domain/nutrition.js',
@@ -94,6 +96,15 @@ const FILES = [
   'js/ui/keyboard.js',
   'js/ui/sheet.js',
   'js/ui/stats.js',
+  'js/ui/diet.js',
+  'js/meal-worker.js',
+  'js/domain/meal-scanner.js',
+  'vendor/meal/NOTICE.txt',
+  'vendor/meal/TensorFlow-LICENSE.txt',
+  'vendor/meal/TorchVision-LICENSE.txt',
+  'vendor/meal/cpu.js.LEGAL.txt',
+  'vendor/meal/cpu.js',
+  'vendor/meal/squeezenet11.bin',
   'js/ui/strength.js',
   'js/ui/body-geometry.js',
   'js/domain/ranks.js',

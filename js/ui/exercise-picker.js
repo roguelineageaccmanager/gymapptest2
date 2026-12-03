@@ -1,3 +1,5 @@
+import {state} from '../state.js';
+import {ATTACHMENTS,attachmentOptions} from '../domain/attachments.js';
 import {exerciseId,exerciseDisplayName,matchesExerciseName} from '../domain/exercises.js';
 import {exerciseFamily,sideLabel,variantAlreadyIn} from '../domain/exercise-families.js';
 import {equipmentOptions,equipmentLabel,movementVersions,searchMovements,hasExplicitEquipment,movementFor,pickerMovement} from '../domain/movement-groups.js';
@@ -22,13 +24,22 @@ export function defaultExerciseSetup(entry) {
 export const canAddExercise = (entry) => !(entry.equipment === 'smith machine' && movementFor(entry.name)?.id === 'leg press');
 
 export function addableMovements(query, group, equipment) {
-  return searchMovements(query, group, equipment, canAddExercise);
+  const direct=searchMovements(query, group, equipment, canAddExercise);
+  const text=(query || '').trim().toLowerCase().replace(/-/g,' ');
+  const match=Object.entries(ATTACHMENTS).find(([key,name])=>key!=='none' && text.includes(name.toLowerCase().replace(/-/g,' ')));
+  if(!match)return direct;
+  const rest=text.replace(match[1].toLowerCase().replace(/-/g,' '),'').trim();
+  const candidates=searchMovements(rest,group,equipment,entry=>canAddExercise(entry) && attachmentOptions(entry.name).includes(match[0]));
+  const byId=new Map([...direct,...candidates].map(item=>[item.movement.id,item]));
+  return [...byId.values()];
 }
 
 export function recentExerciseEntries(lastUsed) {
   const entries = new Map(CATALOG.map(entry => [exerciseId(entry.name), entry]));
-  return Object.entries(lastUsed).sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0))
+  const favorites=(state.settings?.favoriteExercises || []).map(name=>entries.get(exerciseId(name))).filter(Boolean);
+  const recent=Object.entries(lastUsed).sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0))
     .map(([name]) => entries.get(exerciseId(name))).filter(entry => entry && canAddExercise(entry)).slice(0, 5);
+  return [...new Set([...favorites,...recent])];
 }
 
 export function pickWorkoutExercise(exercises, lastUsed) {
@@ -38,7 +49,7 @@ export function pickWorkoutExercise(exercises, lastUsed) {
   const options = query => {
     const recent = query.trim() ? [] : recentExerciseEntries(lastUsed).filter(allowed);
     const results = addableMovements(query).filter(item => matchesExerciseName(item.name,query) ? allowed(item) : item.movement.variants.some(allowed)).slice(0, 30);
-    return html`${recent.length ? html`<p class="muted small">Recent</p>${recent.map(entry => button(entry, exerciseDisplayName(entry.name), equipmentLabel(entry.equipment), true))}` : ''}
+    return html`${recent.length ? html`<p class="muted small">Favorites and recent</p>${recent.map(entry => button(entry, exerciseDisplayName(entry.name), equipmentLabel(entry.equipment), true))}` : ''}
       ${results.length ? results.map(entry => matchesExerciseName(entry.name,query)
         ? button(entry, exerciseDisplayName(entry.name), equipmentLabel(entry.equipment))
         : button(entry, entry.displayName, equipmentOptions(entry.movement).map(value=>equipmentLabel(value,entry.movement)).join(' / '))) : html`<p class="muted">No matching exercises.</p>`}`;
@@ -88,6 +99,7 @@ export async function chooseMovementVersion(trigger,movement,preferred,chooseEqu
   entry=versions.find(v=>v.name===name);
  }
  const knownFamily=exerciseFamily(entry.name),family=knownFamily?{...knownFamily,variants:knownFamily.variants.filter(allowed)}:null;
+ if(knownFamily?.name==='Cable Curl')return family.variants.find(v=>v.name==='Cable Curl') || entry;
  if(knownFamily?.variants.length>1){
   const selected=await chooseOption({trigger,title:family.name,subtitle:equipmentLabel(entry.equipment),selected:family.variants.find(v=>v.name===preferred.name)?.name||entry.name,options:family.variants.map(v=>({value:v.name,label:sideLabel(v,family),description:v.unilateral&&v.equipment==='plate-loaded machine'?(family.limb==='leg'?'Machine must support single-leg use':'Independent arms required'):''}))});
   if(!selected)return null;

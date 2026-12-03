@@ -1,3 +1,4 @@
+import {setupText} from '../domain/set-setup.js';
 import { supabase } from '../cloud/client.js';
 import { exerciseDisplayName } from '../domain/exercises.js';
 import { attachmentLabel, gripLabel } from '../domain/attachments.js';
@@ -127,12 +128,12 @@ function historySets(exercise, sets) {
   const timed = isSecondsTarget(exercise.target);
   const perSide = usesSideRows(exercise);
   return html`<ol class="log-sets">${sets.map((set, index) => {
-    const side = perSide ? (index % 2 ? 'R' : 'L') + (Math.floor(index / 2) + 1) + ' · ' : '';
+    const side = set.setup ? (set.setup.side ? set.setup.side+' · ' : '') : perSide ? (index % 2 ? 'R' : 'L') + (Math.floor(index / 2) + 1) + ' · ' : '';
     let result = timed
       ? (set.r || '–') + ' s' + (Number(set.w) > 0 ? ' · ' + set.w + ' kg added' : '')
       : (set.w || '–') + ' kg × ' + (set.r || '–') + ' reps';
     if (perSide && set.w === '' && set.r === '' && !set.done) result = 'No entry';
-    return html`<li><span>${side}${result}</span>${set.done ? html`<i aria-label="done">${icons.check}</i>` : ''}</li>`;
+    return html`<li><span>${side}${result}${set.setup ? ' · '+setupText(set.setup) : ''}${set.note ? html`<small>${set.note}</small>` : ''}</span>${set.done ? html`<i aria-label="done">${icons.check}</i>` : ''}</li>`;
   })}</ol>`;
 }
 

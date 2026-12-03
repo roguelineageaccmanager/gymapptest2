@@ -34,7 +34,7 @@ export function sharedRankStats(payload){
   const rank={...rankFromScore(e.score),calibration:e.calibration==='observed-relative'?'observed-relative':'estimated',reference:e.reference,...(finite(e.fixedReferenceKg,.01,10000) ? {fixedReferenceKg:e.fixedReferenceKg} : {}),
    ...(e.mode==='bodyweight' && finite(e.standardBodyLoadKg,.01,10000) ? {standardBodyLoadKg:e.standardBodyLoadKg} : {}),mode:e.mode,unit:e.unit,multiplier:e.multiplier,...(finite(e.max,0,1000000)?{max:e.max}:{})};
   const bestSet={w:e.w,r:e.r,date:e.date,paired:e.paired===true,...(finite(e.bodyweight,20,350)?{bodyweight:e.bodyweight}:{})};
-  const lift={name:e.name,attachment,muscle:e.muscle,rank,bestSet,active:true,sets:0,points:[],timedPoints:[]};
+  const lift={name:e.name,unilateral:e.unit==='kg per side',attachment,muscle:e.muscle,rank,bestSet,active:true,sets:0,points:[],timedPoints:[]};
   const d = e.detail;
   if (d && finite(d.best,0,100000) && Number.isSafeInteger(d.rounds) && d.rounds > 0 &&
       Array.isArray(d.session) && d.session.length && d.session.length <= 2000 && Array.isArray(d.points)) {

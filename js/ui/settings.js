@@ -319,6 +319,8 @@ function themeLibrary() {
 function trainingCard() {
   return html`<section class="card" data-key="training">
     <h2 tabindex="-1">Training</h2>
+    <label class="check-row"><input type="checkbox" data-training-pref="autoWarmup"${state.settings.autoWarmup !== false ? ' checked' : ''}><span>Suggest a warm-up on the first heavy lift</span></label>
+    <label class="check-row"><input type="checkbox" data-training-pref="weighInReminder"${state.settings.weighInReminder !== false ? ' checked' : ''}><span>Remind me to weigh in after training</span></label>
     <label class="check-row"><input type="checkbox" data-rest-timers${state.settings.restTimers !== false ? ' checked' : ''}><span>Rest timers</span></label>
 
   </section>`;
@@ -707,6 +709,10 @@ export function initSettings() {
   };
   on(page, 'input', 'input[type="color"]', (e, input) => previewColor(input));
   on(page, 'focusout', 'input[type="color"]', () => page.querySelector('.preview-screen')?.removeAttribute('style'));
+  on(page, 'change', '[data-training-pref]', (_, input) => {
+    state.settings[input.dataset.trainingPref] = input.checked;
+    saveSettings();
+  });
   on(page, 'change', '[data-rest-timers]', (e, input) => {
     state.settings.restTimers = input.checked;
     saveSettings();
