@@ -57,6 +57,8 @@ test('the first exercise keeps an empty routine picker and its scrolled results 
     const { state, savePlan } = await import('/js/state.js');
     state.workouts.Test = []; savePlan();
   });
+  // Measure the stationary picker after the routine entrance has finished.
+  await page.waitForFunction(() => document.querySelector('.add-ex')?.getAnimations().length === 0);
   const pick = page.locator('#exResults [data-add]').nth(8);
   // Centre it inside the nested results as well as the page, so the tap does
   // not first have to reveal a row covered by the fixed bottom navigation.

@@ -97,11 +97,15 @@ test.describe('offline attachment setup',()=>{
 
 test('setup controls align on a narrow phone and Smith machine is named as equipment',async({page})=>{
  await page.setViewportSize({width:320,height:800});await setup(page);await lateral(page);
+ const boxes = (detail, selectors) => detail.evaluate((element, locators) =>
+  locators.map(selector => element.querySelector(selector).getBoundingClientRect().toJSON()), selectors);
  const row=await openPlanExercise(page,'Single-Arm Cable Lateral Raises');
- const equipment=await row.locator('[data-choice=exercise-equipment]').boundingBox(),attachment=await row.locator('[data-choice=attachment]').boundingBox();
+ const [equipment, attachment, tracking, warmup] = await boxes(row, [
+  '[data-choice=exercise-equipment]', '[data-choice=attachment]', '[data-choice=variant]', '.warmup-toggle',
+ ]);
  expect(Math.abs(equipment.y-attachment.y)).toBeLessThanOrEqual(1);expect(Math.abs(equipment.width-attachment.width)).toBeLessThanOrEqual(1);
- const tracking=await row.locator('[data-choice=variant]').boundingBox();expect(tracking.y).toBeGreaterThan(equipment.y+equipment.height);
- const warmup=await row.locator('.warmup-toggle').boundingBox();expect(Math.abs(warmup.y-tracking.y)).toBeLessThanOrEqual(1);expect(Math.abs(warmup.height-tracking.height)).toBeLessThanOrEqual(1);
+ expect(tracking.y).toBeGreaterThan(equipment.y+equipment.height);
+ expect(Math.abs(warmup.y-tracking.y)).toBeLessThanOrEqual(1);expect(Math.abs(warmup.height-tracking.height)).toBeLessThanOrEqual(1);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await closePlanExercise(page);
  await page.locator('#exSearch').fill('smith machine shoulder press');
@@ -109,7 +113,7 @@ test('setup controls align on a narrow phone and Smith machine is named as equip
  await smith.click();const press=await openPlanExercise(page,'Smith Machine Shoulder Press');
  await expect(page.locator('#page-plan h1')).toHaveText('Smith Machine Shoulder Press');await expect(press.locator('[data-choice=exercise-equipment]')).toHaveText('Smith machine');
  await expect(press.locator('[data-choice=attachment]')).toHaveCount(0);
- const smithEquipment=await press.locator('[data-choice=exercise-equipment]').boundingBox(),smithWarmup=await press.locator('.warmup-toggle').boundingBox();
+ const [smithEquipment, smithWarmup] = await boxes(press, ['[data-choice=exercise-equipment]', '.warmup-toggle']);
  expect(Math.abs(smithEquipment.y-smithWarmup.y)).toBeLessThanOrEqual(1);expect(smithWarmup.x).toBeGreaterThan(smithEquipment.x);
 });
 

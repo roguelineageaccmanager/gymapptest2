@@ -1872,8 +1872,13 @@ test('dragging near the edge scrolls the page; holding a grip still does not', a
   // Still: a press near the bottom edge, held, moves nothing.
   const rows = page.locator('[data-ex] [data-drag]');
   // Put a grip inside the auto-scroll band at the bottom, just above the tab bar.
-  const at = await rows.nth(4).evaluate((el, h) => { const y = el.getBoundingClientRect().top + window.scrollY; window.scrollTo(0, y - (h - 118)); return window.scrollY; }, vh);
-  const grip = await rows.nth(4).boundingBox();
+  const held = rows.last();
+  const at = await held.evaluate((el, h) => {
+    const rect = el.getBoundingClientRect();
+    window.scrollTo(0, rect.top + rect.height / 2 + window.scrollY - (h - 105));
+    return window.scrollY;
+  }, vh);
+  const grip = await held.boundingBox();
   expect(grip.y + grip.height / 2).toBeGreaterThan(vh - 130);
   expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-drag]'), [grip.x + grip.width / 2, grip.y + grip.height / 2])).toBe(true);
   const order = () => page.evaluate(() => JSON.parse(localStorage.getItem('gymCustomWorkouts')).Long.map((e) => e.name));

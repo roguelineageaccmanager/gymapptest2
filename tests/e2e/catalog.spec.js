@@ -15,7 +15,7 @@ test('catalogue variants save and reopen with two working sets per side and sepa
     await page.locator(`[data-add="${name}"]`).click();
     const family = exerciseFamily(name);
     if (family?.variants.length > 1) await page.locator('.sheet-backdrop.open').getByRole('option', { name: new RegExp('^' + sideLabel(family.variants.find(v => v.name === name), family)) }).click();
-    await expect(page.locator(`[data-ex="${name}"] [data-open-exercise]`)).toContainText(/2(?:\/side)? × /);
+    await expect(page.locator(`[data-ex="${name}"] [data-open-exercise]`)).toContainText(/2 sets(?:\/side)? · /);
   }
   const lateral = page.locator('[data-ex="Single-Arm Cable Lateral Raises"]');
   await openPlanExercise(page,'Single-Arm Cable Lateral Raises');
@@ -34,7 +34,7 @@ test('catalogue variants save and reopen with two working sets per side and sepa
   await tab(page, 'plan');
   await page.locator('[data-edit="Catalogue test"]').click();
   await expect(page.locator('.ex-edit')).toHaveCount(names.length);
-  for (const name of names) await expect(page.locator(`[data-ex="${name}"] [data-open-exercise]`)).toContainText(/2(?:\/side)? × /);
+  for (const name of names) await expect(page.locator(`[data-ex="${name}"] [data-open-exercise]`)).toContainText(/2 sets(?:\/side)? · /);
   await openPlanExercise(page,'Single-Arm Cable Lateral Raises');
   await expect(lateral.locator('.warmup-count output')).toHaveText('1');
 });
@@ -51,7 +51,7 @@ test('large catalogue searches specialised movements, aliases and neck metadata'
     await page.locator(`[data-add="${name}"]`).click();
     const family = exerciseFamily(name);
     if (family?.variants.length > 1) await page.locator('.sheet-backdrop.open').getByRole('option', { name: new RegExp('^' + sideLabel(family.variants.find(v => v.name === name), family)) }).click();
-    await expect(page.locator(`[data-ex="${name}"] [data-open-exercise]`)).toContainText(/2(?:\/side)? × /);
+    await expect(page.locator(`[data-ex="${name}"] [data-open-exercise]`)).toContainText(/2 sets(?:\/side)? · /);
   }
   await openPlanExercise(page,'Alternating Cable Shoulder Press');
   await expect(page.locator('[data-choice=variant]')).toContainText('One arm');

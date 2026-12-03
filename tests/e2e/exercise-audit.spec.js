@@ -22,7 +22,7 @@ test('reviewed additional movement versions save and reopen offline without rewr
   await expect(pick).toHaveCount(1);
   await pick.click();
   await page.getByRole('option',{name:/^One (arm|leg)/}).click();
-  await expect(page.locator(`[data-ex="${name}"] [data-open-exercise]`)).toContainText(/2(?:\/side)? × /);
+  await expect(page.locator(`[data-ex="${name}"] [data-open-exercise]`)).toContainText(/2 sets(?:\/side)? · /);
  }
  const saved=await page.evaluate(()=>localStorage.getItem('gymCustomWorkouts'));
  await context.setOffline(true);
