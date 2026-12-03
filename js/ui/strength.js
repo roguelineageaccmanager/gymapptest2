@@ -147,7 +147,11 @@ export function showHiddenStatsExercises() {
 }
 
 function unrankedReason(lift, onlyTimed) {
-  if(movement(lift.name).reason==='uncalibrated-stack')return 'This machine has no calibrated strength scale.';
+  if (movement(lift.name).reason === 'uncalibrated-stack') {
+    return lift.trainingRank
+      ? 'Training LP increases on each day you complete a working set. This machine has no calibrated strength scale.'
+      : 'This machine has no calibrated strength scale. Add it to your weekly split to earn Training LP.';
+  }
   if (!lift.active) return 'Add this exact setup to a routine assigned to your weekly plan to earn LP.';
   if (!lift.trainingDays) return 'Complete a working set with the setup in your split to start earning LP.';
   if (onlyTimed || !movement(lift.name, state.workouts).reference) return 'Training LP advances each day you complete a working set of this exercise.';

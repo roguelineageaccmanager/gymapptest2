@@ -7,7 +7,7 @@ const weights=[{date:'2026-01-01',weight:80}];
 it('shares the exact qualifying ranks and regional body graph without logs or private body weight',()=>{
  const stats=strengthStats(logs,weights),snapshot=sharedRankSnapshot(stats),back=sharedRankStats(snapshot);
  expect(back.exercises.map(e=>e.name)).not.toContain('Abdominal Crunch Machine');expect(back.exercises).toHaveLength(2);expect(back.overall.score).toBe(stats.overall.score);
- expect(bodyRegions(back).map(m=>[m.id,m.rank?.score])).toEqual(bodyRegions(stats).map(m=>[m.id,m.rank?.score]));
+ expect(bodyRegions(back).map(m=>[m.id,m.confirmedRank?.score])).toEqual(bodyRegions(stats).map(m=>[m.id,m.confirmedRank?.score]));
  const row=snapshot.exercises.find(e=>e.name==='Single-Arm Plate-Loaded Row');
  expect(row).toMatchObject({w:25,r:8,paired:true,score:rankSet('Single-Arm Plate-Loaded Row',25,8,80).score});
  expect(JSON.stringify(snapshot)).not.toContain('warmups');

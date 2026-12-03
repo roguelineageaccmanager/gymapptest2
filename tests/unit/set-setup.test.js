@@ -1,6 +1,8 @@
 import {expect,it} from 'vitest';
 import {mergeLogs,sanitizeLogs,workingSetProgress} from '../../js/domain/logs.js';
 import {strengthStats,rankSet,estimatedMax,benchmarkReps,rankFromScore} from '../../js/domain/ranks.js';
+import {bodyRegions} from '../../js/domain/body-regions.js';
+import {sharedRankSnapshot} from '../../js/domain/shared-ranks.js';
 import {rankModelEntry} from '../../js/domain/rank-models.js';
 import {comparableRows,liftTimeline,timerElapsed} from '../../js/domain/set-setup.js';
 import {makeBackup,parseBackup} from '../../js/domain/backup.js';
@@ -53,8 +55,13 @@ it.each([
   expect(ceiling).toBeLessThan(nextTier);
   expect(rankModelEntry(name)).toMatchObject({name,equipment:'machine'});
   const logged={name,target:'10',sets:[{w:'65',r:'10',done:true}]};
-  const stats=strengthStats({[date]:[{day:'Upper',exercises:[logged]}]},[]);
-  expect(stats.exercises[0]).toMatchObject({name,best:65,sets:1,rank:null});
-  expect(stats.exercises[0].trainingRank).toBeUndefined();
+  const stats=strengthStats({[date]:[{day:'Upper',exercises:[logged]},{day:'Upper',exercises:[logged]}]},[],
+    {Upper:[logged]},date,{0:'Upper'});
+  expect(stats.exercises[0]).toMatchObject({name,best:65,sets:2,rank:null,trainingDays:1});
+  expect(stats.exercises[0].trainingRank).toMatchObject({name:'Iron 4',lp:4});
+  expect(bodyRegions(stats).find(region=>region.id===stats.exercises[0].muscle))
+    .toMatchObject({training:true,confirmedRank:null,rank:{name:'Iron 4',lp:4}});
+  expect(stats.overall).toBeNull();
+  expect(sharedRankSnapshot(stats).exercises).toEqual([]);
   expect(stats.exercises[0].points[0]).toMatchObject({date,w:86.7});
 });
