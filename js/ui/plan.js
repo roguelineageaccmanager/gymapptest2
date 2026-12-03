@@ -10,7 +10,7 @@ import { exerciseDisplayName, matchesExerciseName, sameExercise, workoutExercise
 import { sharedRoutinesPanel, loadSharing } from './sharing.js';
 import { $, html, render, on, toast, busyAttr } from '../core/dom.js';
 import { DOW, fmtClock, mondayIndex } from '../core/dates.js';
-import { go, pushLayer } from '../core/router.js';
+import { animateViewArrival, go, pushLayer } from '../core/router.js';
 import { listen } from '../core/store.js';
 import { state, savePlan, saveSettings, createWorkout, deleteWorkout, planTombstones, setPlanTombstones, restImage } from '../state.js';
 import { editRestSound } from './rest-sound-editor.js';
@@ -28,6 +28,7 @@ import { choiceField, chooseOption } from './choice.js';
 let editing = null; // routine name open in the editor
 let editorCopy = null; // what the editor last showed, to offer it back if the routine is deleted elsewhere
 let closeEditorLayer = null;
+let exerciseEditor = null;
 let query = '';
 let group = 'All';
 let equipment = 'All equipment';
@@ -74,6 +75,20 @@ function executionControl(e) {
 
 function exerciseRow(e, index) {
   const name = workoutExerciseTitle(baseLift(e.name), e.unilateral);
+  const count = displaySets(e);
+  const sets = count + (count === 1 ? ' set' : ' sets') + (e.unilateral ? '/side' : '');
+  const target = targetValue(e) + (measurement(e) === 'seconds' ? ' s' : ' reps');
+  const summary = [sets, target, e.rest ? fmtClock(e.rest) + ' rest' : '',
+    e.attachment && e.attachment !== 'none' ? attachmentLabel(e) : '', gripLabel(e)].filter(Boolean).join(' · ');
+  return html`<li class="ex-edit plan-summary-row" data-ex="${e.name}" data-key="ex-${e.name}">
+    <button type="button" class="drag-handle exercise-position" data-drag aria-label="Exercise ${index + 1}: ${e.name}. Drag to reorder or use Alt and arrow up or down." aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" title="Drag to reorder · Alt + ↑ / ↓"><span data-ex-position>${index + 1}</span>${icons.grip}</button>
+    <button type="button" class="row-btn plan-exercise-open" data-open-exercise aria-label="Edit ${name}"><span class="row-main"><b>${name}</b><small>${summary}</small></span><span class="chev">${icons.chevron}</span></button>
+  </li>`;
+}
+
+function exerciseEditorView(e) {
+  const name = workoutExerciseTitle(baseLift(e.name), e.unilateral);
+  const favorite = (state.settings.favoriteExercises || []).includes(e.name);
   const entry=CATALOG.find(x=>sameExercise(x.name,e.name));
   const sideChoice=exerciseFamily(e.name)?.variants.length>1||!entry;
   const warmup=html`<label class="toggle compact side-toggle warmup-toggle"><input type="checkbox" data-field="warmup" aria-label="Warm-up sets for ${e.name}"${e.warmupSets>0?' checked':''}><span>Warm-up</span></label>`;
@@ -86,13 +101,13 @@ function exerciseRow(e, index) {
   if (grip) setupFields.push(grip);
   if (attachment) setupFields.push(!sideChoice && !grip ? html`<div class="setup-attachment">${attachment}</div>` : attachment);
 
-  return html`<li class="ex-edit" data-ex="${e.name}" data-key="ex-${e.name}">
-    <div class="ex-edit-head">
-      <button type="button" class="drag-handle exercise-position" data-drag aria-label="Exercise ${index + 1}: ${e.name}. Drag to reorder or use Alt and arrow up or down." aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" title="Drag to reorder · Alt + ↑ / ↓"><span data-ex-position>${index + 1}</span>${icons.grip}</button>
-      <div class="row-main"><b>${name}${e.attachment && e.attachment !== 'none' ? ' · '+attachmentLabel(e) : ''}</b><small>${catalogueRegionLabels(e).join(' / ')}</small></div>
-
-      <button type="button" class="icon-btn sm" data-favorite="${e.name}" aria-label="Favorite ${e.name}" aria-pressed="${(state.settings.favoriteExercises || []).includes(e.name)}">${(state.settings.favoriteExercises || []).includes(e.name)?'★':'☆'}</button>
-      <button type="button" class="icon-btn sm" data-remove aria-label="Remove ${e.name}">${icons.x}</button>
+  return html`<header class="top editor-top plan-exercise-top" data-view="exercise"><div class="grow">
+      <small class="muted">${editing}</small><h1 class="h1-sm" tabindex="-1">${name}</h1>
+    </div><button type="button" class="btn btn-soft btn-sm" data-close-exercise>Done</button></header>
+    <section class="ex-edit plan-exercise-detail" data-ex="${e.name}" data-key="exercise-detail">
+    <div class="plan-exercise-detail-head">
+      <p class="muted small">${catalogueRegionLabels(e).join(' / ')}</p>
+      <button type="button" class="icon-btn plan-favorite" data-favorite="${e.name}" aria-label="Favorite ${name}" title="${favorite ? 'Remove from favorites' : 'Add to favorites'}" aria-pressed="${favorite ? 'true' : 'false'}">${favorite ? '★' : '☆'}</button>
     </div>
     <div class="exercise-setup${sideChoice?'':' fixed-execution'}">${setupFields}</div>
     ${sideChoice?html`<div class="exercise-options">${executionControl(e)}${warmup}</div>`:''}
@@ -105,11 +120,10 @@ function exerciseRow(e, index) {
       ${choiceField({ label: 'Rest', value: e.rest ? fmtClock(e.rest) : 'None', field: 'rest', context: e.name })}
     </div>
 
-    <details class="plan-weight"><summary>Planned weight${e.plannedWeight ? ' · '+e.plannedWeight+' kg' : ''}</summary>
-      <label class="field compact"><span>Planned weight (kg)</span><input type="number" step="any" min="0" inputmode="decimal" class="input" data-field="plannedWeight" value="${e.plannedWeight || ''}" placeholder="Optional"></label>
-    </details>
-    <label class="field compact"><span class="sr-only">Note for ${e.name}</span><input class="input input-note" data-field="note" value="${e.note}" maxlength="200" placeholder="Note (seat height, grip…)"></label>
-  </li>`;
+    <label class="field compact"><span>Exercise note</span><input class="input input-note" data-field="note" value="${e.note}" maxlength="200" placeholder="Seat height, grip…"></label>
+    <button type="button" class="btn btn-ghost btn-sm plan-remove-exercise" data-remove aria-label="Remove ${e.name}">${icons.trash} Remove exercise</button>
+    </section>
+    <p class="sr-only" role="status" id="planStatus"></p>`;
 }
 
 function updateLibraryFilters(){
@@ -123,7 +137,7 @@ function searchResults(list) {
   const recent = !query.trim() && group === 'All' && equipment === 'All equipment'
     ? recentExerciseEntries(state.lastUsed).filter(entry => !variantAlreadyIn(list, entry)) : [];
   return html`<div class="library-results-head"><p class="muted small picks-count" role="status">${all.length} movements${group === 'All' ? '' : ' · ' + group}${all.length > results.length ? ' · showing ' + results.length + ', search to narrow down' : ''}</p>${group!=='All'||equipment!=='All equipment'?html`<button type="button" class="link-btn" data-reset-library>Reset filters</button>`:''}</div>
-    ${recent.length ? html`<div class="library-recent"><p class="muted small">Favorites and recent</p>${recent.map(entry => html`<button type="button" class="pick" data-add="${entry.name}" data-add-recent data-key="recent-${entry.name}"><span class="row-main"><b>${exerciseDisplayName(entry.name)}</b><small>${equipmentLabel(entry.equipment)}</small></span><span class="pick-tag">${icons.plus} Add</span></button>`)}</div>` : ''}
+    ${recent.length ? html`<div class="library-recent"><p class="muted small">Favorites and recent</p>${recent.map(entry => html`<button type="button" class="pick" data-add="${entry.name}" data-add-recent data-key="recent-${entry.name}"><span class="row-main"><b>${exerciseDisplayName(entry.name)}</b><small>${equipmentLabel(entry.equipment, movementFor(entry.name))}</small></span><span class="pick-tag">${icons.plus} Add</span></button>`)}</div>` : ''}
     ${results.map(x => {
       const available = x.movement.variants;
       const exact = matchesExerciseName(x.name, query) || x.movement.id === 't bar row' && available.length === 1;
@@ -186,15 +200,31 @@ export function renderPlan() {
     }
     return;
   }
+  if (exerciseEditor) {
+    const exercise = list()?.find(item => item.name === exerciseEditor.name);
+    if (exercise) {
+      editorCopy = { name: editing, list: structuredClone(list()) };
+      render(page, exerciseEditorView(exercise));
+      return;
+    }
+    void closeExerciseEditor();
+  }
   render(page, editing ? editorView() : weekView());
 }
 
 function openEditor(name) {
+  if (exerciseEditor) void closeExerciseEditor({restore:false});
   editing = name;
   query = '';
-  if (!closeEditorLayer) closeEditorLayer = pushLayer(() => { closeEditorLayer = null; editing = null; renderPlan(); });
+  if (!closeEditorLayer) closeEditorLayer = pushLayer(() => {
+    closeEditorLayer = null;
+    editing = null;
+    renderPlan();
+    animateViewArrival($('page-plan'));
+  });
   renderPlan();
   window.scrollTo(0, 0);
+  animateViewArrival($('page-plan'));
 }
 
 /** Called when the user switches tabs: the editor's back entry must not linger. */
@@ -203,8 +233,40 @@ export function leavePlan() {
 }
 
 function closeEditor() {
+  if (exerciseEditor) void closeExerciseEditor({restore:false});
   editing = null;
   if (closeEditorLayer) { const c = closeEditorLayer; closeEditorLayer = null; c(); }
+}
+
+function openExerciseEditor(name) {
+  if (exerciseEditor || !list()?.some(item => item.name === name)) return;
+  exerciseEditor = { name, index: list().findIndex(item => item.name === name), routine: editing, owner: account.user?.id, scroll: window.scrollY,
+    closeLayer: pushLayer(() => closeExerciseEditor({fromBack:true})) };
+  renderPlan();
+  window.scrollTo(0, 0);
+  const page = $('page-plan');
+  page.querySelector('h1')?.focus({preventScroll:true});
+  animateViewArrival(page);
+}
+
+async function closeExerciseEditor({fromBack = false, restore = true} = {}) {
+  const editor = exerciseEditor;
+  if (!editor) return;
+  if (restore && editor.owner === account.user?.id && document.activeElement?.matches('.plan-exercise-detail input')) {
+    document.activeElement.blur();
+  }
+  exerciseEditor = null;
+  if (!fromBack) await editor.closeLayer();
+  if (!restore || exerciseEditor || editor.routine !== editing || editor.owner !== account.user?.id || !$('page-plan').classList.contains('active')) return;
+  renderPlan();
+  window.scrollTo(0, editor.scroll);
+  const page = $('page-plan');
+  const rows = [...page.querySelectorAll('.plan-summary-row')];
+  const button = rows.find(row => row.dataset.ex === editor.name)?.querySelector('[data-open-exercise]')
+    || rows[Math.min(editor.index, rows.length - 1)]?.querySelector('[data-drag]')
+    || page.querySelector('[data-jump-exercises], #exSearch');
+  button?.focus({preventScroll:true});
+  animateViewArrival(page);
 }
 
 function list() { return state.workouts[editing]; }
@@ -344,6 +406,14 @@ export function initPlan() {
       button.disabled = false;
     }
   });
+  on(page, 'click', '[data-open-exercise]', (_, button) => openExerciseEditor(button.closest('[data-ex]').dataset.ex));
+  on(page, 'click', '[data-close-exercise]', () => closeExerciseEditor());
+  listen('gym:account', () => {
+    if (exerciseEditor && exerciseEditor.owner !== account.user?.id) {
+      void closeExerciseEditor({restore:false});
+      renderPlan();
+    }
+  });
   on(page, 'click', '[data-edit]', (e, b) => openEditor(b.dataset.edit));
   on(page, 'click', '[data-edit-rest-day]', () => editRestDay());
   on(page, 'click', '[data-new]', async () => {
@@ -397,7 +467,10 @@ export function initPlan() {
     if(editing!==routine||(account.user?.id||null)!==owner)return;
     const current=list(),index=current?.findIndex(e=>e.name===exercise.name)??-1;
     if(index<0||JSON.stringify(current[index])!==snapshot){toast('Exercise changed. Try again.');return;}
-    const [removed]=current.splice(index,1);savePlan({deliberateRemoval:true});
+    const [removed]=current.splice(index,1);
+    const returningToRoutine=closeExerciseEditor();
+    savePlan({deliberateRemoval:true});
+    await returningToRoutine;
     toast(removed.name+' removed.',{action:{label:'Undo',onClick:()=>{
       if((account.user?.id||null)!==owner)return;
       const r=state.workouts[routine];if(!r||r.some(e=>sameExercise(e.name,removed.name)))return;
@@ -482,7 +555,9 @@ export function initPlan() {
       if(current.i<0||JSON.stringify(current.l[current.i])!==snapshot){toast('Exercise changed. Choose again.');return;}
       if(result.error){toast(result.error);return;}
       const top=button.getBoundingClientRect().top;
-      current.l[current.i]=result.exercise;savePlan();renderPlan();
+      current.l[current.i]=result.exercise;
+      if (exerciseEditor) exerciseEditor.name = result.exercise.name;
+      savePlan();renderPlan();
       const next=[...page.querySelectorAll('[data-ex]')].find(row=>row.dataset.ex===result.exercise.name)?.querySelector(`[data-choice="${field}"]`);
       next?.focus({preventScroll:true});
       if(next)window.scrollBy(0,next.getBoundingClientRect().top-top);
@@ -505,6 +580,7 @@ export function initPlan() {
       if (result.error) { toast(result.error); return; }
       const top = button.getBoundingClientRect().top;
       current.l[current.i] = result.exercise;
+      if (exerciseEditor) exerciseEditor.name = result.exercise.name;
       savePlan(); renderPlan();
       const next = [...page.querySelectorAll('[data-ex]')].find(row => row.dataset.ex === result.exercise.name)?.querySelector('[data-choice=variant]');
       next?.focus({ preventScroll: true });
@@ -567,8 +643,6 @@ export function initPlan() {
       if (ex.warmupSets) ex.warmupSets = input.checked ? Math.min(12,ex.warmupSets * 2) : Math.max(1,Math.round(ex.warmupSets / 2));
       ex.unilateral = input.checked;
       if (input.checked) ex.sides = 'both'; else delete ex.sides;
-    } else if(field==='plannedWeight'){
-      if(input.valueAsNumber>0)ex.plannedWeight=input.valueAsNumber;else delete ex.plannedWeight;
     } else if (field === 'target') ex.target = withUnit(input.value, measurement(ex));
     else if (field === 'warmup') ex.warmupSets = input.checked ? (ex.unilateral ? 2 : 1) : 0;
     else ex[field] = input.value.trim().slice(0, field === 'note' ? 200 : 20);

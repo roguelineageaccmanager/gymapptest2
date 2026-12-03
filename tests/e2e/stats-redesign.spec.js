@@ -280,7 +280,7 @@ test('current LP follows the latest workout and the older personal best stays in
   await open(page);
   await tab(page, 'stats');
   await expect(page.locator('.strength-hero h2')).toContainText('Silver 1');
-  await expect(page.locator('.strength-hero h2 small')).toHaveText('40 LP');
+  await expect(page.locator('.strength-hero .rank-hero-lp')).toHaveText('40 LP');
   await page.locator('[data-stats-tab=analytics]').click();
   const result = page.locator('#strengthExerciseResults [data-strength-lift="Barbell Bench Press"]');
   await expect(result).toContainText('60 kg × 8');

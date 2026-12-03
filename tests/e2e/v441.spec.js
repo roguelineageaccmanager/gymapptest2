@@ -1,4 +1,4 @@
-import {test,expect,open,tab,createWorkout,scheduleToday,startTodayWorkout} from './helpers.js';
+import { test,expect,open,tab,createWorkout,scheduleToday,startTodayWorkout, openPlanExercise, closePlanExercise } from './helpers.js';
 
 test.beforeEach(async ({page}) => {
   // Exercise the device's accessibility preferences with the app override off.
@@ -8,9 +8,9 @@ test.beforeEach(async ({page}) => {
 
 test('warm-ups sit above working controls and full-width workout actions never overlap',async({page})=>{
  await page.route('**/cloud-config.js',r=>r.fulfill({contentType:'text/javascript',body:'window.GYM_CLOUD_CONFIG={};'}));
- await open(page);await createWorkout(page,'Push',['Barbell Bench Press']);await page.locator('[data-edit=Push]').click();await page.getByRole('checkbox',{name:'Warm-up sets for Barbell Bench Press',exact:true}).check();
+ await open(page);await createWorkout(page,'Push',['Barbell Bench Press']);await page.locator('[data-edit=Push]').click();await openPlanExercise(page,'Barbell Bench Press');await page.getByRole('checkbox',{name:'Warm-up sets for Barbell Bench Press',exact:true}).check();
  const warm=await page.locator('.warmup-count').boundingBox(),work=await page.locator('.ex-edit-fields').boundingBox();expect(warm.y+warm.height).toBeLessThanOrEqual(work.y);
- await page.goBack();await scheduleToday(page,'Push');await tab(page,'today');await startTodayWorkout(page);
+ await closePlanExercise(page);await page.goBack();await scheduleToday(page,'Push');await tab(page,'today');await startTodayWorkout(page);
  for(const width of [320,412]){await page.setViewportSize({width,height:839});const a=await page.locator('#sessionMain').boundingBox(),b=await page.locator('#sessionCancel').boundingBox();expect(Math.abs(a.width-b.width)).toBeLessThan(1);expect(Math.abs(a.x-b.x)).toBeLessThan(1);expect(b.y-a.y-a.height).toBeGreaterThanOrEqual(7);expect(b.x+b.width).toBeLessThanOrEqual(width);}
  await page.screenshot({path:test.info().outputPath('workout-actions.png'),animations:'disabled'});
 });
@@ -270,7 +270,8 @@ test('glass surfaces can be enabled and disabled independently of the bottom bar
   const streak = plan.locator('[data-open-streak]');
   const settings = plan.locator('[data-open-settings]');
   for (const shortcut of [streak, settings]) {
-    await expect(shortcut).toHaveCSS('backdrop-filter', /blur\(12px\)/);
+    await expect(shortcut).toHaveCSS('backdrop-filter', 'none');
+    await expect(shortcut).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(shortcut).toHaveCSS('background-image', 'none');
   }
   for (const row of [plan.locator('.plan-week'), plan.locator('.week-slot').first(), plan.locator('.rest-alert-option')]) {

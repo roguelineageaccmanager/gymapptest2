@@ -61,9 +61,18 @@ export function rankMeter(rank) {
 }
 function rankHero(stats) {
   const rank = stats.overall;
-  return html`<section class="strength-hero " data-rank-color="${color(rank)}">
-    ${rankBadge(rank, 'large')}<div class="strength-hero-main"><span class="eyebrow">YOUR STRENGTH RANK</span><h2>${rank?.name || 'Unranked'}${rank ? html`<small>${rank.lp} LP</small>` : ''}</h2>${rank ? rankMeter(rank) : html`<p>Complete a working set to get a strength rank.</p>`}<small>${rank ? rank.next ? `${rank.lpToNext} LP to ${rank.next.name}` : 'Highest tier reached' : 'Your completed lifts build your rank.'}</small></div>
-    <button type="button" class="rank-help" data-rank-info aria-label="Rank ladder" aria-haspopup="dialog">?</button>
+  return html`<section class="strength-hero" data-rank-color="${color(rank)}">
+    ${rankBadge(rank, 'large')}<div class="strength-hero-main">
+      <header class="rank-hero-header">
+        <span class="eyebrow">Your strength rank</span>
+        <button type="button" class="rank-help" data-rank-info aria-label="Rank ladder" aria-haspopup="dialog">?</button>
+      </header>
+      <div class="rank-hero-heading">
+        <h2>${rank?.name || 'Unranked'}</h2>
+        ${rank ? html`<span class="rank-hero-lp"><strong>${rank.lp}</strong> <small>LP</small></span>` : ''}
+      </div>
+      ${rank ? rankMeter(rank) : html`<p>Complete a working set to get a strength rank.</p>`}
+    </div>
     </section>`;
 }
 const bodyGroups = { chest: 'chest', biceps: 'biceps', brachialis: 'biceps', triceps: 'triceps', forearm: 'forearms', brachioradialis: 'forearms', 'front-deltoids': 'shoulders', 'back-deltoids': 'shoulders', trapezius: 'traps', 'mid-back': 'midback', 'upper-back': 'lats', lats: 'lats', 'lower-back': 'lowerback', abs: 'abs', obliques: 'abs', adductor: 'adductors', abductors: 'hips', gluteal: 'hips', hamstring: 'hamstrings', quadriceps: 'quads', calves: 'calves', 'left-soleus': 'calves', 'right-soleus': 'calves' };
@@ -256,7 +265,7 @@ export function showRankInfo(overall) {
         <b>${ladderName(rank)}${current ? html`<small>You · ${current.name} · ${current.lp} LP</small>` : ''}</b>
         <span>${ladderPoints(rank)}</span>
       </div>`;
-    })}</div><p class="muted small">100 LP per division. Working sets only. Paired sides use the weaker side. Exercise LP uses the best working set from your latest scored session. Overall rank averages the highest current confirmed score in each trained muscle group.</p>`,
+    })}</div><p class="muted small">100 LP per division. Working sets only. Paired sides use the weaker side. Exercise LP uses the best working set from your latest scored session. Overall rank averages the best confirmed score from each ranked muscle group. The bodygraph shows more regions because it splits Back and separates Adductors from Glutes.</p>`,
     actions:[{label:'Done',value:true}],
   });
 }

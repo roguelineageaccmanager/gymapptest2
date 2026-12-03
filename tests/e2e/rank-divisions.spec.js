@@ -12,6 +12,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     if (localStorage.getItem('division-seed')) return;
     localStorage.setItem('division-seed', '1');
+    localStorage.setItem('gymSettings', JSON.stringify({clearBackgrounds:true}));
     localStorage.setItem('bodyWeightLogs', JSON.stringify([{date:'2026-01-01',weight:80}]));
     localStorage.setItem('gymCustomWorkouts', JSON.stringify({Strength:[{name:'Barbell Bench Press',cat:'chest',sets:2,target:'8',rest:90}]}));
     localStorage.setItem('gymPlanSchedule', JSON.stringify({0:'Strength'}));
@@ -21,10 +22,11 @@ test.beforeEach(async ({ page }) => {
 
 test('division and LP agree in overall, muscle, exercise, calculator and profile without changing saved data', async ({ page }) => {
   await open(page); await tab(page,'stats');
-  await expect(page.locator('.strength-hero h2')).toContainText('Platinum 4');
-  await expect(page.locator('.strength-hero h2')).toContainText('80 LP');
-  await expect(page.locator('.strength-hero')).toContainText('20 LP to Platinum 3');
-  await expect(page.locator('.strength-hero [role=progressbar]')).toHaveAttribute('aria-valuenow','80');
+  const hero = page.locator('.strength-hero');
+  await expect(hero.locator('h2')).toHaveText('Platinum 4');
+  await expect(hero.locator('.rank-hero-lp')).toHaveText('80 LP');
+  await expect(hero).not.toContainText(/LP to Platinum 3|muscle groups ranked/);
+  await expect(hero.getByRole('progressbar')).toHaveAttribute('aria-valuenow','80');
   await expect(page.locator('.rank-coverage > div').first()).toHaveText('1 / 15Ranked muscles');
   const ladder = page.getByRole('button',{name:'Rank ladder'});
   await expect(ladder).toHaveCSS('color','rgb(73, 217, 208)');
@@ -38,6 +40,12 @@ test('division and LP agree in overall, muscle, exercise, calculator and profile
   });
   // Navigation pauses the glint while the panels move. It must resume afterward.
   await expect.poll(glint).toEqual(['rank-emblem-glint','infinite','running']);
+  await expect(page.locator('html')).toHaveAttribute('data-no-backgrounds', '');
+  const sheen = () => hero.evaluate(el => {
+    const style = getComputedStyle(el, '::before');
+    return [style.content, style.animationName, style.animationPlayState];
+  });
+  await expect.poll(sheen).toEqual(['""','rank-gradient-flow','running']);
   const duringScroll = await emblem.evaluate(el => {
     window.dispatchEvent(new Event('scroll'));
     return getComputedStyle(el, '::after').animationPlayState;
@@ -47,6 +55,7 @@ test('division and LP agree in overall, muscle, exercise, calculator and profile
 
   await page.emulateMedia({reducedMotion:'reduce'});
   expect((await glint())[0]).toBe('none');
+  expect((await sheen())[1]).toBe('none');
   await page.emulateMedia({reducedMotion:'no-preference'});
   const before=await page.evaluate(()=>[localStorage.getItem('gymLogs'),localStorage.getItem('gymCustomWorkouts'),localStorage.getItem('gymPlanSchedule')]);
   await page.locator('[data-stats-tab=rank]').click();
@@ -82,6 +91,10 @@ test('division and LP agree in overall, muscle, exercise, calculator and profile
   expect(await page.evaluate(()=>[localStorage.getItem('gymLogs'),localStorage.getItem('gymCustomWorkouts'),localStorage.getItem('gymPlanSchedule')])).toEqual(before);
   await page.setViewportSize({width:320,height:650});
   await page.locator('[data-stats-tab=rank]').click();
+  const lp = await hero.locator('.rank-hero-lp').boundingBox();
+  const title = await hero.locator('h2').boundingBox();
+  expect(lp.x).toBeGreaterThan(title.x + title.width);
+  await expect(hero.locator('.rank-hero-lp')).toHaveCSS('font-size','20px');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:test.info().outputPath('rank-divisions.png'),animations:'disabled'});
 });

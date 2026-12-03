@@ -1137,3 +1137,28 @@ Last updated: 2026-10-27 (Europe/Vienna).
 - Two isolated Chromium clients ran the normal sync client against disposable PostgreSQL and PostgREST with synthetic identities. Repeated sync preserved mixed-setup curl PRs, sets and notes. The split RPC exposed the note to the owner and an accepted friend and returned no rows for an unrelated account. Native Android lock/restart coverage is defined in tests/android/app.spec.js and still needs an attached device.
 
 - Selectorized Abdominal Crunch and Seated Lumbar Extension share a 43 kg estimated game reference. Both score Diamond 4 with 16 LP at 65 kg × 10 and use their existing history.
+
+### Targeted Plan and Diet preview
+
+- The owner passed on the broader compact redesign and kept the existing app appearance and floating surfaces. The private preview makes Plan exercise rows compact and opens a separate detail view on tap. Existing edits still autosave. Done or Back returns to the list. Reordering remains on the grip and removal remains confirmed and undoable.
+- Diet uses the existing themed choice sheets for Scan’s meal and Add food’s recent entries. Photo selection starts from a themed button and uses the platform photo library. The scan model and offline storage are unchanged. The calorie dial track has more contrast with the existing theme colors.
+- Private preview 6da2e0a deployed successfully. Mobile-width Chromium covered Plan editing, focus restoration, attachment, removal undo, and a real Diet photo scan into the selected meal, plus the recent-food chooser. Live web and the signed APK were outside this preview release.
+
+### Compact Today, workout controls, camera and rank consistency
+
+- Today’s scheduled workout fits the name and View workout action on one compact row at phone width. Clear interface backgrounds now also clears the streak and Settings shortcuts’ glass blur. Tab transitions use shorter timings while retaining directional slides and reduced-motion behavior.
+- Plan drops Planned weight. New workout rows and automatic warm-up use comparable history or a weight already entered in the workout. Old planned values still round-trip for earlier versions. The Plan star moves a lift into Favorites and recent. Set numbers are static and the adjustment popup is removed. Hip adduction and abduction consistently display Machine and Weight stack. Plate-loaded variants retain their own equipment and history.
+- Diet Scan accepts either a live camera photo or a library photo and passes it through the same on-device scan. Capture stops the stream when the dialog closes or the app is backgrounded. The Android build declares optional camera hardware and requests camera access only for camera actions. No Android device is attached for native validation.
+- Friend rows show the relative date first, for example Today: Legs. Rank cards display LP and ranked-group coverage. The private preview previously still excluded the two selectorized trunk machines. It now uses the released 43 kg in-game benchmark for both. Overall rank still averages confirmed scores from ranked groups and does not assign a zero to missing groups.
+- Owner-private preview deployed from 11118dc. At 320 px the Today card measured 76 px and the camera test captured synthetic banana footage, logged it to Dinner and confirmed the track stopped. The same run checked Plan favorites, clear header fills, machine labels, static set numbers, all three relative date labels and both 65 kg × 10 machine ranks. Eight focused browser tests and 208 unit tests passed. No public release.
+
+### Rank card glint and LP placement
+
+- The overall rank card omits the scoring-group count and the text stating LP needed for the next tier. The LP total appears larger to the right of the tier name. The rank ladder and progress bar remain available. The retained regional count reflects 15 bodygraph regions, while the overall calculation uses 12 groups. Back is split into Traps, Mid-back and Lats in the bodygraph, and Glutes and Adductors are shown separately.
+- Clear interface backgrounds no longer suppresses the animated sheen on overall and muscle rank surfaces. The sheen and emblem glint still follow the motion setting and pause while scrolling or during a slide.
+- Opening or returning from Plan routine and exercise editors and Settings views now uses the workout screen’s brief header and content motion. Detail sheets share the same entrance. Reduced motion suppresses these effects and an immediate touch settles an in-progress view entrance before the next action.
+- Owner-private preview e466190 deployed successfully. The rank card fit at 320 px with a 20 px LP number on the right. Chromium verified clear-background glint, reduced motion, Plan and Settings entrances, and Diet detail motion. Lint, 208 unit tests and 16 focused browser tests passed.
+
+### Plan polish for v5.0.1
+
+- Before publication, the owner requested a more compact Plan list and consistent control sizes in exercise details. Numbered drag grips sit directly on the row, target units are consistent, and long titles wrap. The editor uses 44 px controls, a plain star and a lower-emphasis Remove exercise action.

@@ -99,6 +99,51 @@ test('floating glass navigation previews and saves its opacity and solid option'
   await expect(nav).toHaveCSS('background-color',adjustedGlass);
 });
 
+test('Plan editors, Settings and Diet details have entrance motion when enabled', async ({page}) => {
+  await page.route('**/cloud-config.js', route => route.fulfill({
+    contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG={};',
+  }));
+  await page.addInitScript(() => {
+    localStorage.setItem('gymFullVisualEffects', 'false');
+    localStorage.setItem('gymCustomWorkouts', JSON.stringify({ Push: [{ name: 'Barbell Bench Press' }] }));
+  });
+  await open(page);
+  await tab(page, 'plan');
+  await expect(page.locator('.tab-slide-stage')).toHaveCount(0);
+  const plan = page.locator('#page-plan');
+  const editorArrived = await plan.locator('[data-edit="Push"]').evaluate(button => {
+    button.click();
+    return button.isConnected === false && document.querySelector('#page-plan .editor-top').getAnimations().length > 0;
+  });
+  expect(editorArrived).toBe(true);
+  const exerciseArrived = await plan.locator('[data-open-exercise]').evaluate(button => {
+    button.click();
+    return document.querySelector('.plan-exercise-detail').getAnimations().some(animation =>
+      animation.effect.getKeyframes().some(frame => frame.transform === 'translateY(9px)'));
+  });
+  expect(exerciseArrived).toBe(true);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => plan.locator('.plan-exercise-detail').evaluate(element => element.getAnimations().length)).toBe(0);
+  await plan.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(plan.locator('[data-open-exercise]')).toBeFocused();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await tab(page, 'diet');
+  await expect(page.locator('.tab-slide-stage')).toHaveCount(0);
+  const diet = page.locator('#page-diet');
+  const settingsArrived = await diet.locator('[data-open-settings]').evaluate(button => {
+    button.click();
+    return document.querySelector('#page-settings .editor-top').getAnimations().length > 0;
+  });
+  expect(settingsArrived).toBe(true);
+  await page.goBack();
+  await page.getByRole('tab', { name: 'Diary', exact: true }).click();
+  await diet.locator('[data-meal="Breakfast"]').getByRole('button', { name: 'Add food' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add food' });
+  await expect(sheet.locator('.sheet-body')).toHaveCSS('animation-name','workout-content-arrive');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(sheet.locator('.sheet-body')).toHaveCSS('animation-name','none');
+});
+
 test('distant main tabs slide the actual intervening pages through the viewport', async ({page}) => {
   await page.route('**/cloud-config.js', route => route.fulfill({
     contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG={};',
@@ -185,7 +230,7 @@ test('Announcements slides sideways and stays animated when posts load', async (
       outgoing:document.querySelector('.tab-slide-stage [data-key="crew-ranking"]') === previousPanel,
       blur:getComputedStyle(document.getElementById("bottomNav")).backdropFilter};
   });
-  expect(transition.duration).toBe(460);
+  expect(transition.duration).toBeLessThan(350);
   expect(transition.opacity).toBe('1');
   expect(transition.transform).not.toBe('none');
   expect(transition.outgoing).toBe(true);

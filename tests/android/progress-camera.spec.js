@@ -30,6 +30,9 @@ test('native camera returns a progress picture, posts to friends and removes onl
     await page.locator('[data-add-progress]').click(); await page.locator('[data-progress-camera]').click();
     await expect.poll(() => {
       const list = nodes();
+      if (list.some(node => node['resource-id']?.includes('permission_allow_foreground_only_button'))) {
+        tap(/permission_allow_foreground_only_button/);
+      }
       if (list.some(node => /location/i.test(node.text || ''))) tap(/No thanks|Not now|Skip/i);
       return list.some(node => /shutter|capture_button|Take photo/i.test([node['content-desc'], node['resource-id']].join(' ')));
     }, { timeout: 30000 }).toBe(true);

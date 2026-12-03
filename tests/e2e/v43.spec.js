@@ -1,4 +1,4 @@
-import { test, expect, open, tab, sheetAction, startTodayWorkout } from './helpers.js';
+import { test, expect, open, tab, sheetAction, startTodayWorkout, openPlanExercise } from './helpers.js';
 
 test('optional warm-ups persist separately, resume as drafts and never enter working-set totals',async({page})=>{
   await page.route('**/cloud-config.js',r=>r.fulfill({contentType:'text/javascript',body:'window.GYM_CLOUD_CONFIG={url:"",anonKey:""};'}));
@@ -9,7 +9,7 @@ test('optional warm-ups persist separately, resume as drafts and never enter wor
     localStorage.setItem('gymSettings',JSON.stringify({buttonColor:'#143040',inputColor:'#102030'}));
   });
   await open(page);await tab(page,'plan');await page.locator('[data-edit="Push"]').click();
-  await page.getByRole('checkbox',{name:'Warm-up sets for Barbell Bench Press',exact:true}).check();
+  await openPlanExercise(page,'Barbell Bench Press');await page.getByRole('checkbox',{name:'Warm-up sets for Barbell Bench Press',exact:true}).check();
   await page.getByRole('button',{name:'More warm-up sets for Barbell Bench Press',exact:true}).click();
   await expect(page.locator('.warmup-count output')).toHaveText('2');
   await expect(page.locator('.ex-edit-fields .stepper output')).toHaveText('2');

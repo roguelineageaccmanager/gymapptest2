@@ -1,5 +1,6 @@
 package com.roguelineage.rattracker;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.Intent;
@@ -16,18 +17,37 @@ import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 
-/** User-invoked system camera. No camera/gallery permission or gallery writes. */
-@CapacitorPlugin(name = "ProgressPhoto")
+/** User-invoked system camera. The captured file stays in the app cache. */
+@CapacitorPlugin(name = "ProgressPhoto", permissions = {
+    @Permission(alias = "camera", strings = { Manifest.permission.CAMERA })
+})
 public class ProgressPhotoPlugin extends Plugin {
     private boolean busy;
     private File photoFile() { return new File(getContext().getCacheDir(), "progress-camera/picture.jpg"); }
     @PluginMethod public void takePicture(PluginCall call) {
         if (busy) { call.reject("Camera is already open"); return; }
+        busy = true;
+        if (getPermissionState("camera") != PermissionState.GRANTED) {
+            requestPermissionForAlias("camera", call, "cameraPermissionResult");
+            return;
+        }
+        openCamera(call);
+    }
+
+    @PermissionCallback private void cameraPermissionResult(PluginCall call) {
+        if (getPermissionState("camera") == PermissionState.GRANTED) openCamera(call);
+        else { busy = false; call.reject("Camera permission denied"); }
+    }
+
+    private void openCamera(PluginCall call) {
         File file = photoFile();
         try {
             file.getParentFile().mkdirs();
@@ -36,7 +56,7 @@ public class ProgressPhotoPlugin extends Plugin {
             Intent intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, uri)
                 .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
             intent.setClipData(ClipData.newRawUri("Progress picture", uri));
-            busy = true; startActivityForResult(call, intent, "pictureResult");
+            startActivityForResult(call, intent, "pictureResult");
         } catch (Exception error) { busy = false; file.delete(); call.reject("Camera unavailable", error); }
     }
     @ActivityCallback private void pictureResult(PluginCall call, ActivityResult result) {

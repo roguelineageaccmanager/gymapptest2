@@ -80,10 +80,9 @@ function hero() {
       <div class="btn-row"><button type="button" class="btn train-anyway" aria-haspopup="dialog" data-log-any>Train anyway</button></div></div></section>`;
   }
   const list = state.workouts[name] || [];
-  return html`<section class="card hero-card" data-key="hero">
-    <p class="eyebrow">Today’s workout</p>
-    <h2 class="hero-title">${name}</h2>
-    <button type="button" class="btn btn-primary" data-start="${name}" data-key="hero-action" id="startToday"${busyAttr(!list.length)}>View workout</button></section>`;
+  return html`<section class="card hero-card workout-ready" data-key="hero">
+    <div><p class="eyebrow">Today’s workout</p><h2 class="hero-title">${name}</h2></div>
+    <button type="button" class="btn btn-primary btn-sm" data-start="${name}" data-key="hero-action" id="startToday"${busyAttr(!list.length)}>View workout</button></section>`;
 }
 
 function upcoming() {

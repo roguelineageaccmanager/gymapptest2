@@ -1,4 +1,4 @@
-import { test, expect, open, tab, finishExercisePick, sheetAction } from './helpers.js';
+import { test, expect, open, tab, finishExercisePick, sheetAction, openPlanExercise, closePlanExercise } from './helpers.js';
 
 test.use({ isMobile: true, hasTouch: true, viewport: { width: 393, height: 851 } });
 
@@ -41,8 +41,10 @@ test('keeping a remotely deleted routine preserves a focused rest choice and typ
     await page.locator('#toast .toast-action').click();
     await expect(page.locator('#page-plan h1')).toHaveText('Test');
   }
+  await openPlanExercise(page,'Dead Hang');
   await page.locator('[data-field=rest]').focus();
   await deleteAndKeep();
+  await openPlanExercise(page,'Dead Hang');
   await expect(page.locator('[data-field=rest]')).toHaveText('2:15');
   await page.locator('[data-field=target]').fill('60');
   await deleteAndKeep();
@@ -96,22 +98,22 @@ test('numbered handles reorder by keyboard, retain exercise data and persist aft
   await handle.focus(); await settle(page);
   const top = await handle.evaluate(el => el.getBoundingClientRect().top);
   await handle.press('Alt+ArrowDown');
-  await expect(page.locator('.ex-edit-head .row-main > b')).toHaveText(['Dips', 'Dead Hang', 'Lat Pulldown']);
+  await expect(page.locator('.plan-exercise-open .row-main > b')).toHaveText(['Dips', 'Dead Hang', 'Lat Pulldown']);
   await expect(page.locator('[data-ex-position]')).toHaveText(['1', '2', '3']);
   await expect(handle).toBeFocused();
   await expect(handle).toHaveAccessibleName(/Exercise 2: Dead Hang/);
   await settle(page);
   expect(Math.abs(await handle.evaluate(el => el.getBoundingClientRect().top) - top)).toBeLessThanOrEqual(2);
   await handle.press('Alt+ArrowUp'); await handle.press('Alt+ArrowUp');
-  await expect(page.locator('.ex-edit-head .row-main > b')).toHaveText(['Dead Hang', 'Dips', 'Lat Pulldown']);
-  await page.locator('[data-ex="Dips"] [data-remove]').tap(); await sheetAction(page,'Remove');
+  await expect(page.locator('.plan-exercise-open .row-main > b')).toHaveText(['Dead Hang', 'Dips', 'Lat Pulldown']);
+  await openPlanExercise(page,'Dips'); await page.locator('[data-ex="Dips"] [data-remove]').tap(); await sheetAction(page,'Remove');
   await expect(page.locator('[data-ex-position]')).toHaveText(['1', '2']);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('gymCustomWorkouts')).Test);
   expect(saved[0]).toMatchObject({ name: 'Dead Hang', target: '45 s', rest: 135, sets: 2 });
   await page.reload(); await page.locator('#loadingScreen').waitFor({ state: 'detached' });
   await tab(page, 'plan'); await page.locator('[data-edit=Test]').tap();
   await expect(page.locator('[data-ex-position]')).toHaveText(['1', '2']);
-  await expect(page.locator('.ex-edit-head .row-main > b')).toHaveText(['Dead Hang', 'Lat Pulldown']);
+  await expect(page.locator('.plan-exercise-open .row-main > b')).toHaveText(['Dead Hang', 'Lat Pulldown']);
 });
 
 test('Add exercises shortcut reaches search in a long routine without discarding edits', async ({ page }) => {
@@ -120,7 +122,9 @@ test('Add exercises shortcut reaches search in a long routine without discarding
     state.workouts.Test.push(...Array.from({ length: 8 }, (_, i) => ({ name: 'Custom ' + i, cat: 'other', sets: 2, target: '8–12', rest: 90, note: '' })));
     savePlan();
   });
+  await openPlanExercise(page,'Dead Hang');
   await page.locator('[data-ex="Dead Hang"] [data-field=note]').fill('Keep this seat setting');
+  await closePlanExercise(page);
   await page.locator('[data-jump-exercises]').click();
   await expect(page.locator('#exSearch')).toBeFocused();
   const box = await page.locator('#exSearch').boundingBox();
@@ -129,6 +133,7 @@ test('Add exercises shortcut reaches search in a long routine without discarding
 });
 
 test('Undo restores a custom timed target after a measurement change', async ({ page }) => {
+  await openPlanExercise(page,'Dead Hang');
   await page.locator('[data-field=measurement]').click();
   await page.getByRole('option', { name: 'Reps Count repetitions', exact: true }).click();
   await expect(page.locator('[data-field=target]')).toHaveValue('8–12');
@@ -139,6 +144,7 @@ test('Undo restores a custom timed target after a measurement change', async ({ 
 });
 
 test('measurement Undo cannot overwrite a subsequent target edit', async ({ page }) => {
+  await openPlanExercise(page,'Dead Hang');
   await page.locator('[data-field=measurement]').click();
   await page.getByRole('option', { name: 'Reps Count repetitions', exact: true }).click();
   await page.locator('[data-field=target]').fill('20');
@@ -164,17 +170,17 @@ test('numbered handles follow an externally changed routine without opening an O
   await expect(handle).toBeFocused();
   await expect(handle).toHaveAccessibleName(/Exercise 3: Dead Hang/);
   await handle.press('Alt+ArrowUp');
-  await expect(page.locator('.ex-edit-head .row-main > b')).toHaveText(['Lat Pulldown', 'Dead Hang', 'Dips']);
+  await expect(page.locator('.plan-exercise-open .row-main > b')).toHaveText(['Lat Pulldown', 'Dead Hang', 'Dips']);
   await expect(page.locator('[data-ex-position]')).toHaveText(['1', '2', '3']);
   await expect(page.locator('.sheet-backdrop.open')).toHaveCount(0);
 });
 
 test('library-only search keeps existing custom exercises editable without offering new ones',async({page})=>{
  await page.evaluate(async()=>{const{state,savePlan}=await import('/js/state.js');state.workouts.Test.push({name:'My legacy curl',cat:'biceps',sets:2,target:'8',rest:90,note:'Old setup'});savePlan();(await import('/js/ui/plan.js')).renderPlan();});
- const legacy=page.locator('[data-ex="My legacy curl"]');await expect(legacy).toBeVisible();await legacy.locator('[data-field=note]').fill('Still editable');await legacy.locator('[data-field=note]').dispatchEvent('change');
+ const legacy=page.locator('[data-ex="My legacy curl"]');await expect(legacy).toBeVisible();await openPlanExercise(page,'My legacy curl');await legacy.locator('[data-field=note]').fill('Still editable');await legacy.locator('[data-field=note]').dispatchEvent('change');await closePlanExercise(page);
  const before=await page.evaluate(()=>localStorage.getItem('gymCustomWorkouts'));
  await page.locator('#exSearch').fill('Unique exercise that is not in the library');await expect(page.locator('.library-empty')).toContainText('No matching exercises');await expect(page.locator('[data-add-custom],[data-create-exercise]')).toHaveCount(0);
  expect(await page.evaluate(()=>localStorage.getItem('gymCustomWorkouts'))).toBe(before);
  await page.locator('#exSearch').fill('dip');await expect(page.locator('#exResults [data-add]').first()).toBeVisible();
- await page.reload();await page.locator('#loadingScreen').waitFor({state:'detached'});await tab(page,'plan');await page.locator('[data-edit=Test]').click();await expect(legacy.locator('[data-field=note]')).toHaveValue('Still editable');
+ await page.reload();await page.locator('#loadingScreen').waitFor({state:'detached'});await tab(page,'plan');await page.locator('[data-edit=Test]').click();await openPlanExercise(page,'My legacy curl');await expect(legacy.locator('[data-field=note]')).toHaveValue('Still editable');
 });

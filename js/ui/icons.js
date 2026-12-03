@@ -31,6 +31,7 @@ export const icons = {
   download: svg('<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>'),
   upload: svg('<path d="M12 20V9M7 13.5l5-5 5 5M5 4h14"/>'),
   image: svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m4 18 5.5-5.5 4 4 2.5-2.5 4.5 4.5"/>'),
+  camera: svg('<path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/>'),
 };
 
 export const navIcons = {

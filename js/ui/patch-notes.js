@@ -5,10 +5,15 @@ import { openSheet } from './sheet.js';
 export function showPatchNotes() {
   return openSheet({ title: 'Patch notes', className: 'patch-notes-sheet', body: html`
     <section class="release-notes"><h3>v${APP_VERSION}</h3><ul>
+      <li>Tap a compact Plan row to edit that exercise. Enter weights directly while logging a workout.</li>
+      <li>Take a food photo directly in Diet Scan or choose one from your library. Food photos are processed on your device.</li>
+      <li>Today’s workout fits in a shorter card. Friends shows the next workout with the day first.</li>
+      <li>Rank glints are visible with clear interface backgrounds. Larger LP totals sit at the right, and editors and details animate as they open.</li>
+    </ul></section><details class="release-notes"><summary>v5.0.0</summary><ul>
       <li>Set calorie and macro goals in Diet, keep a meal diary and scan a food photo on your device.</li>
       <li>Auto warm-up suggests a weight for your exercise and remembers your edits. Timed sets have a count-up stopwatch.</li>
       <li>Save exercise notes, change attachments during a workout and compare sets with the same setup.</li>
-    </ul></section><details class="release-notes"><summary>v4.9.11</summary><ul>
+    </ul></details><details class="release-notes"><summary>v4.9.11</summary><ul>
       <li>Sync keeps protected routines and exercises while applying independent schedule edits.</li>
       <li>Weekly plan changes preserve earlier rest days and streaks. Today and Calendar refresh from your account when opened.</li>
       <li>Use Sync schedule in Plan to retry a cloud sync and see any errors.</li>

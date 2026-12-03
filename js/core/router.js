@@ -73,11 +73,17 @@ let tabLayerClose = null;
 let cancelNavigationSwipe=()=>{};
 const activeMotion = new Set();
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const motionCurve = 'cubic-bezier(.42,.04,.24,1)';
+const motionCurve = 'cubic-bezier(.25,.65,.3,1)';
 let cancelSlide = () => {};
+let arrival = [];
 let sectionSwipe = null;
+function cancelArrival() {
+  arrival.forEach(animation => animation.cancel());
+  arrival = [];
+}
 function stopMotion() {
   cancelSlide();
+  cancelArrival();
   activeMotion.forEach(animation => animation.cancel());
   activeMotion.clear();
 }
@@ -96,6 +102,23 @@ function playMotion(element, frames, timing) {
   animation.addEventListener('finish', clear, { once: true });
   animation.addEventListener('cancel', clear, { once: true });
   return animation;
+}
+
+export function animateViewArrival(container) {
+  cancelArrival();
+  if (!container?.closest('.page.active') || container.closest('.sliding-panels') || !canAnimate(container)) return;
+  const visible = [...container.children].filter(element => {
+    if (element.hidden || element.matches('.sr-only')) return false;
+    const rect = element.getBoundingClientRect();
+    return rect.height > 0 && rect.bottom > 0 && rect.top < innerHeight;
+  }).slice(0, 6);
+  arrival = visible.map(element => {
+    const header = element.matches('.top');
+    return playMotion(element, [
+      { transform: `translateY(${header ? -7 : 9}px)`, opacity: header ? 1 : .65 },
+      { transform: 'none', opacity: 1 },
+    ], { duration: header ? 180 : 220, easing: motionCurve });
+  });
 }
 
 function slidePanels({ departed, destination, direction, duration, outgoingTop, offsetX = 0, section = false }) {
@@ -198,7 +221,7 @@ export function switchSectionTab(next, update, panelId, renderIntermediate) {
       departed.push({ panel: renderIntermediate(tabs[index]) });
     }
   }
-  const duration = sectionSwipe ? 300 : 360 + 100 * Math.max(0, departed.length - 1);
+  const duration = sectionSwipe ? 230 : 245 + 60 * Math.max(0, departed.length - 1);
   const destination = document.getElementById(panelId);
   if (!outgoing || !destination) return;
   // Keep form IDs on the live panel and retain SVG IDs that have no live match.
@@ -214,6 +237,7 @@ export function go(name, { fromBack = false, fromSwipe = false } = {}) {
   if (!pages[name]) return;
   cancelNavigationSwipe();
   cancelSlide();
+  cancelArrival();
   const changed = name !== current;
   const fromIndex = TABS.indexOf(current), toIndex = TABS.indexOf(name);
   const distance = toIndex < 0 ? 1 : fromIndex < 0 ? -1 : toIndex - fromIndex;
@@ -240,7 +264,7 @@ export function go(name, { fromBack = false, fromSwipe = false } = {}) {
   if (changed) window.scrollTo(0, 0);
   if (changed) {
     const direction = Math.sign(distance);
-    const duration = fromSwipe ? 220 : 280 + 115 * (Math.abs(distance) - 1);
+    const duration = 240 + 55 * (Math.abs(distance) - 1);
     if (slide) {
       const departed = [{ panel: leaving, live: true }];
       for (let index = fromIndex + direction; index !== toIndex; index += direction) {
@@ -249,7 +273,7 @@ export function go(name, { fromBack = false, fromSwipe = false } = {}) {
         departed.push({ panel: document.getElementById('page-' + between), live: true });
       }
       slidePanels({ departed, destination: document.getElementById('page-' + name), direction, duration, outgoingTop });
-    }
+    } else if (fromIndex < 0 || toIndex < 0) animateViewArrival(document.getElementById('page-' + name));
   }
   if (focusWasInPage) {
     const h = document.querySelector(`#page-${name} h1`);
@@ -271,8 +295,10 @@ export function refresh(name) {
 
 export function initNav() {
   document.querySelectorAll('.nav-btn').forEach((b) => b.addEventListener('click', () => go(b.dataset.page)));
-  for (const event of ['resize', 'blur', 'gym:account']) window.addEventListener(event, () => cancelSlide());
-  document.addEventListener('visibilitychange', () => { if (document.hidden) cancelSlide(); });
+  const settleMotion = () => { cancelSlide(); cancelArrival(); };
+  for (const event of ['resize', 'blur', 'gym:account']) window.addEventListener(event, settleMotion);
+  window.addEventListener('pointerdown', cancelArrival, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) settleMotion(); });
   setupSwipe();
 }
 
