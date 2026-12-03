@@ -270,7 +270,7 @@ export function strengthStats(logs, _weights, workouts = null, today = '9999-12-
   // frequency as a load benchmark or using it in the strength leaderboard.
   for (const lift of lifts.values()) {
     lift.rankSession = lift.estimatedRankSession || lift.confirmedRankSession || [];
-    if (movement(lift.name).reason !== 'uncalibrated-stack' && lift.active && !lift.rank && !lift.estimatedRank) lift.trainingRank = rankFromScore(lift.trainingDays);
+    if (lift.active && !lift.rank && !lift.estimatedRank) lift.trainingRank = rankFromScore(lift.trainingDays);
   }
   const displayedStrength = lift => lift.estimatedRank?.score ?? lift.rank?.score ?? -1;
   const exercises = [...lifts.values()].sort((a, b) => displayedStrength(b) - displayedStrength(a)

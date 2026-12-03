@@ -1,6 +1,8 @@
 import {expect,it} from 'vitest';
 import {mergeLogs,sanitizeLogs,workingSetProgress} from '../../js/domain/logs.js';
 import {strengthStats,rankSet,estimatedMax,benchmarkReps,rankFromScore} from '../../js/domain/ranks.js';
+import {bodyRegions} from '../../js/domain/body-regions.js';
+import {sharedRankSnapshot} from '../../js/domain/shared-ranks.js';
 import {rankModelEntry} from '../../js/domain/rank-models.js';
 import {comparableRows,liftTimeline,timerElapsed} from '../../js/domain/set-setup.js';
 import {makeBackup,parseBackup} from '../../js/domain/backup.js';
@@ -28,11 +30,10 @@ it('restores a mixed session through TXT and converges after repeated two-device
   expect(comparableRows(merged,{...exercise,attachment:'rope'})).toEqual([]);
   expect(comparableRows(merged,{...exercise,attachment:''})).toEqual([]);
 });
-it('keeps source identity and unknown legacy setups, excludes both uncalibrated stacks',()=>{
+it('keeps source identity and unknown legacy setups',()=>{
   const old=structuredClone(logs);old[date][0].exercises=[{name:'Single-Arm Cable Curl',sets:[{w:'6',r:'10',done:true}]}];
   expect(liftTimeline(old,'Cable Curl')[0]).toMatchObject({name:'Single-Arm Cable Curl',setup:{attachment:'',unilateral:true}});
   expect(comparableRows(old,{...exercise,attachment:'handle',unilateral:true})).toEqual([]);
-  for(const name of ['Seated Lumbar Extension Machine','Abdominal Crunch Machine'])expect(rankSet(name,65,8)).toBeNull();
 });
 it('counts only elapsed periods and allows holds to continue beyond their target',()=>{
   expect(timerElapsed({since:1000,elapsed:500},11000)).toBe(10500);
@@ -43,7 +44,7 @@ it('counts only elapsed periods and allows holds to continue beyond their target
 it.each([
   ['Abdominal Crunch Machine',32,812,'Grandmaster',853,900],
   ['Seated Lumbar Extension Machine',57.6,451,'Platinum 2',473,500],
-])('preserves the 65 kg × 10 PR for %s without scoring an uncalibrated stack', (name,legacyReference,priorScore,priorTier,ceiling,nextTier)=>{
+])('preserves the 65 kg × 10 PR for %s and applies the shared machine score', (name,legacyReference,priorScore,priorTier,ceiling,nextTier)=>{
   // Frozen 4.9.11 references; use the actual cap and ladder to document the regression.
   const legacyScore=reps=>Math.floor(estimatedMax(65,benchmarkReps(reps))*300/legacyReference);
   expect(legacyScore(10)).toBe(priorScore);
@@ -53,8 +54,15 @@ it.each([
   expect(ceiling).toBeLessThan(nextTier);
   expect(rankModelEntry(name)).toMatchObject({name,equipment:'machine'});
   const logged={name,target:'10',sets:[{w:'65',r:'10',done:true}]};
-  const stats=strengthStats({[date]:[{day:'Upper',exercises:[logged]}]},[]);
-  expect(stats.exercises[0]).toMatchObject({name,best:65,sets:1,rank:null});
-  expect(stats.exercises[0].trainingRank).toBeUndefined();
+  const stats=strengthStats({[date]:[{day:'Upper',exercises:[logged]},{day:'Upper',exercises:[logged]}]},[],
+    {Upper:[logged]},date,{0:'Upper'});
+  const rank = {name:'Diamond 4',score:604,lp:16,calibration:'estimated',fixedReferenceKg:43};
+  expect(rankSet(name,65,10)).toMatchObject(rank);
+  expect(rankSet(name,65,12)).toMatchObject({name:'Diamond 3',score:634,lp:36});
+  expect(stats.exercises[0]).toMatchObject({name,best:65,sets:2,rank});
+  expect(bodyRegions(stats).find(region=>region.id===stats.exercises[0].muscle))
+    .toMatchObject({training:false,confirmedRank:rank});
+  expect(stats.overall.score).toBe(604);
+  expect(sharedRankSnapshot(stats).exercises).toEqual([expect.objectContaining({name,score:604})]);
   expect(stats.exercises[0].points[0]).toMatchObject({date,w:86.7});
 });

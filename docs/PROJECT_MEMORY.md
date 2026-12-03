@@ -1135,3 +1135,5 @@ Last updated: 2026-10-27 (Europe/Vienna).
 - Phone-width Chromium exercised a mixed curl session, note, swipe dismissal, offline timer recovery, pause/resume, filtered timeline, weigh-in skip, editing a sample photo meal and repeating breakfast. Two isolated browsers exercised the normal sync client with a synthetic HTTP backend. Native Android, physical screen lock and the full Supabase integration suite still require validation. Local PostgreSQL image extraction exhausted the test environment's disk.
 
 - Two isolated Chromium clients ran the normal sync client against disposable PostgreSQL and PostgREST with synthetic identities. Repeated sync preserved mixed-setup curl PRs, sets and notes. The split RPC exposed the note to the owner and an accepted friend and returned no rows for an unrelated account. Native Android lock/restart coverage is defined in tests/android/app.spec.js and still needs an attached device.
+
+- Selectorized Abdominal Crunch and Seated Lumbar Extension share a 43 kg estimated game reference. Both score Diamond 4 with 16 LP at 65 kg × 10 and use their existing history.
