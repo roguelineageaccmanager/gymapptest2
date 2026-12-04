@@ -361,8 +361,12 @@ for (const x of CURATED_EXERCISES) {
 }
 const known = new Set(base.map(x => exerciseId(x.name)));
 const extraSearchAliases = new Map([
-  ['Cable Shrug', ['standing cable shrug']],
+  ['Chest Press Machine', ['machine chest press']],
+  ['Cable Shrug', ['standing cable shrug', 'low cable shrug']],
   ['Cable Curl', ['cable biceps curl']],
+  ['Single-Arm Tricep Pushdowns', ['single arm cable triceps pushdown']],
+  ['Seated Lumbar Extension Machine', ['seated back extension']],
+  ['Reverse Cable Bicep Curls', ['reverse cable curl']],
   ['Cable Wrist Flexion', ['supported cable wrist flexion']],
   ['Cable Wrist Extension', ['supported cable wrist extension']],
   ['JM Press', ['JM bench press', 'JM triceps press', 'smith jm press', 'smith machine jm press']],

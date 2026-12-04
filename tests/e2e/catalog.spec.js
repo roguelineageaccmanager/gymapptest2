@@ -65,6 +65,29 @@ test('large catalogue searches specialised movements, aliases and neck metadata'
   await expect(page.locator('.ex-edit')).toHaveCount(5);
 });
 
+test('new split setups are selectable with the correct working sets and rep targets', async ({ page }) => {
+  await open(page);
+  await tab(page, 'plan');
+  await page.getByRole('button', { name: 'New workout', exact: true }).click();
+  await fillPrompt(page, 'Split setup test');
+  const search = page.locator('#exSearch');
+  await search.fill('Plate-Loaded Wide Row');
+  await page.locator('[data-add="Plate-Loaded Wide Row"]').click();
+  await expect(page.locator('[data-ex="Plate-Loaded Wide Row"]')).toContainText('2 sets');
+  await search.fill('Stack Calf Raise');
+  await page.locator('[data-add="Stack Calf Raise"]').click();
+  await expect(page.locator('[data-ex="Stack Calf Raise"]')).toContainText('2 sets');
+  await search.fill('Side-Lying Dumbbell External Rotation on a Bench');
+  await page.locator('[data-add="Side-Lying Dumbbell External Rotation"]').click();
+  const rotation = page.locator('[data-ex="Side-Lying Dumbbell External Rotation"]');
+  await expect(rotation).toContainText('2 sets/side · 12–20');
+  await page.reload();
+  await page.locator('#loadingScreen').waitFor({ state: 'detached' });
+  await tab(page, 'plan');
+  await page.locator('[data-edit="Split setup test"]').click();
+  await expect(rotation).toContainText('2 sets/side · 12–20');
+});
+
 
 test('version choices support keyboard selection, cancellation and focus without descriptions',async({page})=>{
   await open(page);await tab(page,'plan');

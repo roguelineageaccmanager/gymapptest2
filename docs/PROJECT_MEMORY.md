@@ -1164,3 +1164,11 @@ Last updated: 2026-10-27 (Europe/Vienna).
 - Before publication, the owner requested a more compact Plan list and consistent control sizes in exercise details. Numbered drag grips sit directly on the row, target units are consistent, and long titles wrap. The editor uses 44 px controls, a plain star and a lower-emphasis Remove exercise action.
 - Removed the separate Done action before release. The routine name returns to the list and restores focus. Device and browser Back also return to the list.
 - Plan uses a clipboard icon and Diet uses a fork and knife in the floating navigation.
+- The nine initial browser failures came from stale Plan selectors and summaries, measurements during the entrance animation, and a drag fixture that no longer reached the edge with shorter rows. All nine passed locally after the tests were updated. The full PR and main suites passed on the matching release tree.
+- PR 65 merged as cfcc355 on 4 Dec 2026. GitHub Pages deployed that revision and Android workflow 47277723158 built, signed and published v5.0.1 build 212. The downloaded APK matched the release digest and 16 changed packaged app files matched the merge commit. Native camera behavior on a physical Android device was not verified.
+
+### PPLUL catalogue for v5.0.2
+
+- Checked all 27 unique exercise names in the supplied split. Added Plate-Loaded Wide Row, standing Stack Calf Raise, and Side-Lying Dumbbell External Rotation. The rotation starts with two sets of 12–20 reps per arm and no strength rank. Older dumbbell external-rotation entries retain their original history and tracking mode.
+- Search aliases find Linear Leg Press for Straight Plate-Loaded Leg Press, Cable Shrug for Low-Cable Shrug, and the existing names for the other lifts in the split. No personal routines or historical logs were edited.
+- Local lint, 209 unit tests, and seven mobile-browser cases passed with test data, including saving and reopening all three additions in Plan. Version files and the service worker cache were updated for the web and Android release.
