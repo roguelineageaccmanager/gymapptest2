@@ -5,11 +5,14 @@ import { openSheet } from './sheet.js';
 export function showPatchNotes() {
   return openSheet({ title: 'Patch notes', className: 'patch-notes-sheet', body: html`
     <section class="release-notes"><h3>v${APP_VERSION}</h3><ul>
+      <li>Added Plate-Loaded Wide Row, Stack Calf Raise, and Side-Lying Dumbbell External Rotation. The last defaults to 2 sets of 12–20 reps per arm.</li>
+      <li>Search also recognizes Straight Plate-Loaded Leg Press, Low-Cable Shrug, and more exercise names from the new split.</li>
+    </ul></section><details class="release-notes"><summary>v5.0.1</summary><ul>
       <li>Tap a compact Plan row to edit that exercise. Enter weights directly while logging a workout.</li>
       <li>Take a food photo directly in Diet Scan or choose one from your library. Food photos are processed on your device.</li>
       <li>Today’s workout fits in a shorter card. Friends shows the next workout with the day first.</li>
       <li>Rank glints are visible with clear interface backgrounds. Larger LP totals sit at the right, and editors and details animate as they open.</li>
-    </ul></section><details class="release-notes"><summary>v5.0.0</summary><ul>
+    </ul></details><details class="release-notes"><summary>v5.0.0</summary><ul>
       <li>Set calorie and macro goals in Diet, keep a meal diary and scan a food photo on your device.</li>
       <li>Auto warm-up suggests a weight for your exercise and remembers your edits. Timed sets have a count-up stopwatch.</li>
       <li>Save exercise notes, change attachments during a workout and compare sets with the same setup.</li>

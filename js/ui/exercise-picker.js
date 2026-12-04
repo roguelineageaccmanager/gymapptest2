@@ -14,14 +14,15 @@ export function defaultExerciseSetup(entry) {
   const {name, cat, unilateral} = entry;
   return {
     name, cat, sets: unilateral ? DEFAULT_SETS * 2 : DEFAULT_SETS,
-    target: defaultTarget(name), rest: isTimedCardioExercise(name) ? 0 : REST_DEFAULTS[name] ?? REST_DEFAULTS[exerciseFamily(name)?.name] ?? DEFAULT_REST,
+    target: entry.defaultTarget ?? defaultTarget(name), rest: isTimedCardioExercise(name) ? 0 : REST_DEFAULTS[name] ?? REST_DEFAULTS[exerciseFamily(name)?.name] ?? DEFAULT_REST,
     note: '', ...(unilateral ? {unilateral: true, sides: 'both'} : {}),
   };
 }
 
 // Keep historical identities addressable while removing a confusing setup
 // from the list of exercises that can be added to new sessions or routines.
-export const canAddExercise = (entry) => !(entry.equipment === 'smith machine' && movementFor(entry.name)?.id === 'leg press');
+export const canAddExercise = (entry) => entry.name !== 'Dumbbell External Rotation'
+  && !(entry.equipment === 'smith machine' && movementFor(entry.name)?.id === 'leg press');
 
 export function addableMovements(query, group, equipment) {
   const direct=searchMovements(query, group, equipment, canAddExercise);

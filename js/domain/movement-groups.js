@@ -25,7 +25,7 @@ const definitions = [
  ['Pull-up',['Pull-up','Weighted Pull-Up','Assisted Pull-Up','Assisted Pull-Ups','Wide-Grip Pull-Up','Neutral-Grip Pull-Up','Band Assisted Pull-Up']],
  ['Chin-up',['Chin-up','Mixed Grip Chin','One Arm Chin-Up','Gironda Sternum Chins']],
  ['T-Bar Row',['T-Bar Row','Lying T-Bar Row']],
- ['Row',['Barbell Row','Single-Arm Dumbbell Row','Seated Cable Row','Single-Arm Seated Cable Row','Single-Arm Machine Row','Chest-supported Row','Pendlay Row','Seal Row','Meadows Row','Machine High Row','Plate-Loaded Row','Plate-Loaded Low Row','Iso-Lateral Row Machine','Single-Arm Landmine Row','Bent Over Two-Dumbbell Row','Bent Over Two-Dumbbell Row With Palms In','Dumbbell Incline Bench Row','Smith Machine Bent Over Row','Two-Arm Kettlebell Row','One-Arm Kettlebell Row','Alternating Kettlebell Row','Kneeling High Pulley Row','Shotgun Row','Reverse Grip Bent-Over Rows']],
+ ['Row',['Barbell Row','Single-Arm Dumbbell Row','Seated Cable Row','Single-Arm Seated Cable Row','Single-Arm Machine Row','Chest-supported Row','Pendlay Row','Seal Row','Meadows Row','Machine High Row','Plate-Loaded Row','Plate-Loaded Low Row','Plate-Loaded Wide Row','Iso-Lateral Row Machine','Single-Arm Landmine Row','Bent Over Two-Dumbbell Row','Bent Over Two-Dumbbell Row With Palms In','Dumbbell Incline Bench Row','Smith Machine Bent Over Row','Two-Arm Kettlebell Row','One-Arm Kettlebell Row','Alternating Kettlebell Row','Kneeling High Pulley Row','Shotgun Row','Reverse Grip Bent-Over Rows']],
  ['Inverted row',['Inverted Row','TRX Row','Suspension Row','Suspension Inverted Row','Bodyweight Mid Row']],
  ['Shrug',['Shrug','Dumbbell Shrug','Cable Shrug','Single-Arm Shrug','Barbell Shrug Behind The Back','Smith Machine Behind the Back Shrug','Leverage Shrug']],
  ['Pullover',['Dumbbell Pullover','Cable Pullover','Plate-Loaded Pullover','Bent-Arm Dumbbell Pullover','Straight-Arm Dumbbell Pullover','Bent-Arm Barbell Pullover']],
@@ -58,7 +58,7 @@ const definitions = [
  ['Hip abduction',['Hip Abduction','Cable Hip Abduction','Clamshell']],
  ['Hip adduction',['Hip Adduction','Cable Hip Adduction','Band Hip Adductions']],
  ['Glute kickback',['Cable Glute Kickback','Single-Leg Cable Kickback','Glute Kickback','Hip Extension with Bands']],
- ['Standing calf raise',['Standing Calf Raise','Single-Leg Calf Raise','Standing Dumbbell Calf Raise','Standing Barbell Calf Raise','Smith Machine Calf Raise','Plate-Loaded Standing Calf Raise','Calf Raises - With Bands']],
+ ['Standing calf raise',['Standing Calf Raise','Single-Leg Calf Raise','Standing Dumbbell Calf Raise','Standing Barbell Calf Raise','Smith Machine Calf Raise','Plate-Loaded Standing Calf Raise','Stack Calf Raise','Calf Raises - With Bands']],
  ['Seated calf raise',['Seated Calf Raise','Barbell Seated Calf Raise','Dumbbell Seated One-Leg Calf Raise','Plate-Loaded Seated Calf Raise']],
  ['Calf press',['Leg Press Calf Raise','Calf Press Machine']],
  ['Crunch',['Cable Crunch','Rope Crunch','Standing Cable Rope Crunch','Cable Seated Crunch','Machine Crunch','Abdominal Crunch Machine','Plate-Loaded Abdominal Crunch','Weighted Crunch','Crunches','Decline Crunch','Exercise Ball Crunch']],
@@ -67,6 +67,7 @@ const definitions = [
  ['Wrist extension',['Reverse Wrist Curl','Cable Wrist Extension','Seated Dumbbell Palms-Down Wrist Curl','Seated Palms-Down Barbell Wrist Curl','Palms-Down Dumbbell Wrist Curl Over A Bench','Palms-Down Wrist Curl Over A Bench']],
  ['Wood chop',['Wood Chop','Cable Wood Chop','Standing Cable Wood Chop']],
  ['Farmer carry',['Farmer Carry','Suitcase Carry','Frame Carry']],
+ ['External rotation',['Side-Lying Dumbbell External Rotation','Dumbbell External Rotation','Cable External Rotation']],
 ];
 const entries=new Map(CATALOG.map(e=>[exerciseId(e.name),e]));
 const indexed=new Map();

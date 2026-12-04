@@ -25,6 +25,34 @@ export const CURATED_EXERCISES = [
   { name: 'Plate-Loaded Row', cat: 'back', equipment: 'plate-loaded machine', aliases: ['plate loaded row', 'lever row'], instructions: ['Set the seat so the handles align with the middle of your torso. Keep your chest against the pad.', 'Pull the handles back with elbows moving behind you, without lifting your chest or shrugging.', 'Return slowly until your arms extend comfortably. This horizontal row is separate from a low row or pulldown.'] },
   { name: 'Plate-Loaded Low Row', cat: 'back', equipment: 'plate-loaded machine', aliases: ['low row machine', 'plate loaded low row'], instructions: ['Adjust the seat and chest pad so you can reach the low handles without rounding your back.', 'Keep your chest supported and pull the handles toward your hips with elbows close to your sides.', 'Pause, then return slowly along the machine’s path. Do not replace this with a cable row.'] },
   {
+    name: 'Plate-Loaded Wide Row', cat: 'back', equipment: 'plate-loaded machine',
+    aliases: ['plate loaded wide grip row', 'wide grip lever row', 'wide row machine'],
+    instructions: [
+      'Adjust the seat and chest pad so you can reach the wide handles with your chest supported.',
+      'Pull the handles back with your elbows out at a comfortable angle and your shoulders down.',
+      'Slowly extend your arms along the machine’s path.',
+    ],
+  },
+  {
+    name: 'Stack Calf Raise', cat: 'calves', equipment: 'machine',
+    aliases: ['standing stack calf raise', 'selectorized standing calf raise', 'pin loaded calf raise', 'weight stack calf raise'],
+    instructions: [
+      'Set the weight pin and adjust the shoulder pads on a standing calf raise machine.',
+      'Stand with the balls of your feet on the platform and your heels free. Raise your heels while keeping your knees softly bent.',
+      'Lower slowly to a comfortable stretch and keep the weight stack under control.',
+    ],
+  },
+  {
+    name: 'Side-Lying Dumbbell External Rotation', cat: 'shoulders', equipment: 'dumbbell',
+    unilateral: true, defaultTarget: '12–20',
+    aliases: ['side lying dumbbell external rotation on a bench', 'lying dumbbell external rotation', 'bench dumbbell external rotation'],
+    instructions: [
+      'Lie on your side on a bench with a light dumbbell in the top hand. Bend that elbow to 90 degrees and keep it at your side.',
+      'Rotate the forearm upward without rolling your torso back or lifting your elbow.',
+      'Lower under control, then repeat on the other side.',
+    ],
+  },
+  {
     name: 'T-Bar Row Kelso Shrug', cat: 'back', equipment: 'plate-loaded machine',
     aliases: ['kelso shrug', 'kelso shurg', 'chest-supported shrug'],
     instructions: [
@@ -35,7 +63,7 @@ export const CURATED_EXERCISES = [
   },
   {
     name: 'Linear Leg Press', cat: 'quads', equipment: 'plate-loaded machine',
-    aliases: ['linear leg press machine', 'plate loaded linear press'],
+    aliases: ['linear leg press machine', 'plate loaded linear press', 'straight plate loaded leg press'],
     instructions: [
       'Set the seat and safeties so your feet sit flat on the platform and your hips stay supported.',
       'Lower the carriage with control while keeping your knees in line with your toes.',

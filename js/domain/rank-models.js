@@ -32,6 +32,7 @@ export function catalogueRankModel(entry) {
     : name === 'two arm kettlebell clean' ? 'hamstrings' : base.cat;
   const unilateral = !!entry.unilateral;
   const equipment = entry.equipment;
+  if (name === 'side lying dumbbell external rotation') return unranked(muscle, 'rotator-cuff-reference-unavailable', unilateral);
   if (!references[muscle]) return unranked(muscle, 'conditioning-or-unsupported-muscle', unilateral);
   if (['stretching','cardio','plyometrics'].includes(entry.kind)) return unranked(muscle, entry.kind, unilateral);
   if (/assisted/.test(name)) return unranked(muscle, 'assistance-is-not-positive-load', unilateral);
