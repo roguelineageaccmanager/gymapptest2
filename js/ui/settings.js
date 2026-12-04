@@ -6,7 +6,7 @@ import { editProfileAppearance } from './profile-editors.js';
 import { bannerMarkup, paintProfileBanners, profileAvatar } from './profile-banner.js';
 import { openMemberProfile } from './profile.js';
 import { listen, readText, write, KEYS } from '../core/store.js';
-import { pushLayer, go, currentPage, switchSectionTab } from '../core/router.js';
+import { animateViewArrival, pushLayer, go, currentPage, switchSectionTab } from '../core/router.js';
 import { state, saveSettings, loadState, planTombstones, setPlanTombstones, localPlan, approvePlanLoss, preservePlanCopy } from '../state.js';
 import { makeBackup, parseBackup, BACKUP_KEYS } from '../domain/backup.js';
 import { sessionKey, exerciseNames } from '../domain/logs.js';
@@ -55,6 +55,7 @@ export function openSettings() {
 
 function openSettingsSection(section) {
   if (settingsSection) return;
+  const page = $('page-settings');
   const scroll = window.scrollY;
   settingsSection = section;
   closeSectionLayer = pushLayer(() => {
@@ -62,11 +63,13 @@ function openSettingsSection(section) {
     settingsSection = '';
     renderSettings();
     window.scrollTo(0, scroll);
-    $('page-settings').querySelector('[data-customize="' + section + '"]')?.focus({preventScroll:true});
+    page.querySelector('[data-customize="' + section + '"]')?.focus({preventScroll:true});
+    animateViewArrival(page);
   });
   renderSettings();
   window.scrollTo(0, 0);
-  $('page-settings').querySelector('h1')?.focus({preventScroll:true});
+  page.querySelector('h1')?.focus({preventScroll:true});
+  animateViewArrival(page);
 }
 
 // Back where the user came from, on the settings button they used.
@@ -86,6 +89,7 @@ function openAccountSettings() {
   settingsScroll=window.scrollY;accountView=true;accountViewOwner=account.user.id;
   closeAccountLayer=pushLayer(()=>closeAccountSettings(true));
   renderSettings();window.scrollTo(0,0);$('page-settings').querySelector('h1')?.focus({preventScroll:true});
+  animateViewArrival($('page-settings').querySelector('[data-account-page]'));
 }
 function renderAccountSettings() {
   const p=account.profile;

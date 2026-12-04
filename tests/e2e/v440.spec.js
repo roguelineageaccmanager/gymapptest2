@@ -1,4 +1,4 @@
-import { test, expect, open, tab } from './helpers.js';
+import { test, expect, open, tab, openPlanExercise } from './helpers.js';
 const uid='00000000-0000-4000-8000-000000000001',friend='00000000-0000-4000-8000-000000000002',photo='00000000-0000-4000-8000-000000000003';
 async function mock(page){
  await page.route('**/cloud-config.js',r=>r.fulfill({contentType:'text/javascript',body:'window.GYM_CLOUD_CONFIG={url:location.origin,anonKey:"mock"};'}));
@@ -35,6 +35,6 @@ test('first-use screens match the current theme, weekly plan edits keep their da
  await tab(page,'calendar');await expect(page.locator('.legend')).not.toContainText('Gym date');
  await page.evaluate(async()=>{const {state}=await import('/js/state.js');state.workouts={Push:[{name:'T-Bar Row',cat:'back',sets:2,target:'8–12',rest:180,note:''}]};state.schedule={0:'Push',2:'Push'};});
  await tab(page,'plan');await expect(page.locator('.week-slot')).toHaveCount(7);await expect(page.locator('.plan-week h2')).toHaveCount(0);await page.screenshot({path:test.info().outputPath('weekly-plan.png'),animations:'disabled'});
- await page.locator('[data-edit=Push]').click();await page.getByRole('checkbox',{name:'Warm-up sets for T-Bar Row',exact:true}).check();await expect(page.locator('.ex-edit-fields .stepper output')).toHaveText('2');await page.screenshot({path:test.info().outputPath('exercise-editor.png'),animations:'disabled'});
+ await page.locator('[data-edit=Push]').click();await openPlanExercise(page,'T-Bar Row');await page.getByRole('checkbox',{name:'Warm-up sets for T-Bar Row',exact:true}).check();await expect(page.locator('.ex-edit-fields .stepper output')).toHaveText('2');await page.screenshot({path:test.info().outputPath('exercise-editor.png'),animations:'disabled'});
  await sign(page);await tab(page,'crew');expect(dateCalls).toEqual([]);
 });

@@ -16,7 +16,7 @@ test('plate-loaded equipment is discoverable, saves separately and has working c
     await page.locator('#exSearch').fill(name);
     await page.locator(`[data-add="${name}"]`).click();
     if (exerciseFamily(name)) await page.locator('.sheet-backdrop.open').getByRole('option',{name:/^Both (arms|legs)/}).click();
-    await expect(page.locator(`[data-ex="${name}"] .ex-edit-fields .stepper output`)).toHaveText('2');
+    await expect(page.locator(`[data-ex="${name}"] [data-open-exercise]`)).toContainText(/2 sets(?:\/side)? · /);
   }
   await page.locator('#exSearch').fill('plate loaded high row');
   await expect(page.locator('[data-add="Machine High Row"]')).toBeVisible();

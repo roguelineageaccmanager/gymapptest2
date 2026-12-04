@@ -5,6 +5,7 @@ import { $, html, render, on, replaceContent, appendContent, scriptURL } from '.
 import { read, write, listen } from '../core/store.js';
 import { addDays, ymd, parseYmd, fmtLong } from '../core/dates.js';
 import { account } from '../cloud/sync.js';
+import { choiceField, chooseOption } from './choice.js';
 import { openSheet } from './sheet.js';
 import { newSessionId } from '../domain/logs.js';
 
@@ -43,8 +44,89 @@ function mealDiary(entries) {
 }
 function scanPanel() {
   return html`<section class="card scan-panel"><h2>Meal photo</h2>
-    <label class="field"><span>Log to</span><select class="input" data-scan-meal>${meals.map(m=>html`<option${m===scanMeal ? html` selected` : ''}>${m}</option>`)}</select></label>
-    <label class="scan-target">${icons.image}<b>Choose a food photo</b><span>Scan one food at a time on this device.</span><input type="file" accept="image/*" data-scan-file></label></section>`;
+    ${choiceField({label:'Log to',value:scanMeal,field:'diet-meal'})}
+    <button class="btn btn-soft scan-target" type="button" data-open-food-camera>${icons.camera}<b>Take a food photo</b></button>
+    <button class="btn btn-soft btn-sm" type="button" data-choose-scan>${icons.image} Choose a food photo</button>
+    <input type="file" accept="image/*" data-scan-file hidden></section>`;
+}
+
+async function takeFoodPhoto() {
+  const lifecycle = new AbortController();
+  const { signal } = lifecycle;
+  let stream;
+  let stopWatchingAccount;
+  const stop = () => {
+    stream?.getTracks().forEach(track => track.stop());
+    stream = undefined;
+  };
+  try {
+    return await openSheet({
+      title: 'Food camera',
+      body: html`<video class="food-camera-preview" aria-label="Camera preview" autoplay muted playsinline hidden></video>
+        <p data-camera-status class="muted small" role="status">Opening camera…</p>
+        <button type="button" class="btn btn-primary btn-block" data-capture-food disabled>Take photo</button>`,
+      actions: [{ label: 'Cancel' }],
+      onMount(sheet, close) {
+        const video = sheet.querySelector('video');
+        const status = sheet.querySelector('[data-camera-status]');
+        const shutter = sheet.querySelector('[data-capture-food]');
+        const isOpen = () => !signal.aborted && !sheet.closest('.sheet-backdrop')?.inert;
+        const closeCamera = () => { stop(); close(); };
+        stopWatchingAccount = listen('gym:account', closeCamera);
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden && stream) closeCamera();
+        }, { signal });
+        window.addEventListener('pagehide', closeCamera, { signal });
+        shutter.onclick = () => {
+          if (!video.videoWidth || !isOpen()) return;
+          shutter.disabled = true;
+          const scale = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(video.videoWidth * scale);
+          canvas.height = Math.round(video.videoHeight * scale);
+          const frame = canvas.getContext('2d');
+          if (!frame) {
+            status.textContent = 'Could not take a photo. Choose one from your library.';
+            return;
+          }
+          frame.drawImage(video, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob(photo => {
+            if (!isOpen()) return;
+            if (photo) { stop(); close(photo); }
+            else {
+              status.textContent = 'Could not take a photo. Try again.';
+              shutter.disabled = false;
+            }
+          }, 'image/jpeg', 0.88);
+        };
+        async function startCamera() {
+          try {
+            const opened = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' } } });
+            if (!isOpen() || document.hidden) {
+              opened.getTracks().forEach(track => track.stop());
+              close();
+              return;
+            }
+            stream = opened;
+            video.srcObject = stream;
+            await video.play();
+            if (!isOpen()) return;
+            video.hidden = false;
+            status.textContent = 'Frame one food, then take the photo.';
+            shutter.disabled = false;
+          } catch {
+            stop();
+            if (isOpen()) status.textContent = 'Camera unavailable. Check camera access or choose a food photo.';
+          }
+        }
+        void startCamera();
+      },
+    });
+  } finally {
+    lifecycle.abort();
+    stopWatchingAccount?.();
+    stop();
+  }
 }
 function goalsPanel(goals) {
   return html`<form class="card diet-goals" data-goals-form><h2>Daily goals</h2>
@@ -77,18 +159,25 @@ async function editFood(meal, existing, scan=false, initialPhoto) {
   const accountKey=key(), date=selected || ymd(), recent=[...new Set(diary().slice().reverse().map(row=>row.name))].slice(0,8);
   let photoUrl, worker;
   await openSheet({title:scan?'Scan food':existing?'Edit food':'Add food', body:html`
-    ${scan ? html`<label class="field"><span>Meal photo</span><input type="file" accept="image/*" name="photo"></label>
+    ${scan ? html`<div class="btn-row"><button type="button" class="btn btn-soft" data-take-meal-photo>${icons.camera} Take photo</button>
+      <button type="button" class="btn btn-soft" data-choose-meal-photo>${icons.image} Choose photo</button></div>
+      <input type="file" accept="image/*" name="photo" hidden>
       <img hidden alt="Selected meal" class="diet-photo"><p class="muted small">Choose a photo of one food. The scan runs on this device.</p><p data-scan-status role="status" class="muted small"></p>` : ''}
-    ${!existing && recent.length && !scan ? html`<label class="field"><span>Recent foods</span><select name="recent" class="input"><option value="">Choose food</option>${recent.map(name=>html`<option>${name}</option>`)}</select></label>` : ''}
+    ${!existing && recent.length && !scan ? choiceField({label:'Recent foods',value:'Choose food',field:'diet-recent'}) : ''}
     <div data-food-list>${scan ? '' : foodFields(existing || {})}</div>
     ${scan ? html`<button type="button" class="link-btn" data-extra-food>Add another food</button>` : ''}
     <p class="form-error" aria-live="polite"></p>`,
     onMount(sheet) {
       const field = name=>sheet.querySelector('[name="'+name+'"]'), list=sheet.querySelector('[data-food-list]');
-      if(field('recent'))field('recent').onchange=event=>{
-        const row=diary().slice().reverse().find(item=>item.name===event.target.value);
-        if(row)replaceContent(list,foodFields(row));
-      };
+      on(sheet,'click','[data-choice=diet-recent]',async (_,trigger)=>{
+        const value = await chooseOption({trigger,title:'Recent foods',options:recent.map(name=>({value:name,label:name}))});
+        if (!value || accountKey !== key() || !sheet.isConnected) return;
+        const row = diary().slice().reverse().find(item=>item.name===value);
+        if (!row) return;
+        replaceContent(list,foodFields(row));
+        trigger.querySelector('span').textContent = value;
+        trigger.setAttribute('aria-label','Recent foods: '+value);
+      });
       if(scan) {
         const scanPhoto=async file => {
           worker?.terminate();
@@ -126,7 +215,17 @@ async function editFood(meal, existing, scan=false, initialPhoto) {
             if (current()) status.textContent='Could not scan this image. Try another photo or add the food manually.';
           }
         };
-        field('photo').onchange=()=>scanPhoto(field('photo').files[0]);
+        const photo = field('photo');
+        on(sheet,'click','[data-take-meal-photo]',async () => {
+          const captured = await takeFoodPhoto();
+          if (captured && key() === accountKey && !sheet.closest('.sheet-backdrop')?.inert) scanPhoto(captured);
+        });
+        on(sheet,'click','[data-choose-meal-photo]',()=>photo.click());
+        photo.onchange = () => {
+          const file = photo.files[0];
+          photo.value = '';
+          if (file) scanPhoto(file);
+        };
         if (initialPhoto) scanPhoto(initialPhoto);
         on(sheet,'click','[data-extra-food]',()=>appendContent(list,foodFields({},true)));
         on(sheet,'click','[data-remove-food]',(_,btn)=>btn.closest('fieldset').remove());
@@ -172,7 +271,20 @@ export function initDiet() {
     for (const [id] of nutrients) if(form.elements[id].value) goals[id]=form.elements[id].valueAsNumber;
     if(write(goalKey(),goals)){section='Overview';renderDiet();}
   });
-  on(page,'change','[data-scan-meal]',(_,input)=>{scanMeal=input.value;});
+  on(page,'click','[data-choice=diet-meal]',async (_,trigger)=>{
+    const accountKey = key();
+    const meal = await chooseOption({trigger,title:'Log to',selected:scanMeal,options:meals.map(value=>({value,label:value}))});
+    if (meal && accountKey === key() && trigger.isConnected) {
+      scanMeal=meal;
+      renderDiet();
+    }
+  });
+  on(page,'click','[data-choose-scan]',()=>page.querySelector('[data-scan-file]')?.click());
+  on(page,'click','[data-open-food-camera]',async (_,trigger) => {
+    const accountKey = key(), meal = scanMeal;
+    const photo = await takeFoodPhoto();
+    if (photo && key() === accountKey && trigger.isConnected) await editFood(meal, null, true, photo);
+  });
   on(page,'change','[data-scan-file]',(_,input)=>{
     const file=input.files[0];input.value='';if(file)editFood(scanMeal,null,true,file);
   });

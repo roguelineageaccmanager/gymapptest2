@@ -1,6 +1,6 @@
 // Server results, background refreshes and pending states must never move or
 // drop keyboard focus (and with it the screen-reader position).
-import { test, expect, open, tab, createWorkout, scheduleToday, friendsPair, newPhone, signInAs, startTodayWorkout, sheetAction } from './helpers.js';
+import { test, expect, open, tab, createWorkout, scheduleToday, friendsPair, newPhone, signInAs, startTodayWorkout, sheetAction, openPlanExercise } from './helpers.js';
 
 const offline = (page) => page.route('**/cloud-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
 const refreshCrew = (page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -86,7 +86,7 @@ test('an Undo toast stays while it has focus, survives other messages, then focu
   await createWorkout(page, 'Upper', ['Pull-up', 'Dips', 'Plank']);
   await page.locator('[data-edit="Upper"]').click();
   // Remove the middle exercise with the keyboard: focus moves to the next row.
-  await page.locator('[data-ex="Dips"] [data-remove]').focus();
+  await openPlanExercise(page,'Dips'); await page.locator('[data-ex="Dips"] [data-remove]').focus();
   await page.keyboard.press('Enter');
   await sheetAction(page,'Remove');
   await expect(page.locator('[data-ex="Dips"]')).toHaveCount(0);
@@ -118,7 +118,7 @@ test('an Undo is offered even right after an error message', async ({ page }) =>
   await page.locator('[data-edit="Upper"]').click();
   await page.evaluate(async () => (await import('/js/core/dom.js')).toast('Something failed', { tone: 'error' }));
   await expect(page.locator('#toastAlert')).toHaveText('Something failed');
-  await page.locator('[data-ex="Dips"] [data-remove]').click(); await sheetAction(page,'Remove');
+  await openPlanExercise(page,'Dips'); await page.locator('[data-ex="Dips"] [data-remove]').click(); await sheetAction(page,'Remove');
   await expect(page.locator('#toast .toast-action')).toBeVisible();
 });
 

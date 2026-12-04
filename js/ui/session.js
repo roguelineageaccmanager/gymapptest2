@@ -3,7 +3,8 @@ import { baseLift, comparableRows, recordedSetup, setupText, timerElapsed } from
 import { chooseOption } from "./choice.js";
 import { ATTACHMENTS, attachmentOptions, attachmentFor, gripFor, gripLabel } from '../domain/attachments.js';
 import { measurement, isSecondsTarget, isTimedCardioExercise, defaultTarget, withUnit } from '../domain/measurement.js';
-import { exerciseDisplayName, isPlateLatPulldown, isTBarRow, sameExercise, workoutExerciseTitle } from '../domain/exercises.js';
+import { exerciseDisplayName, exerciseId, isTBarRow, sameExercise, workoutExerciseTitle } from '../domain/exercises.js';
+import { equipmentLabel, movementFor } from '../domain/movement-groups.js';
 // The workout screen: log sets, smart rest timer, autosave, start/finish.
 // Every opened session has its own draft, so editing an old workout never
 // touches the one that is running.
@@ -29,6 +30,7 @@ const DRAFT_STALE_MS = 4 * 3600 * 1000;
 const DRAFT_MAX_AGE_MS = 7 * 86400 * 1000;
 const ACTIVE_MAX_MS = 12 * 3600 * 1000;
 const NEW = 'new:';
+const equipmentByExercise = new Map(CATALOG.map(entry => [exerciseId(entry.name), entry.equipment]));
 
 let s = null; // the open session
 let closeLayer = null;
@@ -301,7 +303,7 @@ function rowsFor(e, resume) {
   const rows = [];
   for (let r = 0; r < n; r++) {
     const src = source ? source[r] : lastUsed[r];
-    rows.push(setRow(e, r, source ? src?.w ?? '' : e.plannedWeight || src?.w || '', src ? src.r : '', !!(source && source[r] && source[r].done), false, source?.[r]));
+    rows.push(setRow(e, r, src?.w ?? '', src ? src.r : '', !!(source && source[r] && source[r].done), false, source?.[r]));
   }
   return rows;
 }
@@ -312,7 +314,7 @@ function warmupPreferenceKey(exercise,side) {
 function warmupSuggestion(exercise,profile,index,draftRows) {
   const side = exercise.unilateral ? (index%2 ? 'R' : 'L') : '';
   const previous = comparableRows(state.logs,{...exercise,side}).at(-1);
-  const kg = draftRows?.[index]?.w || exercise.plannedWeight || previous?.w;
+  const kg = draftRows?.[index]?.w || previous?.w;
   const saved = read(warmupPreferenceKey(exercise,side),{});
   return {w:saved.w ?? warmupWeight(kg,profile.fraction,state.settings.weightStep),r:saved.r ?? profile.reps,auto:true};
 }
@@ -346,11 +348,7 @@ function setRow(e, r, w, reps, done, warmup = false, data = {}) {
   const last = !warmup && !s.preview && comparableRows(state.logs,{...e,...setup}).at(-1);
   const clock = data?.clock;
   return html`<tr data-note="${data?.note || ''}" data-has-note="${data?.note !== undefined ? '1' : ''}" data-setup="${setup ? JSON.stringify(setup) : ''}" data-auto="${data?.auto ? '1' : ''}" class="set-row${done ? ' done' : ''}"${warmup ? html` data-warmup="true"` : ''}>
-    <td>
-    ${!s.preview && !warmup ? html`<details class="set-tools"><summary aria-label="Adjust set ${label}"><span class="set-label">${label}</span></summary>
-      <div class="set-adjustments">${['w','r'].map(field => html`<span>${field === 'w' ? 'kg' : isSecondsTarget(e.target) ? 's' : 'reps'} <button type="button" data-step="${field}" aria-label="Decrease ${field==='w'?'weight':'count'}" data-dir="-1">−</button><button type="button" data-step="${field}" aria-label="Increase ${field==='w'?'weight':'count'}" data-dir="1">+</button></span>`)}</div>
-    </details>` : html`<span class="set-label">${label}</span>`}
-    </td>
+    <td><span class="set-label">${label}</span></td>
     <td><input class="w" type="number" inputmode="decimal" step="any" min="0" value="${w}" placeholder="kg" aria-label="${exerciseDisplayName(e.name)}, set ${label}, weight in kg${e.unilateral ? ' per side' : ''}">${last ? html`<button type="button" class="link-btn copy-last" data-copy-last data-weight="${last.w}" data-count="${last.r}" aria-label="Copy last set, ${last.w || 0} kg and ${last.r} ${isSecondsTarget(e.target) ? 'seconds' : 'reps'}">↶ ${last.w ? last.w + ' kg × ' : ''}${last.r}${isSecondsTarget(e.target) ? ' s' : ''}</button>` : ''}</td>
     <td><input class="r" type="number" inputmode="numeric" step="1" min="0" value="${reps}" placeholder="${isSecondsTarget(e.target) ? 'sec' : 'reps'}" aria-label="${exerciseDisplayName(e.name)}, set ${label}, ${isSecondsTarget(e.target) ? 'seconds' : 'reps'}">
     ${!warmup && !s.preview && !s.retro && isSecondsTarget(e.target) ? html`<div class="hold-clock" data-since="${clock?.since || 0}" data-elapsed="${clock?.elapsed || 0}" data-cued="${clock?.cued ? '1':''}" data-goal="${parseInt(e.target) || 0}">
@@ -383,8 +381,9 @@ function renderSession(resume) {
       const cardio = isTimedCardioExercise(e.name) && isSecondsTarget(e.target);
       const seconds = Number.parseInt(e.target, 10);
       const target = cardio && /^\d+ s$/.test(e.target) ? fmtClock(seconds) : e.target;
-      const setup = isTBarRow(e.name) ? (e.name === 'Lying T-Bar Row' ? 'Chest-supported machine' : 'Barbell / landmine')
-        : isPlateLatPulldown(e.name) ? 'Plate-loaded machine' : '';
+      const equipment = equipmentByExercise.get(exerciseId(e.name));
+      const label = equipmentLabel(equipment, movementFor(e.name));
+      const setup = equipment === 'plate-loaded machine' || isTBarRow(e.name) || label === 'Weight stack' ? label : '';
       return html`
       <article class="ex-card" data-index="${i}" ${setup ? html`aria-label="${exerciseDisplayName(e.name)}"` : html`aria-labelledby="ex-title-${i}"`}>
         <div class="ex-head">
@@ -1012,12 +1011,6 @@ export function initSession() {
     row.querySelector('.w').dispatchEvent(new Event('change',{bubbles:true}));
     row.querySelector('.r').value = btn.dataset.count;
     saveDraft(row.closest('.ex-card'));
-  });
-  on(list,'click','[data-step]',(_,btn) => {
-    const input = btn.closest('tr').querySelector('.'+btn.dataset.step);
-    const step = btn.dataset.step === 'w' ? state.settings.weightStep || 2.5 : 1;
-    input.value = Math.max(0,Number(input.value)+step*Number(btn.dataset.dir)).toFixed(btn.dataset.step === 'w' ? 2 : 0).replace(/\.00$/,'');
-    input.dispatchEvent(new Event('input',{bubbles:true}));
   });
   on(list,'click','[data-exercise-note]',async (_,button) => {
     const current = s;

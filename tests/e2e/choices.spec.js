@@ -1,4 +1,4 @@
-import { test, expect, open, tab } from './helpers.js';
+import { closePlanExercise, openPlanExercise, test, expect, open, tab } from './helpers.js';
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/cloud-config.js', route => route.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG={};' }));
@@ -12,6 +12,7 @@ test.beforeEach(async ({ page }) => {
 async function editor(page) {
   await open(page); await tab(page, 'plan');
   await page.locator('[data-edit="Holds"]').click();
+  await openPlanExercise(page, 'Dead Hang');
 }
 
 test('themed choices preserve custom targets/rest, cancel safely and save through reload', async ({ page }) => {
@@ -41,10 +42,13 @@ test('themed choices preserve custom targets/rest, cancel safely and save throug
   await expect(page.locator('[data-field=target]')).toHaveValue('8–12');
   await page.reload(); await page.locator('#loadingScreen').waitFor({ state: 'detached' });
   await tab(page, 'plan'); await page.locator('[data-edit="Holds"]').click();
+  await openPlanExercise(page, 'Dead Hang');
   await expect(rest).toHaveText('None'); await expect(measure).toHaveText('Reps');
   await rest.click(); await page.goBack();
   await expect(page.locator('.sheet-backdrop.open')).toHaveCount(0);
-  await expect(rest).toBeFocused(); await expect(page.locator('#exSearch')).toBeVisible();
+  await expect(rest).toBeFocused();
+  await closePlanExercise(page);
+  await expect(page.locator('#exSearch')).toBeVisible();
 });
 
 test('choice sheets fit small screens and use saved field, button and selected colors', async ({ page }) => {
@@ -65,6 +69,7 @@ test('choice sheets fit small screens and use saved field, button and selected c
   expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.client);
   await page.getByRole('option', { name: '5:00 min : sec', exact: true }).click();
   await expect(rest).toHaveText('5:00');
+  await closePlanExercise(page);
   await page.locator('#exEquipment').click();
   await page.getByRole('option', { name: 'Plate-loaded machine', exact: true }).click();
   await expect(page.locator('#exEquipment')).toHaveText('Plate-loaded machine');

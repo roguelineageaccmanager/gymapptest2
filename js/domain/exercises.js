@@ -18,6 +18,8 @@ export const exerciseName = name => canonical.get(normalizedExerciseName(name)) 
 export const exerciseId = name => normalizedExerciseName(exerciseName(name));
 export const sameExercise = (a, b) => exerciseId(a) === exerciseId(b);
 const displayNames = new Map([
+  ['hip abduction', 'Hip Abduction Machine'],
+  ['hip adduction', 'Hip Adduction Machine'],
   ['jm press', 'JM Press'],
   ['seated lumbar extension machine', 'Lower Back Machine'],
   ['plate loaded pulldown', 'Plate-Loaded Lat Pulldown'],

@@ -1,4 +1,4 @@
-import { test, expect, open, tab, fillPrompt, sheetAction, finishExercisePick, createWorkout, scheduleToday, startTodayWorkout } from './helpers.js';
+import { test, expect, open, tab, fillPrompt, sheetAction, finishExercisePick, createWorkout, scheduleToday, startTodayWorkout, openPlanExercise, closePlanExercise } from './helpers.js';
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/cloud-config.js', r => r.fulfill({
@@ -44,6 +44,27 @@ test('Today offers planned workouts and preserves a running quick workout after 
   await expect(hero.getByRole('button')).toHaveText('View or edit');
   await hero.getByRole('button', { name: 'View or edit' }).click();
   await expect(seconds).toHaveValue('35');
+});
+
+test('a saved planned weight yields to comparable history in a new workout', async ({ page }) => {
+  await page.addInitScript(() => {
+    const name = 'Leg Press';
+    const today = (new Date().getDay() + 6) % 7;
+    localStorage.setItem('gymCustomWorkouts', JSON.stringify({ Legs: [{ name, target: '8–12', sets: 2, plannedWeight: 100 }] }));
+    localStorage.setItem('gymPlanSchedule', JSON.stringify({ [today]: 'Legs' }));
+    localStorage.setItem('gymLogs', JSON.stringify({
+      '2025-01-01': [{ day: 'Legs', exercises: [{ name, target: '8–12', sets: [{ w: '60', r: '8', done: true }] }] }],
+    }));
+  });
+  await open(page);
+  await tab(page, 'plan');
+  await page.locator('[data-edit="Legs"]').click();
+  await openPlanExercise(page, 'Leg Press');
+  await expect(page.getByText('Planned weight')).toHaveCount(0);
+  await tab(page, 'today');
+  await page.getByRole('button', { name: 'View workout' }).click();
+  await expect(page.locator('.work-sets .w').first()).toHaveValue('60');
+  await expect(page.locator('.warmup-sets .w').first()).toHaveValue('42');
 });
 
 test('compact themes fit on a small screen and a new theme persists', async ({ page }) => {
@@ -101,9 +122,10 @@ test('cardio machines are searchable by familiar names and save time instead of 
   for (const [alias, name] of [['stairmaster', 'Stair Climber'], ['treadmill incline', 'Incline Treadmill Walk']]) {
     await page.locator('#exSearch').fill(alias);
     await page.locator(`#exResults [data-add="${name}"]`).click();
-    const row = page.locator(`[data-ex="${name}"]`);
+    const row = await openPlanExercise(page,name);
     await expect(row.locator('[data-field=measurement]')).toHaveText('Seconds');
     await expect(row.locator('[data-field=target]')).toHaveValue('600');
+    await closePlanExercise(page);
   }
   await page.goBack();
   await scheduleToday(page, 'Cardio');
@@ -138,10 +160,12 @@ test('add an exercise to a running routine and resume its original sets and time
   await session.getByRole('button', {name:'Edit plan'}).click();
   await expect(session).toBeHidden();
   await expect(page.locator('#page-plan h1')).toHaveText('Bench day');
+  await openPlanExercise(page,'Barbell Bench Press');
   const reps = page.locator('#page-plan [data-field=target]');
   await reps.fill('10–12');
   await reps.press('Tab');
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('gymCustomWorkouts'))['Bench day'][0].target)).toBe('10–12 reps');
+  await closePlanExercise(page);
   await page.locator('#exSearch').fill('Leg Extension');
   await page.locator('[data-add="Leg Extension"]').click();
   await finishExercisePick(page, 'Leg Extension');

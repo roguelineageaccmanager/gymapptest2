@@ -95,6 +95,7 @@ export function sanitizeExercise(e) {
     rest: clampInt(e.rest, 0, 600, REST_DEFAULTS[name] ?? DEFAULT_REST),
     note: text(e.note, 200),
   };
+  // Keep old plan values intact for backup and sync with earlier versions.
   if (Number.isFinite(e.plannedWeight) && e.plannedWeight > 0) out.plannedWeight=e.plannedWeight;
   const attachment=attachmentFor(name,e.attachment);
   if(attachment!==undefined)out.attachment=attachment;

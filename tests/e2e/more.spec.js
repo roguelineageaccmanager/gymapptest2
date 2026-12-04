@@ -1,7 +1,7 @@
 // Flows added after the second review: password reset by code, unblocking,
 // declining and cancelling, the plan editor, undo, focus during background
 // updates, editing old sessions, drafts and full storage.
-import { openAccountSettings, test, expect, newPhone, open, tab, createWorkout, scheduleToday, sheetAction, fillPrompt, friendsPair, signInAs, trackErrors, newUser, startTodayWorkout, revealAccent } from './helpers.js';
+import { openAccountSettings, test, expect, newPhone, open, tab, createWorkout, scheduleToday, sheetAction, fillPrompt, friendsPair, signInAs, trackErrors, newUser, startTodayWorkout, revealAccent, openPlanExercise, closePlanExercise } from './helpers.js';
 
 const offline = (page) => page.route('**/cloud-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
 
@@ -75,19 +75,21 @@ test('plan editor reorders by grip and keeps controls with each exercise', async
   await page.mouse.up();
   expect(await page.locator('[data-ex]').evaluateAll((els) => els.map((e) => e.dataset.ex))).toEqual(['Plank', 'Pull-up', 'Dips']);
   await expect(page.locator('[data-ex-position]')).toHaveText(['1', '2', '3']);
-  // Sets, rest, left/right and note on Dips only.
+  // Sets, rest and note on Dips only.
+  await openPlanExercise(page,'Dips');
   await row('Dips').locator('[data-sets="1"]').click();
   await expect(row('Dips').locator('output')).toHaveText('3');
   await row('Dips').locator('[data-field=rest]').click();
   await page.getByRole('option', { name: '2:00 min : sec', exact: true }).click();
   await row('Dips').locator('input[data-field=note]').fill('Lean forward');
   await row('Dips').locator('input[data-field=note]').press('Tab');
-  await expect(row('Pull-up').locator('input[data-field=unilateral]')).toHaveCount(0);
+  await closePlanExercise(page);
   const w = await page.evaluate(() => JSON.parse(localStorage.getItem('gymCustomWorkouts')).Upper);
   expect(w.find((e) => e.name === 'Dips')).toMatchObject({ sets: 3, rest: 120, note: 'Lean forward' });
   expect(w.find((e) => e.name === 'Pull-up')).toMatchObject({ sets: 2 });
   expect(!!w.find(e => e.name === 'Pull-up').unilateral).toBe(false);
   // Remove with Undo.
+  await openPlanExercise(page,'Plank');
   await row('Plank').locator('[data-remove]').click(); await sheetAction(page,'Remove');
   await expect(row('Plank')).toHaveCount(0);
   await page.locator('#toast .toast-action').click();
@@ -459,6 +461,7 @@ test('a routine deleted in another tab while it is open is announced and can be 
   await open(a);
   await createWorkout(a, 'Legs', ['Plank']);
   await a.locator('[data-edit="Legs"]').click();
+  await openPlanExercise(a,'Plank');
   await a.locator('[data-ex="Plank"] input[data-field=note]').fill('seat 4');
   const b = await ctx.newPage();
   await open(b);
@@ -533,7 +536,7 @@ test('Undo: Ctrl+Z is ignored under a dialog, Escape dismisses it, and it goes a
   await open(page);
   await createWorkout(page, 'Upper', ['Pull-up', 'Dips']);
   await page.locator('[data-edit="Upper"]').click();
-  await page.locator('[data-ex="Dips"] [data-remove]').click(); await sheetAction(page,'Remove');
+  await openPlanExercise(page,'Dips'); await page.locator('[data-ex="Dips"] [data-remove]').click(); await sheetAction(page,'Remove');
   await expect(page.locator('#toast .toast-action')).toBeVisible();
   await page.evaluate(async () => { (await import('/js/ui/sheet.js')).confirmDialog('Open dialog'); });
   await page.keyboard.press('Control+z');
@@ -543,7 +546,7 @@ test('Undo: Ctrl+Z is ignored under a dialog, Escape dismisses it, and it goes a
   await page.keyboard.press('Escape');
   await expect(page.locator('#toast .toast-action')).toHaveCount(0);
   // A new Undo, then a page change: it goes.
-  await page.locator('[data-ex="Pull-up"] [data-remove]').click(); await sheetAction(page,'Remove');
+  await openPlanExercise(page,'Pull-up'); await page.locator('[data-ex="Pull-up"] [data-remove]').click(); await sheetAction(page,'Remove');
   await expect(page.locator('#toast .toast-action')).toBeVisible();
   await tab(page, 'stats'); await page.locator('[data-stats-tab=analytics]').click();
   await expect(page.locator('#toast.show')).toHaveCount(0);
@@ -554,9 +557,10 @@ test('a background message waits behind an Undo; the user\'s own next result rep
   await open(page);
   await createWorkout(page, 'Upper', ['Pull-up', 'Dips']);
   await page.locator('[data-edit="Upper"]').click();
-  await page.locator('[data-ex="Dips"] [data-remove]').click(); await sheetAction(page,'Remove');
+  await openPlanExercise(page,'Dips'); await page.locator('[data-ex="Dips"] [data-remove]').click(); await sheetAction(page,'Remove');
   await page.evaluate(async () => (await import('/js/core/dom.js')).toast('A friend is going', { background: true }));
   await expect(page.locator('#toast .toast-action')).toBeVisible();
+  await openPlanExercise(page,'Pull-up');
   await page.locator('[data-ex="Pull-up"] [data-sets="1"]').click();
   await expect(page.locator('#planStatus')).toHaveText(/Pull-up: \d+ sets/);
   await page.evaluate(async () => (await import('/js/core/dom.js')).toast('Saved by you'));
@@ -1128,7 +1132,7 @@ test('an update found in the background does not replace an Undo', async ({ page
   await open(page);
   await createWorkout(page, 'Upper', ['Pull-up', 'Dips']);
   await page.locator('[data-edit="Upper"]').click();
-  await page.locator('[data-ex="Dips"] [data-remove]').click(); await sheetAction(page,'Remove');
+  await openPlanExercise(page,'Dips'); await page.locator('[data-ex="Dips"] [data-remove]').click(); await sheetAction(page,'Remove');
   await expect(page.locator('#toast .toast-action')).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('gym:check-update', { detail: { manual: false } })));
   await page.waitForTimeout(500);
@@ -1275,7 +1279,7 @@ test('an exercise can be dragged by its grip to a new place', async ({ page }) =
 const removeDipsAndFocusUndo = async (page) => {
   await tab(page, 'plan');
   await page.locator('[data-edit="Upper"]').click();
-  await page.locator('[data-ex="Dips"] [data-remove]').click(); await sheetAction(page,'Remove');
+  await openPlanExercise(page,'Dips'); await page.locator('[data-ex="Dips"] [data-remove]').click(); await sheetAction(page,'Remove');
   await page.locator('#toast .toast-action').focus();
 };
 
@@ -1470,13 +1474,13 @@ test('an Undo toast is hidden under a dialog and comes back after it, and a tap 
   await open(page);
   await createWorkout(page, 'Upper', ['Pull-up', 'Dips', 'Plank']);
   await page.locator('[data-edit="Upper"]').click();
-  await page.locator('[data-ex="Dips"] [data-remove]').click(); await sheetAction(page,'Remove');
+  await openPlanExercise(page,'Dips'); await page.locator('[data-ex="Dips"] [data-remove]').click(); await sheetAction(page,'Remove');
   // A tap on the toast (not its button) does not hold it.
   const t = await page.locator('#toast').boundingBox();
   await page.touchscreen.tap(t.x + 8, t.y + t.height / 2);
   await expect(page.locator('#toast.show')).toHaveCount(0, { timeout: 14000 });
   // While a dialog is open the toast is not drawn over its buttons, and its time stands still.
-  await page.locator('[data-ex="Plank"] [data-remove]').click(); await sheetAction(page,'Remove');
+  await openPlanExercise(page,'Plank'); await page.locator('[data-ex="Plank"] [data-remove]').click(); await sheetAction(page,'Remove');
   await page.locator('[data-delete]').click();
   const del = page.locator('.sheet-backdrop.open').getByRole('button', { name: 'Delete', exact: true });
   await expect(del).toBeVisible();
@@ -1495,7 +1499,7 @@ test('an Undo toast is hidden under a dialog and comes back after it, and a tap 
   await expect.poll(() => seen.includes('Request sent to @b.') && seen.includes('Request sent to @c.'), { timeout: 15000 }).toBe(true);
   // After the dialog, an Undo has its time again: it goes by itself.
   await expect(page.locator('#toast.show')).toHaveCount(0, { timeout: 10000 });
-  await page.locator('[data-ex="Plank"] [data-remove]').click(); await sheetAction(page,'Remove');
+  await openPlanExercise(page,'Plank'); await page.locator('[data-ex="Plank"] [data-remove]').click(); await sheetAction(page,'Remove');
   await page.locator('[data-delete]').click();
   await sheetAction(page, 'Cancel');
   await expect(page.locator('#toast .toast-action')).toBeVisible();
@@ -1510,7 +1514,7 @@ test('an Undo toast is hidden under a dialog and comes back after it, and a tap 
   await page.waitForTimeout(400);
   expect(await page.locator('#toast').evaluate((t) => t.classList.contains('show'))).toBe(false);
   // The dialog's own button takes a tap at its centre.
-  await page.locator('[data-ex="Pull-up"] [data-remove]').click(); await sheetAction(page,'Remove');
+  await openPlanExercise(page,'Pull-up'); await page.locator('[data-ex="Pull-up"] [data-remove]').click(); await sheetAction(page,'Remove');
   await page.locator('[data-delete]').click();
   await page.waitForTimeout(300);
   const b = await del.boundingBox();
@@ -1868,8 +1872,13 @@ test('dragging near the edge scrolls the page; holding a grip still does not', a
   // Still: a press near the bottom edge, held, moves nothing.
   const rows = page.locator('[data-ex] [data-drag]');
   // Put a grip inside the auto-scroll band at the bottom, just above the tab bar.
-  const at = await rows.nth(4).evaluate((el, h) => { const y = el.getBoundingClientRect().top + window.scrollY; window.scrollTo(0, y - (h - 118)); return window.scrollY; }, vh);
-  const grip = await rows.nth(4).boundingBox();
+  const held = rows.last();
+  const at = await held.evaluate((el, h) => {
+    const rect = el.getBoundingClientRect();
+    window.scrollTo(0, rect.top + rect.height / 2 + window.scrollY - (h - 105));
+    return window.scrollY;
+  }, vh);
+  const grip = await held.boundingBox();
   expect(grip.y + grip.height / 2).toBeGreaterThan(vh - 130);
   expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-drag]'), [grip.x + grip.width / 2, grip.y + grip.height / 2])).toBe(true);
   const order = () => page.evaluate(() => JSON.parse(localStorage.getItem('gymCustomWorkouts')).Long.map((e) => e.name));

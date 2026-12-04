@@ -1,4 +1,4 @@
-import {test,expect,open,tab,fillPrompt,sheetAction,finishExercisePick,scheduleToday,startTodayWorkout} from './helpers.js';
+import { test,expect,open,tab,fillPrompt,sheetAction,finishExercisePick,scheduleToday,startTodayWorkout, openPlanExercise, closePlanExercise } from './helpers.js';
 test.use({viewport:{width:393,height:851},isMobile:true,hasTouch:true});
 test.beforeEach(async({page})=>{await page.route('**/cloud-config.js',r=>r.fulfill({contentType:'text/javascript',body:'window.GYM_CLOUD_CONFIG={};'}));});
 async function editor(page){await open(page);await tab(page,'plan');await page.getByRole('button',{name:'New workout',exact:true}).click();await fillPrompt(page,'New logic');}
@@ -9,19 +9,19 @@ test('live plate-loaded versions preserve per-arm sets, warm-ups, notes, history
  await page.locator('#exSearch').fill('plate loaded pulldown');
  await expect(page.locator('#exResults [data-add]')).toHaveCount(1);
  await page.locator('#exResults [data-add]').click();await page.getByRole('option',{name:/^Both arms/}).click();
- let row=page.locator('[data-ex="Plate-Loaded Pulldown"]');
+ let row=await openPlanExercise(page,'Plate-Loaded Pulldown');
  await row.locator('[data-field=note]').fill('Seat 3');await row.locator('[data-field=note]').press('Tab');
  await row.locator('[data-field=warmup]').check();
  await row.locator('[data-choice=variant]').click();await page.getByRole('option',{name:/^One arm/}).click();
  row=page.locator('[data-ex="Single-Arm Plate-Loaded Pulldown"]');
  await expect(row).toBeVisible();await expect(row.locator('[data-choice=variant]')).toBeFocused();
- await expect(row.locator('.ex-edit-head b')).toHaveText('Single-Arm Plate-Loaded Lat Pulldown');
+ await expect(page.locator('#page-plan h1')).toHaveText('Single-Arm Plate-Loaded Lat Pulldown');
  await expect(row.locator('.ex-edit-fields output')).toHaveText('2');await expect(row.locator('.warmup-count output')).toHaveText('1');
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('gymCustomWorkouts'))['New logic'][0]);
  expect(saved).toMatchObject({name:'Single-Arm Plate-Loaded Pulldown',sets:4,warmupSets:2,note:'Seat 3',unilateral:true});
  expect(await page.evaluate(()=>localStorage.getItem('gymLogs'))).toBe(history);
  await page.reload();await page.locator('#loadingScreen').waitFor({state:'detached'});await tab(page,'plan');await page.locator('[data-edit="New logic"]').click();
- await expect(row).toBeVisible();await row.locator('[data-choice=variant]').click();await page.getByRole('option',{name:/^Both arms/}).click();
+ await openPlanExercise(page,'Single-Arm Plate-Loaded Pulldown');await row.locator('[data-choice=variant]').click();await page.getByRole('option',{name:/^Both arms/}).click();
  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('gymCustomWorkouts'))['New logic'][0])).toMatchObject({
   name:'Plate-Loaded Pulldown',sets:2,warmupSets:1,note:'Seat 3',
  });
@@ -33,14 +33,15 @@ test('one picker family supports both versions without overwriting an existing v
  await page.locator('#exResults [data-add]').click();await page.getByRole('option',{name:/^One arm/}).click();
  await page.locator('#exSearch').fill('Cable Lateral Raise');
  const pick=page.locator('[data-add="Cable Lateral Raise"]');await pick.click();await page.getByRole('option',{name:/^Both arms/}).click();
- await page.locator('[data-ex="Cable Lateral Raise"] [data-choice=variant]').click();await page.getByRole('option',{name:/^One arm/}).click();
- await expect(page.locator('#toast')).toContainText('already in this workout');await expect(page.locator('[data-ex]')).toHaveCount(2);
+ await openPlanExercise(page,'Cable Lateral Raise');await page.locator('[data-ex="Cable Lateral Raise"] [data-choice=variant]').click();await page.getByRole('option',{name:/^One arm/}).click();
+ await expect(page.locator('#toast')).toContainText('already in this workout');await closePlanExercise(page);await expect(page.locator('[data-ex]')).toHaveCount(2);
  await expect(page.locator('[data-ex="Cable Lateral Raise"]')).toBeVisible();
 });
 test('version selection cancels safely and rejects background changes to the edited movement',async({page})=>{
  await editor(page);await page.locator('#exSearch').fill('Plate-Loaded Pulldown');await page.locator('#exResults [data-add]').click();
  await page.keyboard.press('Escape');await expect(page.locator('[data-ex]')).toHaveCount(0);
  await page.locator('#exResults [data-add]').click();await page.getByRole('option',{name:/^Both arms/}).click();
+ await openPlanExercise(page,'Plate-Loaded Pulldown');
  await page.locator('[data-choice=variant]').click();
  await page.evaluate(async()=>{const{state,savePlan}=await import('/js/state.js');state.workouts['New logic'][0].note='Remote note';savePlan();});
  await page.getByRole('option',{name:/^One arm/}).click();await expect(page.locator('#toast')).toContainText('Exercise changed');
@@ -82,6 +83,7 @@ test('first-use and Stats typography matches Friends and fits a small phone',asy
 });
 test('a version picker cannot save into a different account after an ownership change',async({page})=>{
  await editor(page);await page.locator('#exSearch').fill('Plate-Loaded Pulldown');await page.locator('#exResults [data-add]').click();await page.getByRole('option',{name:/^Both arms/}).click();
+ await openPlanExercise(page,'Plate-Loaded Pulldown');
  await page.locator('[data-choice=variant]').click();
  const before=await page.evaluate(()=>localStorage.getItem('gymCustomWorkouts'));
  await page.evaluate(async()=>{(await import('/js/cloud/sync.js')).account.user={id:'other-local-account'};});
@@ -144,7 +146,7 @@ test('picker separates bodygraph muscle regions and saves a selected hamstring e
  }
  await page.locator('[data-reset-library]').click();await expect(page.locator('#exMuscle')).toHaveText('All muscles');await expect(page.locator('#exSearch')).toHaveValue('abdominal crunch');
  await page.locator('#exMuscle').click();await page.getByRole('option',{name:'Hamstrings',exact:true}).click();await page.locator('#exSearch').fill('Seated Leg Curl');await page.locator('[data-add="Seated Leg Curl"]').click();await finishExercisePick(page,'Seated Leg Curl');
- await expect(page.locator('[data-ex="Seated Leg Curl"]')).toContainText('Hamstrings');await page.goBack();await page.reload();await page.locator('#loadingScreen').waitFor({state:'detached'});await tab(page,'plan');await page.locator('[data-edit="New logic"]').click();await expect(page.locator('[data-ex="Seated Leg Curl"]')).toBeVisible();
+ await openPlanExercise(page,'Seated Leg Curl');await expect(page.locator('.plan-exercise-detail')).toContainText('Hamstrings');await closePlanExercise(page);await page.goBack();await page.reload();await page.locator('#loadingScreen').waitFor({state:'detached'});await tab(page,'plan');await page.locator('[data-edit="New logic"]').click();await expect(page.locator('[data-ex="Seated Leg Curl"]')).toBeVisible();
 });
 
 test('T-bar shorthand shows T-bar rows and only offers their equipment', async ({ page }) => {
@@ -161,21 +163,25 @@ test('T-bar shorthand shows T-bar rows and only offers their equipment', async (
   await expect(equipment).toHaveText(['Barbell / landmine', 'Chest-supported machine']);
   await equipment.filter({ hasText: 'Barbell / landmine' }).click();
   const landmine = page.locator('[data-ex="T-Bar Row"]');
-  await expect(landmine.locator('.ex-edit-head b')).toHaveText('T-Bar Row');
+  await expect(landmine.locator('.plan-exercise-open b')).toHaveText('T-Bar Row');
+  await openPlanExercise(page,'T-Bar Row');
   await landmine.locator('[data-choice=exercise-equipment]').click();
   await equipment.filter({ hasText: 'Chest-supported machine' }).click();
   const machine = page.locator('[data-ex="Lying T-Bar Row"]');
-  await expect(machine.locator('.ex-edit-head b')).toHaveText('T-Bar Row');
+  await expect(page.locator('#page-plan h1')).toHaveText('T-Bar Row');
   await machine.locator('[data-choice=grip]').click();
   await page.getByRole('option', { name: 'High handles', exact: true }).click();
   await expect(machine.locator('[data-choice=grip]')).toHaveText('High handles');
+  await closePlanExercise(page);
   await search.fill('chest supported t bar');
   await expect(results.first()).toContainText(/T-Bar Row.*Chest-supported machine/);
   await page.reload();
   await tab(page, 'plan');
   await page.locator('[data-edit="New logic"]').click();
+  await openPlanExercise(page,'Lying T-Bar Row');
   await expect(machine.locator('[data-choice=grip]')).toHaveText('High handles');
 
+  await closePlanExercise(page);
   await page.goBack();
   await scheduleToday(page, 'New logic');
   await tab(page, 'today');
@@ -219,7 +225,7 @@ test('low row pairs grip and attachment on a narrow phone', async ({page}) => {
   await open(page);
   await tab(page,'plan');
   await page.locator('[data-edit="Pull"]').click();
-  const row = page.locator('[data-ex="Single-Arm Plate-Loaded Low Row"]');
+  const row = await openPlanExercise(page,'Single-Arm Plate-Loaded Low Row');
   const bounds = await Promise.all(['exercise-equipment','grip','attachment'].map(field => row.locator('[data-choice='+field+']').boundingBox()));
   const [equipment,grip,attachment] = bounds;
   expect(grip.y).toBe(attachment.y);

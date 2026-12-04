@@ -1,5 +1,5 @@
 import { exerciseFamily, sideLabel } from '../../js/domain/exercise-families.js';
-import { test, expect, open, tab, fillPrompt } from './helpers.js';
+import { test, expect, open, tab, fillPrompt, openPlanExercise, closePlanExercise } from './helpers.js';
 
 test('catalogue variants save and reopen with two working sets per side and separate warm-ups', async ({ page }) => {
   await open(page);
@@ -15,12 +15,14 @@ test('catalogue variants save and reopen with two working sets per side and sepa
     await page.locator(`[data-add="${name}"]`).click();
     const family = exerciseFamily(name);
     if (family?.variants.length > 1) await page.locator('.sheet-backdrop.open').getByRole('option', { name: new RegExp('^' + sideLabel(family.variants.find(v => v.name === name), family)) }).click();
-    await expect(page.locator(`[data-ex="${name}"] .stepper output`).first()).toHaveText('2');
+    await expect(page.locator(`[data-ex="${name}"] [data-open-exercise]`)).toContainText(/2 sets(?:\/side)? · /);
   }
   const lateral = page.locator('[data-ex="Single-Arm Cable Lateral Raises"]');
+  await openPlanExercise(page,'Single-Arm Cable Lateral Raises');
   await lateral.locator('[data-field="warmup"]').check();
   await expect(lateral.locator('.warmup-count output')).toHaveText('1');
   await expect(lateral.locator('.ex-edit-fields .stepper output')).toHaveText('2');
+  await closePlanExercise(page);
   await page.locator('#exSearch').fill('plate loaded');
   await page.locator('#exEquipment').click();
   await page.getByRole('option', { name: 'Plate-loaded machine', exact: true }).click();
@@ -32,7 +34,8 @@ test('catalogue variants save and reopen with two working sets per side and sepa
   await tab(page, 'plan');
   await page.locator('[data-edit="Catalogue test"]').click();
   await expect(page.locator('.ex-edit')).toHaveCount(names.length);
-  for (const name of names) await expect(page.locator(`[data-ex="${name}"] .ex-edit-fields .stepper output`)).toHaveText('2');
+  for (const name of names) await expect(page.locator(`[data-ex="${name}"] [data-open-exercise]`)).toContainText(/2 sets(?:\/side)? · /);
+  await openPlanExercise(page,'Single-Arm Cable Lateral Raises');
   await expect(lateral.locator('.warmup-count output')).toHaveText('1');
 });
 
@@ -48,9 +51,11 @@ test('large catalogue searches specialised movements, aliases and neck metadata'
     await page.locator(`[data-add="${name}"]`).click();
     const family = exerciseFamily(name);
     if (family?.variants.length > 1) await page.locator('.sheet-backdrop.open').getByRole('option', { name: new RegExp('^' + sideLabel(family.variants.find(v => v.name === name), family)) }).click();
-    await expect(page.locator(`[data-ex="${name}"] .ex-edit-fields .stepper output`)).toHaveText('2');
+    await expect(page.locator(`[data-ex="${name}"] [data-open-exercise]`)).toContainText(/2 sets(?:\/side)? · /);
   }
-  await expect(page.locator('[data-ex="Alternating Cable Shoulder Press"] [data-choice=variant]')).toContainText('One arm');
+  await openPlanExercise(page,'Alternating Cable Shoulder Press');
+  await expect(page.locator('[data-choice=variant]')).toContainText('One arm');
+  await closePlanExercise(page);
   await page.locator('#exSearch').fill('Bosu Ball Cable Crunch With Side Bends');
   await expect(page.locator('[data-add="Balance Trainer Cable Crunch With Side Bends"]')).toBeVisible();
   await page.locator('#exSearch').fill('Kettlebell Halo with Overhead Extension');

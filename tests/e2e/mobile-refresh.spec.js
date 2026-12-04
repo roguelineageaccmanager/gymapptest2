@@ -1,4 +1,4 @@
-import { openAccountSettings, test, expect, open, tab, createWorkout, scheduleToday, startTodayWorkout, sheetAction } from './helpers.js';
+import { openAccountSettings, test, expect, open, tab, createWorkout, scheduleToday, startTodayWorkout, sheetAction, openPlanExercise } from './helpers.js';
 
 test('profile banners save images and colors and profiles open from leaderboard and friends', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('gymSettings', JSON.stringify({ buttonColor: '#000000', buttonTextColor: '#ff88cc', borderColor: '#445566' })));
@@ -61,7 +61,7 @@ test('profile banners save images and colors and profiles open from leaderboard 
   await expect(page.locator('[data-editor-choose]')).not.toHaveAttribute('aria-disabled', 'true');
   await sheetAction(page, 'Done'); await expect(page.locator('.profile-edit-sheet')).toHaveCount(0);
   await page.goBack(); await tab(page, 'crew'); await page.locator('[data-crew-tab=ranking]').click();
-  await expect(page.locator('.leaderboard-row[data-view-profile="' + id + '"] .member-next-workout')).toHaveText('Next workout: Push · Today');
+  await expect(page.locator('.leaderboard-row[data-view-profile="' + id + '"] .member-next-workout')).toHaveText('Today: Push');
   const row = page.locator('.leaderboard-row[data-view-profile="' + friend + '"]');
   await expect(row.locator('.leaderboard-banner')).toHaveCount(0);
   expect(await row.evaluate(el=>getComputedStyle(el,'::after').backgroundImage)).toBe('none');
@@ -239,7 +239,7 @@ test('friend rows show next workout and day instead of a remove icon', async ({ 
   await expect(page.locator('#crew-tab-ranking')).toHaveAttribute('aria-selected', 'true');
   await page.locator('[data-crew-tab="friends"]').click();
   await expect(page.locator('[data-key="friends-list"]')).toContainText('blake');
-  await expect(page.locator('.friend-profile-link .member-next-workout')).toHaveText('Next workout: Pull · Today');
+  await expect(page.locator('.friend-profile-link .member-next-workout')).toHaveText('Today: Pull');
   await expect(page.locator('[data-unfriend], .next-workouts')).toHaveCount(0);
   await expect(page.locator('[data-crew-tab]')).toHaveCount(3);
   await page.screenshot({ path: test.info().outputPath('v401-friends.png'), animations: 'disabled' });
@@ -711,6 +711,7 @@ test('shared appearance colors cover icon buttons, selected controls, fields and
   await expect(page.locator('#page-plan .editor-top .eyebrow')).toHaveCount(0);
   await expect(page.locator('#page-plan .editor-top h1')).toHaveText('Upper');
   for (const selector of ['[data-rename]', '[data-share]']) await expect(page.locator(selector)).toHaveCSS('background-color', 'rgb(52, 52, 86)');
+  await openPlanExercise(page,'Dips');
   for (const selector of ['[data-field="target"]', '[data-field="note"]', '[data-field="rest"]', '.stepper']) await expect(page.locator('[data-ex="Dips"] ' + selector)).toHaveCSS('background-color', 'rgb(34, 51, 68)');
   await page.reload();
   await expect(page.locator('.page.active [data-open-settings]')).toHaveCSS('background-color', 'rgb(52, 52, 86)');

@@ -101,6 +101,7 @@ export function pickerMovement(name, query, matches) {
 }
 export const equipmentLabel=(value,movement)=>{
  if(movement?.id==='t bar row')return value==='barbell'?'Barbell / landmine':value==='plate-loaded machine'?'Chest-supported machine':value;
+ if(value==='machine' && ['hip abduction','hip adduction'].includes(movement?.id))return 'Weight stack';
  return ({'body only':'Bodyweight','plate-loaded machine':'Plate-loaded machine','smith machine':'Smith machine',kettlebells:'Kettlebell',dumbbell:'Dumbbell',barbell:'Barbell',cable:'Cable',machine:'Machine',bands:'Resistance band',other:'Other equipment'}[value]||value);
 };
 export const equipmentOptions=movement=>[...new Set(movement.variants.map(e=>e.equipment))];

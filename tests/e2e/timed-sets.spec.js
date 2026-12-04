@@ -1,4 +1,4 @@
-import {test,expect,open,tab,createWorkout,scheduleToday,startTodayWorkout,sheetAction} from './helpers.js';
+import { test,expect,open,tab,createWorkout,scheduleToday,startTodayWorkout,sheetAction, openPlanExercise, closePlanExercise } from './helpers.js';
 
 test.beforeEach(async({page})=>{
   await page.route('**/cloud-config.js',route=>route.fulfill({contentType:'text/javascript',body:'window.GYM_CLOUD_CONFIG={url:"",anonKey:""};'}));
@@ -7,12 +7,12 @@ test.beforeEach(async({page})=>{
 test('dead hangs use seconds in plan, warm-ups, draft resume, saved history and duration analytics',async({page})=>{
   await open(page);await createWorkout(page,'Hold',['Dead Hang']);
   await page.locator('[data-edit="Hold"]').click();
-  const exercise=page.locator('[data-ex="Dead Hang"]');
+  const exercise=await openPlanExercise(page,'Dead Hang');
   await expect(exercise.locator('[data-field=measurement]')).toHaveText('Seconds');
   await exercise.locator('[data-field=target]').fill('45');
   await exercise.locator('[data-field=target]').press('Tab');
   await exercise.locator('[data-field=warmup]').check();
-  await page.goBack();await scheduleToday(page,'Hold');
+  await closePlanExercise(page);await page.goBack();await scheduleToday(page,'Hold');
   await tab(page,'today');await startTodayWorkout(page);
   await expect(page.locator('.work-sets th').nth(2)).toHaveText('Seconds');
   await expect(page.locator('.warmup-sets th').nth(2)).toHaveText('Seconds');
@@ -53,6 +53,7 @@ test('legacy hold logs retain reps and explicit unit overrides do not rewrite ol
   await expect(page.locator('.work-sets th').nth(2)).toHaveText('Reps');
   await expect(page.locator('.work-sets .r')).toHaveValue('3');
   await page.goBack();await tab(page,'plan');await page.locator('[data-edit="Hold"]').click();
+  await openPlanExercise(page,'Dead Hang');
   await page.locator('[data-field=measurement]').click();
   await page.getByRole('option', { name: 'Reps Count repetitions', exact: true }).click();
   await expect(page.locator('[data-field=measurement]')).toHaveText('Reps');

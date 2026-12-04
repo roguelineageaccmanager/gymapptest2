@@ -27,7 +27,7 @@ export function memberStatus(id, status, next) {
   const days = isYmd(date) ? Math.round((Date.parse(date) - Date.parse(ymd())) / 86400000) : null;
   const when = days === null ? '' : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days > 1 ? 'In ' + days + ' days' : relativeDay(parseYmd(date));
   return html`<small class="member-presence" data-member-status="${id}">${status || 'Offline'}</small>
-    ${next && when ? html`<small class="member-next-workout">Next workout: ${next.workout_name} · <time datetime="${date}">${when}</time></small>` : ''}`;
+    ${next && when ? html`<small class="member-next-workout"><time datetime="${date}">${when}</time>: ${next.workout_name}</small>` : ''}`;
 }
 
 listen('gym:presence', () => {

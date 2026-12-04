@@ -182,3 +182,15 @@ export async function openAccountSettings(page) {
   await page.locator('[data-account-settings]').click();
   await expect(page.locator('[data-account-page]')).toBeVisible();
 }
+
+export async function openPlanExercise(page, name) {
+  await page.locator(`[data-ex=${JSON.stringify(name)}] [data-open-exercise]`).click();
+  const editor = page.locator('.plan-exercise-detail');
+  await expect(editor).toHaveAttribute('data-ex',name);
+  return editor;
+}
+
+export async function closePlanExercise(page) {
+  await page.locator('[data-close-exercise]').click();
+  await expect(page.locator('.plan-exercise-detail')).toHaveCount(0);
+}
