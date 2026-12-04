@@ -49,7 +49,8 @@ function weekView() {
     </section>
     ${account.user && account.ready ? html`<button type="button" class="link-btn" data-sync-schedule data-key="sync-schedule">Sync schedule</button>` : ''}
     ${account.statusTone === 'error' && account.status ? html`<p class="hint" role="status" data-key="schedule-sync-error">${account.status}</p>` : ''}
-    <h2 class="section-title" data-key="mine">My workouts</h2>
+    <div class="plan-routines-heading"><h2 class="section-title" data-key="mine">My workouts</h2>
+      ${names.length ? html`<button type="button" class="btn btn-soft" data-new data-key="new">${icons.plus} New workout</button>` : ''}</div>
     ${names.length ? html`<div class="routine-list" data-key="routines">${names.map((n) => {
       return html`<button type="button" class="routine" data-edit="${n}" data-key="routine-${n}">
         <span class="routine-mark" aria-hidden="true">${workoutBadge(n, state.settings)}</span>
@@ -60,7 +61,6 @@ function weekView() {
       <button type="button" class="routine rest-day-routine" data-edit-rest-day data-key="rest-day"><img src="${restImage()}" alt=""><span class="row-main"><b>Rest day</b></span><span class="chev">${icons.image}</span></button>
       <button type="button" class="routine rest-alert-option" data-edit-rest-sound data-key="rest-sound"><span class="row-main"><b>Rest alert</b><small>${restSound(state.settings.restSound).name}</small></span><span class="chev">${icons.chevron}</span></button>
     </section>
-    ${names.length ? html`<button type="button" class="btn btn-primary btn-block" data-new data-key="new">${icons.plus} New workout</button>` : ''}
     ${sharedRoutinesPanel()}`;
 }
 
@@ -116,8 +116,8 @@ function exerciseEditorView(e) {
     <div class="ex-edit-fields">
       <div class="field compact"><span>${e.unilateral ? 'Sets / side' : 'Sets'}</span>
         <div class="stepper"><button type="button" data-sets="-1" aria-label="Fewer sets for ${e.name}">${icons.minus}</button><output aria-live="off">${displaySets(e)}</output><button type="button" data-sets="1" aria-label="More sets for ${e.name}">${icons.plus}</button></div></div>
-      ${choiceField({ label: 'Measure', value: measurement(e) === 'seconds' ? 'Seconds' : 'Reps', field: 'measurement', context: e.name })}
       <label class="field compact"><span>${measurement(e) === 'seconds' ? 'Seconds' : 'Reps'}</span><input class="input" data-field="target" value="${targetValue(e)}" maxlength="18" placeholder="${measurement(e) === 'seconds' ? '30' : DEFAULT_TARGET}"></label>
+      ${choiceField({ label: 'Measure', value: measurement(e) === 'seconds' ? 'Seconds' : 'Reps', field: 'measurement', context: e.name })}
       ${choiceField({ label: 'Rest', value: e.rest ? fmtClock(e.rest) : 'None', field: 'rest', context: e.name })}
     </div>
 
@@ -543,7 +543,7 @@ export function initPlan() {
         }
         if (!result.error) result.exercise.attachment = attachmentFor(result.exercise.name, value);
       }else if(field==='grip'){
-        const value=await chooseOption({trigger:button,title:'Grip',subtitle:'Choose a handle your machine or bar has.',selected:ex.grip||'default',options:gripOptions(ex.name).map(value=>({value,label:GRIPS[value]}))});
+        const value=await chooseOption({trigger:button,title:'Grip',subtitle:'Pick the handle position you used on this machine or bar.',selected:ex.grip||'default',options:gripOptions(ex.name).map(value=>({value,label:GRIPS[value]}))});
         if(!value)return;
         result={exercise:{...ex,grip:gripFor(ex.name,value)}};
       }else{

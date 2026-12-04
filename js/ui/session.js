@@ -390,7 +390,7 @@ function renderSession(resume) {
           <div class="ex-title">
             <p class="ex-cat">${categoryLabel(e.cat)}${e.rest ? ' · ' + fmtClock(e.rest) + ' rest' : ''}${e.unilateral ? ' · left/right' : ''}</p>
             <h3 id="ex-title-${i}">${workoutExerciseTitle(baseLift(e.name), e.unilateral)}</h3>
-            <p class="ex-meta">${[setup, e.attachment ? setupText(recordedSetup(e)) : '', gripLabel(e), target ? 'Target ' + target : '', lastText(e)].filter(Boolean).join(' · ')}<span class="ex-saved" aria-hidden="true">Draft saved</span></p>
+            <p class="ex-meta">${[setup, e.attachment ? setupText(recordedSetup(e)) : gripLabel(e), target ? 'Target ' + target : '', lastText(e)].filter(Boolean).join(' · ')}<span class="ex-saved" aria-hidden="true">Draft saved</span></p>
           </div>
           <span class="ex-count"><span aria-hidden="true">0/0</span><span class="sr-only"></span></span>
         </div>

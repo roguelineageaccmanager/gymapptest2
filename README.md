@@ -355,3 +355,11 @@ volume. See [timed-set compatibility](docs/TIMED_SETS.md).
 LP follows the saved equipment/side version and keeps attachment best sets separate. See [reference sources and limits](docs/RANK_CALIBRATION.md); FreeExerciseDB supplies no LP values.
 
 Plan’s exercise library uses paired Muscle/Equipment filters, searchable movement cards and a reset action. New custom-exercise creation is removed; previously saved custom exercises and history remain usable.
+
+### Diet draft
+
+Diet stores food and recipe snapshots locally under the active account or guest profile. Goals offers JSON backup/restore and CSV diary export/import. BLS search works offline for all 7,140 foods. Values in the BLS catalogue refer to 100 g, including liquids reported by weight. Product lookup uses the exact scanned code on Open Food Facts API v3 after confirmation. The app keeps the chosen product snapshot in the personal diary. A different pack size may have its own code. Retailer-only or discontinued codes can be entered from the current label. Product lookup requires a connection. Local scanning uses ZXing for barcode fallback and Tesseract for German and English labels. Nutrient and portion suggestions are editable.
+
+BLS data attribution and conversion details are in [the bundled notice](vendor/BLS-NOTICE.txt). Open Food Facts product data is offered under the [ODbL](https://world.openfoodfacts.org/terms-of-use). Branded product data is fetched independently from the offline BLS catalogue.
+
+The optional mixed-meal adapter is disabled by default. Its browser switch is `GYM_CLOUD_CONFIG.mealPhotoEnabled`. The Edge Function uses server-only `OPENAI_API_KEY`, `MEAL_PHOTO_MODEL`, `MEAL_PHOTO_DAILY_LIMIT` and a comma-separated exact origin list in `MEAL_PHOTO_ORIGINS`. Its budget migration limits requests to five per authenticated user per UTC day and the configured global daily request cap. Provider billing limits are controlled separately. Users confirm each upload, select catalogue entries and review amounts before logging. Automated tests inject a synthetic provider response. Raw photo persistence is excluded from all diary exports.

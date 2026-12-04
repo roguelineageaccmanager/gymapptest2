@@ -60,6 +60,7 @@ export function attachmentHint(exercise,value){
 export const GRIPS = {
   default: 'Default',
   high: 'High handles',
+  low: 'Low handles',
   neutral: 'Neutral',
   overhand: 'Overhand',
   angled: 'Angled overhand',
@@ -71,7 +72,9 @@ export const GRIPS = {
 // Fixed-handle machine options are model-dependent. Match known equipment
 // rather than offering a generic grip list for every exercise.
 const gripsByExercise = new Map([
-  ['lying t bar row', ['high', 'neutral', 'overhand', 'angled', 'wide']],
+  ['lying t bar row', ['high', 'low', 'neutral', 'overhand', 'angled', 'wide']],
+  ['t bar row kelso shrug', ['high', 'low', 'neutral', 'wide']],
+  ['plate loaded wide row', ['wide', 'wideNeutral', 'overhand']],
   ['t bar row', ['neutral', 'overhand', 'wide', 'underhand']],
   ['plate loaded row', ['neutral', 'overhand']],
   ['plate loaded low row', ['neutral', 'overhand']],

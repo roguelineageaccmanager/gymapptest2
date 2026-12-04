@@ -1,0 +1,55 @@
+import {html, render, on} from '../core/dom.js';
+import {normalizeGTIN, labelProduct} from '../domain/food-diary.js';
+
+let catalog;
+const synonyms = {erdapfel:'kartoffel', erdäpfel:'kartoffel', paradeiser:'tomate', topfen:'quark', marille:'aprikose', faschiertes:'hackfleisch', karfiol:'blumenkohl'};
+export function libraryFields() {
+  return html`<label class="field"><span>Search foods</span><input class="input" type="search" data-food-query placeholder="Topfen, rice, barcode…"></label>
+    <div data-food-hits></div><p class="muted small" data-food-source role="status"></p>`;
+}
+
+export function mountLibrary(sheet, select, valid) {
+  const input = sheet.querySelector('[data-food-query]');
+  if (!input) return;
+  const hits = sheet.querySelector('[data-food-hits]'), status = sheet.querySelector('[data-food-source]');
+  let found = [], generation = 0;
+  input.oninput = async () => {
+    const current = ++generation, query = input.value.trim().toLowerCase();
+    render(hits,html``); status.textContent = ''; found = [];
+    if (!query) return;
+    if (/^\d+$/.test(query)) {
+      if (normalizeGTIN(query)) render(hits,html`<button type="button" class="btn btn-soft" data-barcode>Look up barcode</button>`);
+      else status.textContent = 'Enter a complete EAN or UPC.';
+      return;
+    }
+    try {
+      catalog ||= fetch(new URL('../../vendor/bls-foods.json',import.meta.url)).then(r => {if (!r.ok) throw Error(); return r.json();}).catch(error=>{catalog=null;throw error;});
+      const rows = await catalog;
+      if (!valid() || generation !== current) return;
+      const terms = query.split(/\s+/).map(t=>synonyms[t] || t);
+      found = rows.filter(([,de,en])=>terms.every(t=>(de+' '+en).toLowerCase().includes(t))).slice(0,20);
+      render(hits,html`${found.map(([,de,en],i)=>html`<button type="button" class="row row-btn" data-food-hit="${i}"><span class="row-main"><b>${de}</b><small>${en}</small></span></button>`)}`);
+      status.textContent = found.length ? 'BLS 4.0 · Max Rubner-Institut · CC BY 4.0 · per 100 g' : 'No match. Enter the food below.';
+    } catch { if (valid() && current === generation) status.textContent = 'Food catalogue unavailable. Enter the food below.'; }
+  };
+  on(sheet,'click','[data-food-hit]',(_,btn)=>{
+    const [sourceId,name,,kcal,protein,carbs,fat,kJ,fiber] = found[Number(btn.dataset.foodHit)];
+    const numeric = v=>typeof v==='number'?v:null;
+    select({name:name.slice(0,100),sourceId,source:'BLS 4.0',gramsPerServing:100,portions:1,kcal:numeric(kcal),protein:numeric(protein),carbs:numeric(carbs),fat:numeric(fat),kJ,fiber,carbDefinition:'available'});
+    render(hits,html``); input.value='';
+  });
+  on(sheet,'click','[data-barcode]',async ()=>{
+    const code = normalizeGTIN(input.value), current=++generation;
+    if (!code) return;
+    status.textContent='Looking up product…';
+    try {
+      const url='https://world.openfoodfacts.org/api/v3/product/'+code+'.json?fields=product_name,product_name_de,product_name_en,nutriments,nutrition_data_per,last_modified_t,brands,countries_tags,product_quantity,product_quantity_unit,serving_quantity,serving_quantity_unit,drained_weight,drained_weight_unit';
+      const response=await fetch(url,{signal:AbortSignal.timeout(8000),credentials:'omit'});
+      if (!response.ok) throw Error(response.status===429?'Too many lookups. Try later.':'Product unavailable.');
+      const {product}=await response.json();
+      if (!product) throw Error('Unknown product. Enter its label values.');
+      const row=labelProduct(product,code);
+      if (valid() && current===generation) {select(row);render(hits,html``);status.textContent='Open Food Facts · ODbL · check against the pack.';}
+    } catch(error) {if(valid() && current===generation)status.textContent=error.message+' You can enter the label manually.';}
+  });
+}

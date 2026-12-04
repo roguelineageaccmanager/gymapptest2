@@ -1,0 +1,43 @@
+import {it,expect} from 'vitest';
+import {readFileSync} from 'node:fs';
+import {normalizeGTIN,validateDiary,diaryCSV,labelProduct,recipeFood} from '../../js/domain/food-diary.js';
+import {labelColumns,parseLabel} from '../../js/domain/food-label.js';
+
+const row={id:'a',name:'=SUM(A1)',date:'2026-12-01',meal:'Lunch',portions:2,kcal:500,protein:null,fat:0,carbs:80};
+it('keeps recipe snapshots, unknown macros, zero fat and fractional portions',()=>{
+  const food=recipeFood('Pasta',[row],1500,5);
+  expect(food.kcal*3).toBe(200);expect(food.fat).toBe(0);expect(food.protein).toBeNull();
+  row.name='=SUM(A1)';expect(validateDiary([row])).toEqual([row]);
+  expect(()=>validateDiary([row,row])).toThrow();expect(diaryCSV([row])).toContain('"\'=SUM(A1)"');
+});
+it('keeps GTIN leading zeros and product nutrients on their declared basis',()=>{
+  expect(normalizeGTIN('036000291452')).toBe('036000291452');expect(normalizeGTIN('036000291451')).toBeNull();
+  expect(labelProduct({product_name:'Shake',nutrition_data_per:'100 ml',nutriments:{'energy-kcal_100g':50,fat_100g:0}},'036000291452')).toMatchObject({mlPerServing:100,fat:0,protein:null,kcal:50});
+});
+it('reads German dual-column labels with decimal commas and distinct energy units',()=>{
+  const text='pro 100 ml / Portion\nEnergie 820 kJ 195 kcal / 410 kJ 97,5 kcal\nFett 0 g / 0 g\nEiweiß 4 g / 2 g';
+  expect(labelColumns(text)).toEqual(['100ml','portion']);expect(parseLabel(text,1)).toEqual({kcal:97.5,fat:0,protein:2});
+});
+it('includes separate cooked and uncooked rice entries from BLS',()=>{
+  const foods=JSON.parse(readFileSync('vendor/bls-foods.json','utf8'));
+  const rices=foods.filter(r=>/rice/i.test(r[2]) && /reis/i.test(r[1]));
+  expect(rices.some(r=>/gekocht/i.test(r[1]) && r[3]*2<400)).toBe(true);
+  expect(rices.some(r=>r[3]*2>650)).toBe(true);
+});
+it('restores CSV amounts and missing values only for the exporting account',async()=>{
+  const {readDiaryCSV}=await import('../../js/domain/food-diary.js');
+  const csv=diaryCSV([{...row,name:'=rice, "cooked"'}],'dietDiary:guest');
+  expect(readDiaryCSV(csv,'dietDiary:guest')[0]).toMatchObject({...row,name:'=rice, "cooked"'});
+  expect(()=>readDiaryCSV(csv,'dietDiary:else')).toThrow();
+});
+it('accepts reviewable mixed-meal candidates and rejects a provider response with invented quantities',async()=>{
+  const {suggestions,validatedItems}=await import('../../supabase/functions/meal-photo/provider.mjs');
+  const items=['Chicken','Rice','Sauce'].map(food=>({food,preparation:'',grams:null,uncertainty:'Confirm portion'}));
+  const result=await suggestions('synthetic',{model:'test',key:'test'},async(url,request)=>{
+    expect(url).toBe('https://api.openai.com/v1/responses');
+    expect(JSON.parse(request.body).store).toBe(false);
+    return Response.json({output:[{content:[{type:'output_text',text:JSON.stringify({items})}]}]});
+  });
+  expect(result).toEqual(items);
+  expect(()=>validatedItems({items:[{...items[0],grams:-1}]})).toThrow();
+});

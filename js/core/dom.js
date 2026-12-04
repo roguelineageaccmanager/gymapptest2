@@ -36,8 +36,8 @@ export function html(strings, ...values) {
 // values escaped) or fixed strings from this codebase.
 const policy = globalThis.trustedTypes?.createPolicy?.('tracker', {
   createHTML: (s) => s,
-  // Allow only the two workers bundled with the app.
-  createScriptURL: (u) => { if (u !== 'sw.js' && u !== 'js/meal-worker.js') throw new TypeError('Script URL not allowed: ' + u); return u; },
+  // Allow only the workers bundled with the app.
+  createScriptURL: (u) => { if (u !== 'sw.js' && !['js/meal-worker.js','js/barcode-worker.js','vendor/food-scan/worker.min.js'].includes(u)) throw new TypeError('Script URL not allowed: ' + u); return u; },
 }) ?? null;
 
 /** Script URL accepted by the Trusted Types policy. */

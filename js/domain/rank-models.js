@@ -69,6 +69,9 @@ export function catalogueRankModel(entry) {
   if (['seated lumbar extension machine','abdominal crunch machine'].includes(name)) {
     use(43 / RANK_REFERENCE_BODYWEIGHT, 'trunk-machine-reference');
   }
+  // The gym's plate-loaded dip uses total added plates. At 90 kg its
+  // usual 8–12 rep working range spans Gold 3 to Gold 2.
+  if (name === 'plate loaded triceps dip') use(102 / RANK_REFERENCE_BODYWEIGHT, 'plate-loaded-dip-reference');
   const fixedReferenceKg = +(reference * RANK_REFERENCE_BODYWEIGHT).toFixed(4);
   return { muscle, reference, fixedReferenceKg, mode:bodyweight ? 'bodyweight' : 'load',
     factor: /push up/.test(name) ? .65 : 1, multiplier, unilateral,
