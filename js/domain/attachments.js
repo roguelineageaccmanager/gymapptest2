@@ -1,3 +1,4 @@
+import { CATALOG } from './catalog.js';
 import { exerciseId } from './exercises.js';
 
 // Setup metadata, not a new exercise identity or strength multiplier.
@@ -28,13 +29,14 @@ const cableSetups = new Map([
  ['cable russian twists', ['handle','rope']],
  ['standing cable lift', ['handle','rope']],
 ]);
+const cableExercises = new Set(CATALOG.filter(entry=>entry.equipment==='cable').map(entry=>exerciseId(entry.name)));
 export function attachmentOptions(name){
  const n=String(name).toLowerCase();
  const setup=cableSetups.get(n);
  if(setup)return ['none',...setup];
  const grip=/\brows?\b|deadlift|\brdl\b|shrug|pull[ -]?up|chin[ -]?up|pulldown|rack pull/.test(n);
  const withGrip=options=>grip?[...options,'liftingstraps']:options;
- if(!/cable|pulldown|pushdown|rope (?:hammer|crunch)|face pull/.test(n)||/machine|plate.loaded|barbell|dumbbell/.test(n))return grip?['none','liftingstraps']:[];
+ if(!/cable|pulldown|pushdown|rope (?:hammer|crunch)|face pull/.test(n)||/machine|plate.loaded|barbell|dumbbell/.test(n))return cableExercises.has(exerciseId(name))?['none','handle','handles','bar','rope','cuff','ankle']:grip?['none','liftingstraps']:[];
  if(/rope/.test(n))return withGrip(['none','rope','shortrope','longrope']);
  if(/v.bar/.test(n))return withGrip(['none','vbar']);
  if(/straight.bar/.test(n))return withGrip(['none','bar']);
@@ -45,10 +47,17 @@ export function attachmentOptions(name){
  if(/straight.arm.*pulldown/.test(n))return withGrip(['none','handle','handles','cuff','strap','rope','shortrope','longrope','bar','vbar','latbar','neutralhandle','widehandle']);
  if(/curl|tricep|pushdown|crunch|face pull/.test(n))return ['none','handle','handles',...(/curl|tricep|pushdown/.test(n)?['cuff']:[]),'strap','rope','shortrope','longrope','bar','ezbar','vbar'];
  if(/row|pulldown|fly|press|wood chop|woodchop|pullover/.test(n))return withGrip(['none','handle','handles',...(/row|pulldown|fly/.test(n)?['cuff']:[]),'strap','rope','shortrope','longrope','bar','vbar',...(/row|pulldown/.test(n)?['latbar','neutralhandle','widehandle']:[])]);
- return [];
+ return cableExercises.has(exerciseId(name))?['none','handle','handles','bar','rope','cuff','ankle']:[];
 }
 export function attachmentFor(name,value){return typeof value==='string'&&attachmentOptions(name).includes(value)?value:undefined;}
 export const attachmentLabel=exercise=>ATTACHMENTS[attachmentFor(exercise.name,exercise.attachment)]||'';
+
+export function needsAttachment(exercise) {
+ const options=attachmentOptions(exercise.name);
+ if(!options.some(value=>value!=='none' && value!=='liftingstraps')) return false;
+ const selected=attachmentFor(exercise.name,exercise.attachment);
+ return !selected || selected==='none' || selected==='liftingstraps';
+}
 
 export function attachmentHint(exercise,value){
  if(value==='liftingstraps')return 'Grip aid wrapped around the handle or bar';

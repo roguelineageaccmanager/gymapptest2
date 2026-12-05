@@ -9,7 +9,7 @@ import { openSession, getActive } from './session.js';
 import { pickWorkout, openDay } from './calendar.js';
 import { icons } from './icons.js';
 import { sessionKey, workingSetProgress } from '../domain/logs.js';
-import { todayWorkoutSaveStatus, refreshCalendarData } from '../cloud/sync.js';
+import { refreshCalendarData } from '../cloud/sync.js';
 import { listen } from '../core/store.js';
 
 let upcomingDays = 14;
@@ -63,7 +63,6 @@ function hero() {
       <p class="eyebrow">${icons.check} Workout saved</p>
       <h2 class="hero-title">${session.day}</h2>
       <p class="hero-meta">${[session.duration ? fmtClock(session.duration) : '', exercises + (exercises === 1 ? ' exercise' : ' exercises'), sets + (sets === 1 ? ' completed set' : ' completed sets'), partial ? partial + ' one-sided' : ''].filter(Boolean).join(' · ')}</p>
-      <p class="hero-meta" role="status">${todayWorkoutSaveStatus(today, session)}</p>
       <div class="btn-row"><button type="button" class="btn btn-soft" data-start="${session.day}" data-session-key="${sessionKey(today, session)}" data-key="hero-action">View or edit</button>
         ${name && name !== session.day && state.workouts[name]?.length ? html`<button type="button" class="btn btn-primary" id="startToday" data-start="${name}">View ${name}</button>` : ''}</div></section>`;
   }

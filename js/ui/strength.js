@@ -106,6 +106,14 @@ const lpLabel = (rank, {training, estimated}) => rank.lp + (training ? ' Trainin
 const liftRankType = lift => ({ training: !!lift.trainingRank, estimated: !!lift.estimatedRank });
 const workingRounds = lift => lift.sets - (lift.pairedSets || 0);
 const countLabel = (count, label) => count + ' ' + label + (count === 1 ? '' : 's');
+function strongestSetups(lifts) {
+  const best=new Map();
+  for(const lift of lifts){
+    const key=exerciseId(baseLift(lift.name));
+    if(!best.has(key) || (liftDisplayRank(lift)?.score??-1)>(liftDisplayRank(best.get(key))?.score??-1))best.set(key,lift);
+  }
+  return [...best.values()];
+}
 function exerciseRow(lift) {
   const rank = liftDisplayRank(lift);
   const best = lift.estimatedBestSet || lift.bestSet;
@@ -120,7 +128,7 @@ export function bodygraphPanel(stats) {
   const rankedMuscles = [...stats.muscles].sort((a, b) => (b.rank?.score ?? -1) - (a.rank?.score ?? -1));
   return html`<section class="bodygraph-panel" aria-label="Bodygraph"><div class="bodygraph-figures">${bodyFigure('front', stats)}${bodyFigure('back', stats)}</div></section>
     <header class="strength-section-head"><h2>Muscle rankings</h2><small>${stats.muscles.filter(m => m.rank).length} / ${stats.muscles.length}</small></header>
-    <div class="muscle-rankings">${rankedMuscles.map(muscle => html`<details class="muscle-rank-card " data-key="muscle-${muscle.id}" data-rank-muscle="${muscle.id}" data-rank-color="${color(muscle.rank)}"><summary>${rankBadge(muscle.rank)}<span class="muscle-rank-name"><b>${muscle.name}</b><strong>${muscle.rank?.name || 'Unranked'}</strong></span><span class="muscle-rank-score">${muscle.rank ? lpLabel(muscle.rank, muscle) : '—'}</span>${icons.chevron}</summary><div class="muscle-rank-body">${muscle.rank ? html`${rankMeter(muscle.rank)}<div class="rank-next"><span>${lpLabel(muscle.rank, muscle)}</span><span>${muscle.rank.next?.name || 'Maximum rank'}</span></div>` : ''}${muscle.exercises.length ? muscle.exercises.map(exerciseRow) : html`<p class="muted small">No completed ${muscle.name.toLowerCase()} sets yet.</p>`}</div></details>`)}</div>`;
+    <div class="muscle-rankings">${rankedMuscles.map(muscle => html`<details class="muscle-rank-card " data-key="muscle-${muscle.id}" data-rank-muscle="${muscle.id}" data-rank-color="${color(muscle.rank)}"><summary>${rankBadge(muscle.rank)}<span class="muscle-rank-name"><b>${muscle.name}</b><strong>${muscle.rank?.name || 'Unranked'}</strong></span><span class="muscle-rank-score">${muscle.rank ? lpLabel(muscle.rank, muscle) : '—'}</span>${icons.chevron}</summary><div class="muscle-rank-body">${muscle.rank ? html`${rankMeter(muscle.rank)}<div class="rank-next"><span>${lpLabel(muscle.rank, muscle)}</span><span>${muscle.rank.next?.name || 'Maximum rank'}</span></div>` : ''}${muscle.exercises.length ? strongestSetups(muscle.exercises).map(exerciseRow) : html`<p class="muted small">No completed ${muscle.name.toLowerCase()} sets yet.</p>`}</div></details>`)}</div>`;
 }
 export function yourRankPanel(stats) {
   const regions = bodyRegions(stats);
@@ -139,7 +147,7 @@ export function yourRankPanel(stats) {
 }
 export function exerciseRankingList(stats, query = '') {
   const lifts = stats.exercises.filter(lift => ([lift.name, exerciseDisplayName(lift.name), attachmentLabel(lift)].join(' ')).toLowerCase().includes(query.toLowerCase()));
-  return html`<div class="strength-lift-list">${lifts.length ? lifts.filter((lift,i)=>baseLift(lift.name)!=='Cable Curl' || i===lifts.findIndex(other=>baseLift(other.name)==='Cable Curl')).map(exerciseRow) : html`<p class="empty-inline">${query ? 'No matching exercises.' : 'Your completed exercises appear here.'}</p>`}</div>`;
+  return html`<div class="strength-lift-list">${lifts.length ? strongestSetups(lifts).map(exerciseRow) : html`<p class="empty-inline">${query ? 'No matching exercises.' : 'Your completed exercises appear here.'}</p>`}</div>`;
 }
 function setStatsExerciseHidden(name, hidden) {
   const list=cleanHiddenStatsExercises(state.settings.hiddenStatsExercises).filter(item=>exerciseId(item)!==exerciseId(name));

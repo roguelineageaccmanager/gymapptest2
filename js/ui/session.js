@@ -1,7 +1,7 @@
 import { warmupProfile, setupWarmupWeight } from '../domain/auto-warmup.js';
 import { baseLift, comparableRows, recordedSetup, setupText, timerElapsed } from '../domain/set-setup.js';
 import { chooseOption } from "./choice.js";
-import { ATTACHMENTS, attachmentOptions, attachmentFor, gripFor, gripLabel } from '../domain/attachments.js';
+import { ATTACHMENTS, needsAttachment, attachmentOptions, attachmentFor, gripFor, gripLabel } from '../domain/attachments.js';
 import { measurement, isSecondsTarget, isTimedCardioExercise, defaultTarget, withUnit } from '../domain/measurement.js';
 import { exerciseDisplayName, exerciseId, isTBarRow, sameExercise, workoutExerciseTitle } from '../domain/exercises.js';
 import { equipmentLabel, movementFor } from '../domain/movement-groups.js';
@@ -187,7 +187,7 @@ export function openSession(day, date = ymd(), { key = null, fresh = false, auto
   } else if (Array.isArray(resume?.sessionExercises)) {
     // Keep started rows stable, and append newly planned exercises in plan order.
     exercises = sanitizeWorkout(resume.sessionExercises);
-    if (activeHere?.key === sessionRef && routine) {
+    if (routine && (activeHere?.key === sessionRef || !resume.startedAt)) {
       const merged = applyRunningPlan(exercises, routine, resume);
       addedFromPlan = JSON.stringify(merged) !== JSON.stringify(exercises);
       exercises = merged;
@@ -633,6 +633,14 @@ async function start({ quiet = false } = {}) {
   const current = s;
   starting = true;
   try {
+    if (!s.quick && !s.existing && s.exercises.some(needsAttachment)) {
+      toast('Choose an attachment in Plan before starting.');
+      const incomplete=Object.entries(state.workouts).map(([name,items])=>[name,items.filter(needsAttachment)]).filter(([,items])=>items.length);
+      const edit=await openSheet({title:'Choose attachments',body:html`${incomplete.map(([name,items])=>html`<button type="button" class="row row-btn" data-fix-routine="${name}"><span class="row-main"><b>${name}</b><small>${items.map(e=>exerciseDisplayName(e.name)).join(', ')}</small></span>${icons.chevron}</button>`)}`,
+        onMount(sheet,close){on(sheet,'click','[data-fix-routine]',(_,button)=>close(button.dataset.fixRoutine));},actions:[{label:'Cancel'}],settleHistory:true});
+      if(edit && s===current){closeSession(false);emit('gym:edit-running-plan',edit);}
+      return false;
+    }
     const other = getActive();
     if (other && other.key !== s.key) {
       const mins = Math.round((Date.now() - other.startedAt) / 60000);

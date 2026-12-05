@@ -32,6 +32,7 @@ export function openSheet({ title, subtitle = '', body = '', actions = [], onMou
             <h2 id="${id}">${title}</h2>
             ${subtitle ? html`<p class="sheet-sub">${subtitle}</p>` : ''}
           </div>
+          ${dismissible ? html`<button type="button" class="icon-btn sheet-close" data-sheet-close aria-label="Close">${icons.x}</button>` : ''}
         </header>
         <div class="sheet-body" id="${id}-body">${body}<p class="form-status" aria-live="polite"></p></div>
         ${actions.length ? html`<div class="sheet-actions">${actions.map((a, i) => html`<button type="${a.submit ? 'submit' : 'button'}" class="btn btn-${a.tone || 'secondary'}" data-sheet-action="${i}">${a.label}</button>`)}</div>` : ''}
@@ -93,6 +94,7 @@ export function openSheet({ title, subtitle = '', body = '', actions = [], onMou
     const onBack = () => { if (closable()) finish(null, true); else closeLayer = pushLayer(onBack); };
     let closeLayer = pushLayer(onBack);
 
+    sheet.querySelector('[data-sheet-close]')?.addEventListener('click',()=>{if(closable()) finish(null);});
     let startedOutside = false;
     backdrop.addEventListener('pointerdown', event => { startedOutside = event.target === backdrop; });
     backdrop.addEventListener('wheel', event => { if (event.target === backdrop) event.preventDefault(); }, { passive: false });

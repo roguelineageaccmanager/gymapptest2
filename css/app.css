@@ -2426,3 +2426,11 @@ html:root .confirmation-sheet .sheet-actions .btn-primary { background: var(--se
 #page-today .hero-card.done .btn { min-height:44px; padding:6px 12px; }
 .strength-detail .lift-rank-heading { padding:10px 12px; border-radius:var(--r-md); background:linear-gradient(110deg,color-mix(in srgb,var(--rank-color) 14%,transparent),transparent 80%); }
 .strength-detail .lift-rank-heading .rank-emblem { filter:drop-shadow(0 0 7px color-mix(in srgb,var(--rank-color) 58%,transparent)); }
+
+#page-plan .plan-routines-heading { grid-template-columns:minmax(0,1fr); justify-content:stretch; align-items:stretch; }
+.sheet-head { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
+.sheet-close { flex:none; width:44px; height:44px; }
+:root:is([data-no-backgrounds],[data-clear-fill]) :is(.strength-lift-list,.rank-exercise,.lift-rank-heading,.muscle-rank-card summary,#page-plan .routine) {
+  background:transparent !important; box-shadow:none !important; border-color:transparent;
+}
+:root[data-no-backgrounds] .sheet { background:var(--bg); backdrop-filter:none; }
