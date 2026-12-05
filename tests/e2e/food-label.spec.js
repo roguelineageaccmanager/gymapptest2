@@ -33,6 +33,7 @@ test('reviews exact barcode products and records unknown macros separately from 
   }}}));
   await open(page);await tab(page,'diet');
   await page.locator('[data-meal=Breakfast] [data-diet-action=add]').click();
+  await page.locator('[data-food-method=barcode]').click();
   await page.locator('[data-food-query]').fill('036000291452');
   await page.getByRole('button',{name:'Look up barcode'}).click();
   await expect(page.getByLabel('Amount (ml)',{exact:true})).toBeVisible();
@@ -63,6 +64,7 @@ test('BLS and recipe portions survive a reload with their nutrient snapshots',as
   await open(page);await tab(page,'diet');
   const meal=page.locator('[data-meal=Breakfast]');
   await meal.locator('[data-diet-action=add]').click();
+  await page.locator('[data-food-method=search]').click();
   await page.locator('[data-food-query]').fill('Vollkornbrot');
   await page.locator('[data-food-hit]').first().click();
   await page.getByLabel('Amount (g)',{exact:true}).fill('200');
@@ -73,6 +75,7 @@ test('BLS and recipe portions survive a reload with their nutrient snapshots',as
   await page.getByRole('button',{name:'Save recipe',exact:true}).click();
   await page.reload();await tab(page,'diet');
   await meal.locator('[data-diet-action=add]').click();
+  await page.locator('[data-food-method=saved]').click();
   await page.getByRole('button',{name:/Saved meals/}).click();
   await page.getByRole('option',{name:'Bread batch'}).click();
   await page.getByLabel('Amount (g)',{exact:true}).fill('300');

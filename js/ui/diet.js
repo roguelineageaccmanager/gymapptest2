@@ -27,22 +27,25 @@ let section = 'Overview';
 const goalKey = () => key() + ':goals';
 const total = (rows,nutrient) => amount(rows.reduce((sum,row)=>sum+row[nutrient]*row.portions,0));
 
+function gauge(progress) {
+  const arc = 'M 24 164 A 91 91 0 1 1 176 164';
+  return html`<svg viewBox="0 0 200 178" aria-hidden="true"><path class="dial-track" d="${arc}"/>
+    ${progress>0?html`<path class="dial-fill" d="${arc}" pathLength="100" stroke-dasharray="${Math.min(progress,1)*100} 101"/>`:''}</svg>`;
+}
+
 function overview(entries,goals) {
   const calories = Math.round(total(entries,'kcal'));
   const goal = goals.kcal, fraction = goal ? Math.min(calories/goal,1) : 0;
-  const angle = Math.PI*(1-fraction);
   return html`<section class="card diet-energy"><header class="card-head"><h2>Daily energy</h2>
     <button class="link-btn" data-diet-goals>${goal ? 'Edit goal' : 'Set goal'}</button></header>
-    <div class="energy-dial"><svg viewBox="0 0 240 130" aria-hidden="true">
-      <path d="M 16 116 A 104 104 0 0 1 224 116" class="dial-track"/>
-      <path d="M 16 116 A 104 104 0 0 1 224 116" class="dial-fill" pathLength="100" stroke-dasharray="${fraction*100} 101"/>
-      <circle cx="${120+104*Math.cos(angle)}" cy="${116-104*Math.sin(angle)}" r="5" class="dial-marker"/>
-    </svg><div class="dial-value"><strong>${calories.toLocaleString()}</strong><small>kcal</small></div></div>
-    <div class="energy-summary"><b>${goal ? Math.abs(goal-calories).toLocaleString()+' kcal' : 'Daily goal'}</b><small>${goal ? (calories>goal?'over daily goal':'remaining today') : 'Choose a calorie target'}</small>${goal?html`<small>Daily goal · ${goal.toLocaleString()} kcal</small>`:''}</div>
+    <div class="energy-dial">${gauge(fraction)}<div class="dial-value energy-summary">
+      <strong>${calories.toLocaleString()}</strong><small>kcal eaten</small>
+      ${goal?html`<b>${Math.abs(goal-calories).toLocaleString()} ${calories>goal?'over goal':'left'}</b><small>Goal · ${goal.toLocaleString()} kcal</small>`:html`<small>No goal set</small>`}
+    </div></div>
     <div class="diet-macros">${nutrients.slice(1).map(([id,label])=>{
       const grams=total(entries,id),missing=entries.some(row=>row[id]==null),goal=goals[id];
       const value=missing && entries.every(row=>row[id]==null)?'Unknown':grams+' g'+(missing?' recorded':'');
-      return html`<div class="macro-meter"><svg viewBox="0 0 46 28" aria-hidden="true"><path class="dial-track" d="M4 24a19 19 0 0 1 38 0"/><path class="dial-fill" d="M4 24a19 19 0 0 1 38 0" pathLength="100" stroke-dasharray="${goal?Math.min(100,grams/goal*100):0} 101"/></svg><span><small>${label}</small><b>${value}</b>${goal?html`<small>of ${goal} g</small>`:''}</span></div>`;
+      return html`<div class="macro-meter">${gauge(goal?grams/goal:0)}<span><small>${label}</small><b>${value}</b>${goal?html`<small>of ${goal} g</small>`:''}</span></div>`;
     })}</div></section>
     ${mealDiary(entries)}
     ${backupControls()}`;
@@ -191,12 +194,28 @@ function foodFields(row={}, removable=false) {
     ${removable ? html`<button type="button" class="link-btn" data-remove-food>Remove food</button>` : ''}</fieldset>`;
 }
 
+async function chooseFoodMethod(meal) {
+  const owner=key();
+  const methods=[
+    ['barcode','Barcode',icons.barcode],['label','Nutrition label',icons.label],
+    ['photo','Meal photo',icons.camera],['manual','Create food',icons.edit],
+    ['search','Search foods',icons.search],
+  ];
+  if(diary().length || favorites().length || recipes().length)methods.push(['saved','Recent & saved',icons.clock]);
+  const method=await openSheet({title:'Add food',subtitle:meal,settleHistory:true,
+    body:html`<div class="food-methods">${methods.map(([id,label,icon])=>html`<button type="button" class="btn btn-soft" data-food-method="${id}">${icon}<span>${label}</span></button>`)}</div>`,
+    onMount(sheet,close){on(sheet,'click','[data-food-method]',(_,button)=>close(button.dataset.foodMethod));},
+    actions:[{label:'Cancel'}]});
+  if(method && owner===key())await editFood(meal,null,method==='photo',null,method);
+}
+
 async function editFood(meal, existing, scan=false, initialPhoto, mode='manual', reviewedFoods) {
   const accountKey=key(), date=selected || ymd(), recent=[...new Set(diary().slice().reverse().map(row=>row.name))].slice(0,8);
+  const picking=mode==='search' || mode==='saved';
   let photoUrl, worker, nextMode, mixedFoods;
   const lifetime=new AbortController();
   const stopAccount=listen('gym:account',()=>{if(key()!==accountKey)lifetime.abort();});
-  const title = {barcode:'Scan barcode',label:'Scan nutrition label',photo:'Scan meal photo'}[mode] || (scan?'Scan food':existing?'Edit food':'Add food');
+  const title = {barcode:'Scan barcode',label:'Scan nutrition label',photo:'Scan meal photo',search:'Search foods',saved:'Recent & saved',manual:existing?'Edit food':'Create food'}[mode] || (scan?'Scan food':existing?'Edit food':'Add food');
   await openSheet({title, settleHistory:true, subtitle:meal, body:html`
     ${scan ? html`<div class="btn-row"><button type="button" class="btn btn-soft" data-take-meal-photo>${icons.camera} Take photo</button>
       <button type="button" class="btn btn-soft" data-choose-meal-photo>${icons.image} Choose photo</button></div>
@@ -205,17 +224,16 @@ async function editFood(meal, existing, scan=false, initialPhoto, mode='manual',
     ${mode==='barcode'||mode==='label' ? html`<div class="btn-row"><button type="button" class="btn btn-soft" data-package-camera>Take photo</button><button type="button" class="btn btn-soft" data-package-choose>Choose photo</button></div><input hidden type="file" accept="image/*" data-package-file>
       <div data-package-preview hidden><canvas class="package-crop-photo" aria-label="Selected package photo"></canvas><div class="btn-row"><button class="link-btn" type="button" data-rotate-package>Rotate</button><button class="link-btn" type="button" data-crop-package>Crop</button></div><p data-crop-hint hidden></p>
       <button type="button" class="btn btn-primary" data-read-package>${mode==='barcode'?'Read barcode':'Scan label'}</button></div><p role="status" data-package-status></p>${mode==='label' ? html`<details data-label-transcript hidden><summary>Detected label text</summary><pre></pre></details>` : ''}` : ''}
-    ${!existing && !scan && mode==='manual' ? html`<div class="btn-row"><button type="button" class="link-btn" data-food-mode="barcode">Barcode</button><button type="button" class="link-btn" data-food-mode="label">Nutrition label</button><button type="button" class="link-btn" data-food-mode="photo">Meal photo</button>${account.user && mixedMealEnabled()?html`<label class="btn btn-soft">Identify a mixed meal<input type="file" accept="image/*" data-mixed-file></label>`:''}</div>` : ''}
-    ${!existing && !scan ? libraryFields() : ''}
-    ${!existing && !scan && favorites().length ? choiceField({label:'Favorites',value:'Choose food',field:'diet-favorite'}) : ''}
-    ${!existing && !scan && recipes().length ? choiceField({label:'Saved meals',value:'Choose recipe',field:'diet-recipe'}) : ''}
-    ${!existing && recent.length && !scan ? choiceField({label:'Recent foods',value:'Choose food',field:'diet-recent'}) : ''}
-    <div data-food-list>${scan ? '' : foodFields(existing || {})}</div>
+    ${mode==='photo' ? html`${account.user && mixedMealEnabled()?html`<label class="btn btn-soft">Identify a mixed meal<input type="file" accept="image/*" data-mixed-file></label>`:''}` : ''}
+    ${mode==='search' || mode==='barcode' ? libraryFields(mode==='barcode') : ''}
+    ${mode==='saved' && favorites().length ? choiceField({label:'Favorites',value:'Choose food',field:'diet-favorite'}) : ''}
+    ${mode==='saved' && recipes().length ? choiceField({label:'Saved meals',value:'Choose recipe',field:'diet-recipe'}) : ''}
+    ${mode==='saved' && recent.length ? choiceField({label:'Recent foods',value:'Choose food',field:'diet-recent'}) : ''}
+    <div data-food-list>${scan || picking ? '' : foodFields(existing || {})}</div>
     ${scan ? html`<button type="button" class="link-btn" data-extra-food>Add another food</button>` : ''}
     ${!scan ? html`<label class="toggle compact"><input type="checkbox" data-save-favorite>Save to favorite foods</label>` : ''}
     <p class="form-error" aria-live="polite"></p>`,
     onMount(sheet,close) {
-      on(sheet,'click','[data-food-mode]',(_,btn)=>{nextMode=btn.dataset.foodMode;close(nextMode);});
       on(sheet,'change','[data-mixed-file]',async(_,input)=>{
         const file=input.files[0];input.value='';if(!file)return;
         const valid=()=>key()===accountKey && !lifetime.signal.aborted && sheet.isConnected;
@@ -225,8 +243,16 @@ async function editFood(meal, existing, scan=false, initialPhoto, mode='manual',
       const field = name=>sheet.querySelector('[name="'+name+'"]'), list=sheet.querySelector('[data-food-list]');
       on(sheet,'click','[data-food-amount]',(_,btn)=>{btn.closest('fieldset').querySelector('[name=portions]').value=btn.dataset.foodAmount;});
       function selectFood(row) {
+        if(picking){
+          sheet.querySelector('[data-save-favorite]').closest('label').hidden=false;
+          sheet.querySelector('button[type=submit]').hidden=false;
+        }
         replaceContent(list,foodFields(row));
         list.querySelector('fieldset').foodSnapshot = row;
+      }
+      if(picking){
+        sheet.querySelector('[data-save-favorite]').closest('label').hidden=true;
+        sheet.querySelector('button[type=submit]').hidden=true;
       }
       mountLibrary(sheet,selectFood,()=>key()===accountKey && sheet.isConnected && !sheet.closest('.sheet-backdrop')?.inert);
       let scanNumber=0, packageFile, firstCorner, crop, turns=0, cropping=false;
@@ -537,6 +563,7 @@ export function initDiet() {
     }
     if(action==='prev'||action==='next'){selected=ymd(addDays(parseYmd(date),action==='prev'?-1:1));renderDiet();return;}
     if(action==='recipe'){await saveRecipe(meal,date);return;}
+    if(action==='add'){await chooseFoodMethod(meal);return;}
     if(action!=='repeat'){await editFood(meal,null,action==='scan');return;}
     const accountKey=key(), past=diary().filter(row=>row.meal===meal && row.date<date);
     const dates=[...new Set(past.map(row=>row.date))].sort().reverse();

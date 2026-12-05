@@ -16,6 +16,7 @@ test('Diet uses themed meal and recent-food pickers', async ({page}) => {
   await expect(page.locator('.energy-summary')).toContainText('2,200');
   const breakfast = page.locator('[data-meal=Breakfast]');
   await breakfast.getByRole('button',{name:'Add food',exact:true}).click();
+  await page.locator('[data-food-method=saved]').click();
   await page.getByRole('button',{name:/Recent foods/}).click();
   await page.getByRole('option',{name:'Oats',exact:true}).click();
   await expect(page.locator('.sheet-backdrop.open [name=food]')).toHaveValue('Oats');
@@ -65,10 +66,37 @@ test('food search updates its best matches as the query changes', async ({page})
   await open(page);
   await tab(page,'diet');
   await page.locator('[data-meal=Breakfast]').getByRole('button',{name:'Add food',exact:true}).click();
+  await page.locator('[data-food-method=search]').click();
   const search = page.locator('[data-food-query]');
   const first = page.locator('[data-food-hit] b').first();
   for (const query of ['c', 'chicken', 'Vollkornbrot']) {
     await search.fill(query);
     await expect(first).toHaveText(new RegExp('^' + query, 'i'));
   }
+});
+
+test('energy labels stay inside their gauges and manual logging starts from a method choice', async ({page}) => {
+  await open(page);
+  await tab(page,'diet');
+  for(const width of [320,540,900]){
+    await page.setViewportSize({width,height:800});
+    const fits=await page.locator('.energy-dial,.macro-meter').evaluateAll(meters=>meters.every(meter=>{
+      const arc=meter.querySelector('svg').getBoundingClientRect();
+      return [...meter.querySelectorAll('strong,b,small')].every(label=>{
+        const text=document.createRange();
+        text.selectNodeContents(label);
+        const box=text.getBoundingClientRect();
+        return box.left>=arc.left && box.right<=arc.right && box.top>=arc.top && box.bottom<=arc.bottom;
+      });
+    }));
+    expect(fits).toBe(true);
+  }
+  await page.locator('[data-meal=Breakfast] [data-diet-action=add]').click();
+  await expect(page.getByRole('button',{name:'Create food',exact:true})).toBeVisible();
+  await expect(page.locator('[name=food]')).toHaveCount(0);
+  await page.getByRole('button',{name:'Create food',exact:true}).click();
+  await page.getByLabel('Name',{exact:true}).fill('Test peach');
+  await page.getByLabel('Energy per serving (kcal)').fill('60');
+  await sheetAction(page,'Log food');
+  await expect(page.locator('[data-meal=Breakfast]')).toContainText('Test peach');
 });
