@@ -28,8 +28,8 @@ const goalKey = () => key() + ':goals';
 const total = (rows,nutrient) => amount(rows.reduce((sum,row)=>sum+row[nutrient]*row.portions,0));
 
 function gauge(progress) {
-  const arc = 'M 24 164 A 91 91 0 1 1 176 164';
-  return html`<svg viewBox="0 0 200 178" aria-hidden="true"><path class="dial-track" d="${arc}"/>
+  const arc = 'M 12 100 A 88 88 0 0 1 188 100';
+  return html`<svg viewBox="0 0 200 110" aria-hidden="true"><path class="dial-track" d="${arc}"/>
     ${progress>0?html`<path class="dial-fill" d="${arc}" pathLength="100" stroke-dasharray="${Math.min(progress,1)*100} 101"/>`:''}</svg>`;
 }
 
@@ -38,10 +38,12 @@ function overview(entries,goals) {
   const goal = goals.kcal, fraction = goal ? Math.min(calories/goal,1) : 0;
   return html`<section class="card diet-energy"><header class="card-head"><h2>Daily energy</h2>
     <button class="link-btn" data-diet-goals>${goal ? 'Edit goal' : 'Set goal'}</button></header>
-    <div class="energy-dial">${gauge(fraction)}<div class="dial-value energy-summary">
-      <strong>${calories.toLocaleString()}</strong><small>kcal eaten</small>
-      ${goal?html`<b>${Math.abs(goal-calories).toLocaleString()} ${calories>goal?'over goal':'left'}</b><small>Goal · ${goal.toLocaleString()} kcal</small>`:html`<small>No goal set</small>`}
-    </div></div>
+    <div class="energy-total">
+      <div class="energy-dial">${gauge(fraction)}<div class="dial-value"><strong>${calories.toLocaleString()}</strong><small>kcal eaten</small></div></div>
+      <div class="energy-summary">
+        ${goal?html`<b>${Math.abs(goal-calories).toLocaleString()} kcal ${calories>goal?'over':'left'}</b><small>Goal · ${goal.toLocaleString()} kcal</small>`:html`<small>No goal set</small>`}
+      </div>
+    </div>
     <div class="diet-macros">${nutrients.slice(1).map(([id,label])=>{
       const grams=total(entries,id),missing=entries.some(row=>row[id]==null),goal=goals[id];
       const value=missing && entries.every(row=>row[id]==null)?'Unknown':grams+' g'+(missing?' recorded':'');

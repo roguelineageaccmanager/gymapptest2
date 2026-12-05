@@ -2393,11 +2393,15 @@ html:root .confirmation-sheet .sheet-actions .btn-primary { background: var(--se
 .add-ex .catalog-pick .pick-tag { padding:5px 8px; border-radius:var(--r-md); color:var(--accent-text); }
 #diet-panel .diet-energy { grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); gap:4px 14px; }
 #diet-panel .diet-energy .card-head { grid-column:1/-1; margin:0; }
-#diet-panel .energy-dial { width:100%; max-width:160px; container-type:inline-size; }
-#diet-panel .energy-summary { inset:26% 5% auto; display:grid; justify-items:center; gap:1px; line-height:1.15; }
-#diet-panel .energy-summary strong { font-size:clamp(20px,17cqw,28px); }
-#diet-panel .energy-summary b { margin-top:2px; font-size:12px; }
-#diet-panel .energy-summary small { font-size:10px; }
+#diet-panel .energy-total { text-align:center; }
+#diet-panel .energy-dial { width:100%; max-width:152px; container-type:inline-size; }
+#diet-panel .energy-dial path { stroke-width:8; }
+#diet-panel .dial-value { inset:auto 8% 10%; line-height:1.15; }
+#diet-panel .dial-value strong { font-size:clamp(18px,18cqw,28px); }
+#diet-panel .dial-value small { font-size:11px; }
+#diet-panel .energy-summary { display:grid; justify-items:center; gap:3px; margin-top:4px; line-height:1.2; }
+#diet-panel .energy-summary b { font-size:13px; }
+#diet-panel .energy-summary small { font-size:11px; }
 #diet-panel .diet-macros { grid-column:2; grid-row:2; display:grid; grid-template-columns:1fr; gap:10px; margin:0; padding:0; }
 #diet-panel .macro-meter { display:grid; gap:4px; }
 .macro-line { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; column-gap:4px; font-size:13px; }
