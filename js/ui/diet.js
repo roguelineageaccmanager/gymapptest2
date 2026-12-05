@@ -45,7 +45,8 @@ function overview(entries,goals) {
     <div class="diet-macros">${nutrients.slice(1).map(([id,label])=>{
       const grams=total(entries,id),missing=entries.some(row=>row[id]==null),goal=goals[id];
       const value=missing && entries.every(row=>row[id]==null)?'Unknown':grams+' g'+(missing?' recorded':'');
-      return html`<div class="macro-meter">${gauge(goal?grams/goal:0)}<span><small>${label}</small><b>${value}</b>${goal?html`<small>of ${goal} g</small>`:''}</span></div>`;
+      return html`<div class="macro-meter"><div class="macro-line"><b>${label}</b><span>${value}${goal?html` / ${goal} g`:''}</span></div>
+        <span class="macro-track" aria-hidden="true"><i style="width:${goal?Math.min(100,grams/goal*100):0}%"></i></span></div>`;
     })}</div></section>
     ${mealDiary(entries)}
     ${backupControls()}`;

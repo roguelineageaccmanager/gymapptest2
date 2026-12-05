@@ -75,12 +75,14 @@ test('food search updates its best matches as the query changes', async ({page})
   }
 });
 
-test('energy labels stay inside their gauges and manual logging starts from a method choice', async ({page}) => {
+test('energy labels fit beside compact macro bars and manual logging starts from a method choice', async ({page}) => {
   await open(page);
   await tab(page,'diet');
   for(const width of [320,540,900]){
     await page.setViewportSize({width,height:800});
-    const fits=await page.locator('.energy-dial,.macro-meter').evaluateAll(meters=>meters.every(meter=>{
+    await expect(page.locator('.macro-track')).toHaveCount(3);
+    expect((await page.locator('.energy-dial').boundingBox()).width).toBeLessThanOrEqual(160);
+    const fits=await page.locator('.energy-dial').evaluateAll(meters=>meters.every(meter=>{
       const arc=meter.querySelector('svg').getBoundingClientRect();
       return [...meter.querySelectorAll('strong,b,small')].every(label=>{
         const text=document.createRange();

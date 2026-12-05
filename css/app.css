@@ -2391,23 +2391,22 @@ html:root .confirmation-sheet .sheet-actions .btn-primary { background: var(--se
 .library-shortcuts .pick-tag { min-width:0; }
 .add-ex .catalog-pick { margin-bottom:3px; }
 .add-ex .catalog-pick .pick-tag { padding:5px 8px; border-radius:var(--r-md); color:var(--accent-text); }
-#diet-panel .diet-energy { grid-template-columns:minmax(0,1fr) clamp(92px,27%,144px); gap:6px 12px; }
-#diet-panel .diet-energy .card-head { grid-column:1/-1; }
-#diet-panel .energy-dial { width:100%; max-width:370px; container-type:inline-size; }
-#diet-panel .energy-summary { inset:26% 10% auto; display:grid; justify-items:center; gap:1px; }
-#diet-panel .energy-summary strong { font-size:clamp(22px,16cqw,60px); }
-#diet-panel .energy-summary b { margin-top:3%; font-size:clamp(13px,8cqw,26px); }
-#diet-panel .energy-summary small { font-size:clamp(11px,6cqw,18px); }
-#diet-panel .diet-macros { grid-column:2; grid-row:2; display:grid; grid-template-columns:1fr; gap:4px; padding:0; margin:0; }
-#diet-panel .macro-meter { display:grid; place-items:center; position:relative; }
-.macro-meter svg { display:block; width:100%; max-width:100px; height:78px; }
-.macro-meter path { fill:none; stroke-width:9; stroke-linecap:round; }
-.macro-meter span { position:absolute; inset:24% 0 auto; display:grid; gap:0; text-align:center; line-height:1.13; }
-.macro-meter span small { font-size:11px; }
-.macro-meter span b { font-size:14px; }
-.food-methods { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-.food-methods .btn { display:grid; align-content:center; justify-items:start; gap:7px; min-height:76px; text-align:start; }
-.food-methods .icon { color:var(--accent); }
+#diet-panel .diet-energy { grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); gap:4px 14px; }
+#diet-panel .diet-energy .card-head { grid-column:1/-1; margin:0; }
+#diet-panel .energy-dial { width:100%; max-width:160px; container-type:inline-size; }
+#diet-panel .energy-summary { inset:26% 5% auto; display:grid; justify-items:center; gap:1px; line-height:1.15; }
+#diet-panel .energy-summary strong { font-size:clamp(20px,17cqw,28px); }
+#diet-panel .energy-summary b { margin-top:2px; font-size:12px; }
+#diet-panel .energy-summary small { font-size:10px; }
+#diet-panel .diet-macros { grid-column:2; grid-row:2; display:grid; grid-template-columns:1fr; gap:10px; margin:0; padding:0; }
+#diet-panel .macro-meter { display:grid; gap:4px; }
+.macro-line { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; column-gap:4px; font-size:13px; }
+.macro-line span { color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+.macro-track { height:5px; background:color-mix(in srgb,var(--muted) 32%,transparent); border-radius:99px; overflow:hidden; }
+.macro-track i { display:block; height:100%; background:var(--accent); border-radius:inherit; }
+.food-methods { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+.food-methods .btn { display:grid; grid-template-columns:18px minmax(0,1fr); align-items:center; justify-content:stretch; gap:8px; padding:8px 10px; min-height:46px; text-align:start; line-height:1.15; }
+.food-methods .icon { width:18px; height:18px; color:var(--accent); }
 .water-log progress { appearance:none; border:0; background:var(--surface-2); border-radius:999px; overflow:hidden; }
 .water-log progress::-webkit-progress-bar { background:var(--surface-2); }
 .water-log progress::-webkit-progress-value { background:var(--accent); border-radius:inherit; }
