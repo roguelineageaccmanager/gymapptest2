@@ -263,7 +263,7 @@ test('keyboard-sized viewport keeps dialog inputs and actions visible', async ({
 test('complete themes can be saved, switched and restored after reload', async ({ page }) => {
   await open(page); await page.locator('.page.active [data-open-settings]').click();
   await page.locator('[data-customize="appearance"]').click();
-  await expect(page.locator('[data-theme-set]')).toHaveCount(18);
+  await expect(page.locator('[data-theme-set]')).toHaveCount(20);
   await expect(page.locator('.accent-options')).not.toHaveAttribute('open');
   await page.locator('[data-theme-set="icy-blue"]').click();
   await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(8, 18, 28)');

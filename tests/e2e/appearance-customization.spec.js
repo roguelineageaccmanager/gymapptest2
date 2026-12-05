@@ -27,14 +27,14 @@ test('custom wallpaper and transparent controls persist across sections',async({
  await expect(page.locator('html')).toHaveCSS('background-image',/rgb\(110, 51, 119\)/);
 });
 
-test('dark theme library, Back navigation and separate calendar settings',async({page})=>{
+test('theme library, Back navigation and separate calendar settings',async({page})=>{
   await page.route('**/cloud-config.js',r=>r.fulfill({contentType:'text/javascript',body:'window.GYM_CLOUD_CONFIG={};'}));
   await open(page);
   await page.locator('#page-today [data-open-settings]').click();
   await page.locator('[data-customize="appearance"]').click();
   await expect(page.locator('.preview-screen')).toBeVisible();
-  await expect(page.locator('.theme-family').first().locator('[data-theme-set]')).toHaveCount(9);
-  await expect(page.locator('.theme-family').last().locator('[data-theme-set]')).toHaveCount(9);
+  await expect(page.locator('.theme-family').first().locator('[data-theme-set=ultra-white]')).toBeVisible();
+  await expect(page.locator('.theme-family').last().locator('[data-theme-set=ultra-white-glass]')).toBeVisible();
   await page.locator('[data-theme-set="lagoon"]').click();
   await expect(page.locator('html')).toHaveAttribute('data-wallpaper','');
   await expect(page.locator('.preview-screen')).toHaveCSS('background-image',/linear-gradient/);
