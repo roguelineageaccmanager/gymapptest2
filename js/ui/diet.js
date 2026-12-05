@@ -22,7 +22,7 @@ const diary = () => read(key(),[]);
 const amount = value => Math.round(value * 10) / 10;
 const button = (action,label) => html`<button class="btn btn-soft btn-sm" type="button" data-diet-action="${action}">${label}</button>`;
 
-const sections = ['Overview','Diary','Scan','Goals'];
+const sections = ['Overview','Diary','Water','Scan','Goals'];
 let section = 'Overview', scanMeal = 'Lunch';
 const goalKey = () => key() + ':goals';
 const total = (rows,nutrient) => amount(rows.reduce((sum,row)=>sum+row[nutrient]*row.portions,0));
@@ -135,6 +135,23 @@ async function takeFoodPhoto(mode) {
     stop();
   }
 }
+const waterKey = () => key()+':water';
+const waterEntries = () => read(waterKey(),[]);
+const waterGoal = () => read(waterKey()+':goal',2000);
+const validWaterAmount = value => Number.isInteger(value) && value>0 && value<=10000;
+
+function waterPanel(date) {
+  const drinks=waterEntries().filter(entry=>entry.date===date);
+  const consumed=drinks.reduce((sum,entry)=>sum+entry.ml,0), goal=waterGoal();
+  return html`<section class="card water-log">
+    <header class="card-head"><h2>Water</h2><button type="button" class="link-btn" data-edit-water-goal>Edit goal</button></header>
+    <p class="water-total"><strong>${consumed.toLocaleString()}</strong> / ${goal.toLocaleString()} ml</p>
+    <progress aria-label="Daily water goal" value="${Math.min(consumed,goal)}" max="${goal}"></progress>
+    <div class="water-quick">${[250,500,750].map(ml=>html`<button class="btn btn-soft" type="button" data-water-add="${ml}">+ ${ml} ml</button>`)}</div>
+    <form data-custom-water><label class="sr-only" for="custom-water">Custom amount in ml</label><input id="custom-water" name="ml" class="input" type="number" inputmode="numeric" min="1" max="10000" step="1" required placeholder="Custom amount (ml)"><button class="btn btn-soft" type="submit">Add</button></form>
+    ${drinks.length?html`<button type="button" class="link-btn" data-remove-water="${drinks.at(-1).id}">Undo last drink · ${drinks.at(-1).ml} ml</button>`:''}</section>`;
+}
+
 function goalsPanel(goals) {
   return html`<form class="card diet-goals" data-goals-form><h2>Daily goals</h2>
     ${nutrients.map(([id,label,unit])=>field(id,label+' ('+unit+')',goals[id] ?? '',html`type="number" step="1" min="1" max="10000" placeholder="Optional" inputmode="numeric"`))}
@@ -155,7 +172,7 @@ export function renderDiet() {
     <div role="tablist" aria-label="Diet sections" class="section-tabs app-section-tabs">${sections.map(name=>html`<button type="button" role="tab" id="diet-tab-${name}" data-diet-tab="${name}" aria-selected="${section===name ? 'true' : 'false'}" aria-controls="diet-panel" tabindex="${section===name?0:-1}">${name}</button>`)}</div>
     <div role="tabpanel" id="diet-panel" data-key="diet-${section}" aria-labelledby="diet-tab-${section}">
     ${section==='Goals' ? '' : html`<div class="diet-date"><button class="icon-btn" data-diet-action="prev" aria-label="Previous day">${icons.back}</button><b>${date === ymd() ? 'Today' : fmtLong(date)}</b><button class="icon-btn" data-diet-action="next" aria-label="Next day">${icons.chevron}</button></div>`}
-    ${section==='Overview' ? overview(entries,goals) : section==='Diary' ? mealDiary(entries) : section==='Scan' ? scanPanel() : goalsPanel(goals)}</div>`);
+    ${section==='Overview' ? overview(entries,goals) : section==='Diary' ? mealDiary(entries) : section==='Water' ? waterPanel(date) : section==='Scan' ? scanPanel() : goalsPanel(goals)}</div>`);
 }
 
 const field = (name,label,value,attributes) => html`<label class="field"><span>${label}</span>
@@ -385,6 +402,23 @@ export function initDiet() {
   on(page,'click','[data-diet-tab]',(_,tab)=>switchSectionTab(tab,()=>{
     section=tab.dataset.dietTab;renderDiet();
   },'diet-panel'));
+  function logWater(ml) {
+    if(validWaterAmount(ml) && write(waterKey(),[...waterEntries(),{id:newSessionId(),date:selected||ymd(),ml}]))renderDiet();
+  }
+  on(page,'click','[data-water-add]',(_,button)=>logWater(Number(button.dataset.waterAdd)));
+  on(page,'submit','[data-custom-water]',(event,form)=>{
+    event.preventDefault();
+    if(form.reportValidity()){logWater(form.elements.ml.valueAsNumber);form.reset();}
+  });
+  on(page,'click','[data-remove-water]',(_,button)=>{
+    if(write(waterKey(),waterEntries().filter(entry=>entry.id!==button.dataset.removeWater)))renderDiet();
+  });
+  on(page,'click','[data-edit-water-goal]',async()=>{
+    const ownerKey=key();
+    const goal=await openSheet({title:'Daily water goal',body:field('ml','Goal (ml)',waterGoal(),html`type="number" inputmode="numeric" min="1" max="10000" step="1" required`),
+      actions:[{label:'Cancel'},{label:'Save',tone:'primary',submit:true,onClick:(close,sheet)=>{const input=sheet.querySelector('[name=ml]');if(input.reportValidity())close(input.valueAsNumber);}}]});
+    if(ownerKey===key() && validWaterAmount(goal) && write(waterKey()+':goal',goal))renderDiet();
+  });
   on(page,'click','[data-diet-goals]',()=>{section='Goals';renderDiet();page.querySelector('[name=kcal]').focus();});
   on(page,'click','[data-open-meal]',(_,btn)=>{
     const meal=btn.dataset.openMeal;section='Diary';renderDiet();
@@ -440,8 +474,12 @@ export function initDiet() {
         r.food=recipeFood(r.name,r.ingredients,r.yieldGrams,r.servings);
       }
       if(Object.entries(data.goals).some(([k,v])=>!nutrients.some(([id])=>id===k)||!Number.isFinite(v)||v<=0||v>10000))throw Error('Invalid goals.');
+      if(data.water!==undefined && (!Array.isArray(data.water)||data.water.some(r=>!r||typeof r.id!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(r.date)||!validWaterAmount(r.ml))))throw Error('Invalid water entries.');
+      if(data.waterGoal!==undefined && !validWaterAmount(data.waterGoal))throw Error('Invalid water goal.');
       const merge=(existing,incoming)=>[...new Map([...incoming,...existing].map(r=>[r.id,r])).values()];
       if(!write(accountKey+':favorites',merge(favorites(),data.favorites || []))||!write(accountKey,merge(diary(),data.entries))||!write(accountKey+':recipes',merge(recipes(),data.recipes))||!write(goalKey(),{...data.goals,...read(goalKey(),{})}))throw Error('Storage full. Free space and retry.');
+      if(data.water && !write(waterKey(),merge(waterEntries(),data.water)))throw Error('Could not save water entries.');
+      if(data.waterGoal && read(waterKey()+':goal',null)===null && !write(waterKey()+':goal',data.waterGoal))throw Error('Could not save water goal.');
       renderDiet();toast('Food backup imported.');
     }catch(error){toast(error.message,{tone:'error'});}
   });
@@ -453,7 +491,7 @@ export function initDiet() {
     const action=btn.dataset.dietAction,meal=btn.closest('[data-meal]')?.dataset.meal,date=selected || ymd();
     if(action==='import'){page.querySelector('[data-diet-import]').click();return;}
     if(action==='json'||action==='csv'){
-      const json=action==='json', data=json?JSON.stringify({version:2,owner:key(),entries:diary(),recipes:recipes(),favorites:favorites(),goals:read(goalKey(),{})}):diaryCSV(diary(),key());
+      const json=action==='json', data=json?JSON.stringify({version:2,owner:key(),entries:diary(),water:waterEntries(),waterGoal:waterGoal(),recipes:recipes(),favorites:favorites(),goals:read(goalKey(),{})}):diaryCSV(diary(),key());
       const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:json?'application/json':'text/csv'}));
       a.download='food-diary-'+date+'.'+action;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return;
     }
