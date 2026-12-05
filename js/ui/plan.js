@@ -29,6 +29,8 @@ let editing = null; // routine name open in the editor
 let editorCopy = null; // what the editor last showed, to offer it back if the routine is deleted elsewhere
 let closeEditorLayer = null;
 let exerciseEditor = null;
+const libraryPageSize = 40;
+let libraryLimit = libraryPageSize;
 let query = '';
 let group = 'All';
 let equipment = 'All equipment';
@@ -134,10 +136,10 @@ function updateLibraryFilters(){
 }
 
 function searchResults(list) {
-  const all = addableMovements(query, group, equipment), results = all.slice(0, 60);
+  const all = addableMovements(query, group, equipment), results = all.slice(0, libraryLimit);
   const recent = !query.trim() && group === 'All' && equipment === 'All equipment'
     ? recentExerciseEntries(state.lastUsed).filter(entry => !variantAlreadyIn(list, entry)) : [];
-  return html`<div class="library-results-head"><p class="muted small picks-count" role="status">${all.length} movements${group === 'All' ? '' : ' · ' + group}${all.length > results.length ? ' · showing ' + results.length + ', search to narrow down' : ''}</p>${group!=='All'||equipment!=='All equipment'?html`<button type="button" class="link-btn" data-reset-library>Reset filters</button>`:''}</div>
+  return html`<div class="library-results-head"><p class="muted small picks-count" role="status">${all.length} movements${group === 'All' ? '' : ' · ' + group}${all.length > results.length ? ' · showing ' + results.length : ''}</p>${group!=='All'||equipment!=='All equipment'?html`<button type="button" class="link-btn" data-reset-library>Reset filters</button>`:''}</div>
     ${recent.length ? html`<div class="library-recent"><p class="muted small">Favorites and recent</p>${recent.map(entry => html`<button type="button" class="pick" data-add="${entry.name}" data-add-recent data-key="recent-${entry.name}"><span class="row-main"><b>${exerciseDisplayName(entry.name)}</b><small>${equipmentLabel(entry.equipment, movementFor(entry.name))}</small></span><span class="pick-tag">${icons.plus} Add</span></button>`)}</div>` : ''}
     ${results.map(x => {
       const available = x.movement.variants;
@@ -147,6 +149,7 @@ function searchResults(list) {
         <span class="row-main"><b>${x.displayName}</b><small>${catalogueRegionLabels(x).join(' / ')} · ${exact ? equipmentLabel(x.equipment,x.movement) : equipmentOptions(x.movement).length>3 ? equipmentOptions(x.movement).length+' equipment options' : equipmentOptions(x.movement).map(value=>equipmentLabel(value,x.movement)).join(' / ')}</small></span>
         <span class="pick-tag">${complete ? 'Added' : !exact && x.movement.variants.length > 1 ? 'Choose' : html`${icons.plus} Add`}</span></button></div>`;
     })}
+    ${all.length > results.length ? html`<button type="button" class="btn btn-soft library-more" data-library-more>Show ${Math.min(libraryPageSize, all.length - results.length)} more</button>` : ''}
     ${!results.length?html`<div class="library-empty">${icons.search}<b>No matching exercises</b><p>Try another name or change the filters.</p></div>`:''}`;
 }
 
@@ -216,6 +219,7 @@ export function renderPlan() {
 function openEditor(name) {
   if (exerciseEditor) void closeExerciseEditor({restore:false});
   editing = name;
+  libraryLimit = libraryPageSize;
   query = '';
   if (!closeEditorLayer) closeEditorLayer = pushLayer(() => {
     closeEditorLayer = null;
@@ -596,6 +600,7 @@ export function initPlan() {
       const value=await chooseOption({trigger:button,title:field==='muscle'?'Muscle group':'Equipment',selected:field==='muscle'?group:equipment,
         options:(field==='muscle'?GROUP_FILTERS:EQUIPMENT_FILTERS).map(value=>({value,label:value==='All'?'All muscles':field==='equipment'?equipmentLabel(value):value}))});
       if(value===null||editing!==routine||(account.user?.id||null)!==owner||!button.isConnected)return;
+      libraryLimit = libraryPageSize;
       if(field==='muscle')group=value;else equipment=value;
       updateLibraryFilters();render($('exResults'),searchResults(list()));
       return;
@@ -654,10 +659,19 @@ export function initPlan() {
     if(list.has(name))list.delete(name);else list.add(name);
     state.settings.favoriteExercises=[...list];saveSettings();renderPlan();
   });
+  on(page,'click','[data-library-more]',()=>{
+    const firstNew = libraryLimit;
+    libraryLimit += libraryPageSize;
+    const results = $('exResults');
+    render(results, searchResults(list()));
+    results.querySelectorAll('.catalog-pick button')[firstNew]?.focus();
+  });
   on(page,'click','[data-reset-library]',()=>{
+    libraryLimit = libraryPageSize;
     group='All';equipment='All equipment';updateLibraryFilters();render($('exResults'),searchResults(list()));$('exSearch')?.focus({preventScroll:true});
   });
   on(page, 'input', '#exSearch', (e, input) => {
+    libraryLimit = libraryPageSize;
     query = input.value;
     render($('exResults'), searchResults(list()));
   });
