@@ -2,7 +2,7 @@ import {test,expect,open,tab} from './helpers.js';
 
 test('reads an English nutrition label on device and reviews the values',async({page})=>{
   await open(page);await tab(page,'diet');
-  await page.getByRole('tab',{name:'Scan',exact:true}).click();
+  await page.locator('[data-meal=Breakfast] [data-diet-action=add]').click();
   await page.getByRole('button',{name:'Nutrition label',exact:true}).click();
   const encoded=await page.evaluate(()=>{
     const canvas=document.createElement('canvas');canvas.width=800;canvas.height=440;
@@ -30,7 +30,6 @@ test('reviews exact barcode products and records unknown macros separately from 
     product_name:'Fixture shake',nutrition_data_per:'100 ml',nutriments:{'energy-kcal_100g':50,fat_100g:0}
   }}}));
   await open(page);await tab(page,'diet');
-  await page.getByRole('tab',{name:'Diary',exact:true}).click();
   await page.locator('[data-meal=Breakfast] [data-diet-action=add]').click();
   await page.locator('[data-food-query]').fill('036000291452');
   await page.getByRole('button',{name:'Look up barcode'}).click();
@@ -46,20 +45,20 @@ test('retrying a barcode lookup after rate limiting preserves the manual draft',
   let calls=0;
   await page.route('https://world.openfoodfacts.org/**',route=>route.fulfill(++calls===1?{status:429,body:''}:{json:{status:'failure'}}));
   await open(page);await tab(page,'diet');
-  await page.getByRole('tab',{name:'Scan',exact:true}).click();
+  await page.locator('[data-meal=Breakfast] [data-diet-action=add]').click();
   await page.getByRole('button',{name:'Barcode',exact:true}).click();
-  await page.locator('[name=food]').fill('Private food');
-  await page.locator('[data-food-query]').fill('036000291452');
-  await page.locator('[data-barcode]').click();
-  await expect(page.locator('[data-food-source]')).toContainText('Too many');
-  await page.locator('[data-barcode]').click();
-  await expect(page.locator('[data-food-source]')).toContainText('Unknown product');
-  await expect(page.locator('[name=food]')).toHaveValue('Private food');
+  const scanner=page.getByRole('dialog',{name:'Scan barcode',exact:true});
+  await scanner.locator('[name=food]').fill('Private food');
+  await scanner.locator('[data-food-query]').fill('036000291452');
+  await scanner.locator('[data-barcode]').click();
+  await expect(scanner.locator('[data-food-source]')).toContainText('Too many');
+  await scanner.locator('[data-barcode]').click();
+  await expect(scanner.locator('[data-food-source]')).toContainText('Unknown product');
+  await expect(scanner.locator('[name=food]')).toHaveValue('Private food');
 });
 
 test('BLS and recipe portions survive a reload with their nutrient snapshots',async({page})=>{
   await open(page);await tab(page,'diet');
-  await page.getByRole('tab',{name:'Diary',exact:true}).click();
   const meal=page.locator('[data-meal=Breakfast]');
   await meal.locator('[data-diet-action=add]').click();
   await page.locator('[data-food-query]').fill('Vollkornbrot');
@@ -71,7 +70,6 @@ test('BLS and recipe portions survive a reload with their nutrient snapshots',as
   await page.getByLabel('Cooked batch weight').fill('1500');
   await page.getByRole('button',{name:'Save recipe',exact:true}).click();
   await page.reload();await tab(page,'diet');
-  await page.getByRole('tab',{name:'Diary',exact:true}).click();
   await meal.locator('[data-diet-action=add]').click();
   await page.getByRole('button',{name:/Saved meals/}).click();
   await page.getByRole('option',{name:'Bread batch'}).click();

@@ -9,12 +9,11 @@ test('Diet uses themed meal and recent-food pickers', async ({page}) => {
   ])));
   await open(page);
   await tab(page,'diet');
-  await page.getByRole('tab',{name:'Scan',exact:true}).click();
-  await page.getByRole('button',{name:'Log to: Lunch',exact:true}).click();
-  await page.getByRole('option',{name:'Dinner',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Log to: Dinner',exact:true})).toBeFocused();
-  await expect(page.locator('#page-diet select')).toHaveCount(0);
-  await page.getByRole('tab',{name:'Diary',exact:true}).click();
+  await expect(page.getByRole('tablist',{name:'Diet sections'}).getByRole('tab')).toHaveText(['Overview','Water']);
+  await page.locator('[data-diet-goals]').click();
+  await page.getByLabel('Energy (kcal)').fill('2200');
+  await sheetAction(page,'Save goals');
+  await expect(page.locator('.energy-summary')).toContainText('2,200');
   const breakfast = page.locator('[data-meal=Breakfast]');
   await breakfast.getByRole('button',{name:'Add food',exact:true}).click();
   await page.getByRole('button',{name:/Recent foods/}).click();

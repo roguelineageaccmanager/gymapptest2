@@ -1182,3 +1182,4 @@ Last updated: 2026-10-27 (Europe/Vienna).
 - Package scanning now retries sideways retail barcodes and supports selecting two corners to rescan a region from the original photo. The label review rejects sparse transcripts and discards conflicting energy-unit readings.
 - Diet tabs share a compact left-aligned rail. Water tracks dated local drinks by account, supports quick/custom amounts and undo, and includes its editable daily goal and entries in JSON backups.
 - Revised Diet alignment after inspecting a phone rendering. Tabs span the content column, date controls flank the date, and energy totals, goals and macros occupy separate rows within the summary.
+- Diet navigation contains Overview and Water. Overview includes the meal diary, inline backup access, and a goal editor sheet. Food scans inherit the meal selected via Add food.

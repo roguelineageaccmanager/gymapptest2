@@ -137,7 +137,6 @@ test('Plan editors, Settings and Diet details have entrance motion when enabled'
   });
   expect(settingsArrived).toBe(true);
   await page.goBack();
-  await page.getByRole('tab', { name: 'Diary', exact: true }).click();
   await diet.locator('[data-meal="Breakfast"]').getByRole('button', { name: 'Add food' }).click();
   const sheet = page.getByRole('dialog', { name: 'Add food' });
   await expect(sheet.locator('.sheet-body')).toHaveCSS('animation-name','workout-content-arrive');
