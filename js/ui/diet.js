@@ -48,15 +48,16 @@ function mealDiary(entries) {
       ${button('add','Add food')} ${button('repeat','Repeat meal')} ${entries.some(row=>row.meal===meal)?button('recipe','Save as recipe'):''}</section>`);
 }
 function scanPanel() {
-  return html`<section class="card scan-panel"><h2>Scan food</h2><div class="btn-row"><button type="button" class="btn btn-soft" data-package-scan="barcode">Barcode</button><button type="button" class="btn btn-soft" data-package-scan="label">Nutrition label</button></div><h3>Meal photo</h3>
-    ${choiceField({label:'Log to',value:scanMeal,field:'diet-meal'})}
-    <button class="btn btn-soft scan-target" type="button" data-open-food-camera>${icons.camera}<b>Take a food photo</b></button>
-    <button class="btn btn-soft btn-sm" type="button" data-choose-scan>${icons.image} Choose a food photo</button>
+  return html`<section class="card scan-panel">
+    <header class="scan-heading"><h2>Scan food</h2>${choiceField({label:'Log to',value:scanMeal,field:'diet-meal'})}</header>
+    <div class="scan-methods">${[['barcode','Barcode','Find a packaged food',icons.barcode],['label','Nutrition label','Read the printed values',icons.label]].map(([mode,title,detail,icon])=>html`<button type="button" class="row row-btn" data-package-scan="${mode}" aria-label="${title}">${icon}<span class="row-main"><b>${title}</b><small>${detail}</small></span>${icons.chevron}</button>`)}</div>
+    <h3>Meal photo</h3><div class="scan-photo-actions"><button class="btn btn-soft" type="button" data-open-food-camera aria-label="Take a food photo">${icons.camera} Camera</button>
+    <button class="btn btn-soft" type="button" data-choose-scan aria-label="Choose a food photo">${icons.image} Gallery</button></div>
     ${account.user && mixedMealEnabled()?html`<label class="btn btn-soft">Identify a mixed meal<input type="file" accept="image/*" data-mixed-file></label>`:''}
     <input type="file" accept="image/*" data-scan-file hidden></section>`;
 }
 
-async function takeFoodPhoto() {
+async function takeFoodPhoto(mode) {
   const lifecycle = new AbortController();
   const { signal } = lifecycle;
   let stream;
@@ -86,7 +87,7 @@ async function takeFoodPhoto() {
         shutter.onclick = () => {
           if (!video.videoWidth || !isOpen()) return;
           shutter.disabled = true;
-          const scale = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight));
+          const scale = Math.min(1, (mode ? 2400 : 1280) / Math.max(video.videoWidth, video.videoHeight));
           const canvas = document.createElement('canvas');
           canvas.width = Math.round(video.videoWidth * scale);
           canvas.height = Math.round(video.videoHeight * scale);
@@ -118,7 +119,7 @@ async function takeFoodPhoto() {
             await video.play();
             if (!isOpen()) return;
             video.hidden = false;
-            status.textContent = 'Frame one food, then take the photo.';
+            status.textContent = mode==='barcode' ? 'Frame the entire barcode with space at both ends.' : mode==='label' ? 'Fill the frame with the nutrition table. Tilt the pack to reduce glare.' : 'Frame one food, then take the photo.';
             shutter.disabled = false;
           } catch {
             stop();
@@ -171,7 +172,7 @@ function foodFields(row={}, removable=false) {
 
 async function editFood(meal, existing, scan=false, initialPhoto, mode='manual', reviewedFoods) {
   const accountKey=key(), date=selected || ymd(), recent=[...new Set(diary().slice().reverse().map(row=>row.name))].slice(0,8);
-  let photoUrl, worker, nextMode;
+  let photoUrl, worker, nextMode, packageUrl;
   const lifetime=new AbortController();
   const stopAccount=listen('gym:account',()=>{if(key()!==accountKey)lifetime.abort();});
   await openSheet({title:scan?'Scan food':existing?'Edit food':'Add food', body:html`
@@ -179,7 +180,7 @@ async function editFood(meal, existing, scan=false, initialPhoto, mode='manual',
       <button type="button" class="btn btn-soft" data-choose-meal-photo>${icons.image} Choose photo</button></div>
       <input type="file" accept="image/*" name="photo" hidden>
       <img hidden alt="Selected meal" class="diet-photo"><p class="muted small">Choose a photo of one food. The scan runs on this device.</p><p data-scan-status role="status" class="muted small"></p>` : ''}
-    ${mode==='barcode'||mode==='label' ? html`<div class="btn-row"><button type="button" class="btn btn-soft" data-package-camera>Take photo</button><label class="btn btn-soft">Choose photo<input type="file" accept="image/*" data-package-file></label></div><p role="status" data-package-status></p>${mode==='label' ? html`<details data-label-transcript hidden><summary>Detected label text</summary><pre></pre></details>` : ''}` : ''}
+    ${mode==='barcode'||mode==='label' ? html`<div class="btn-row"><button type="button" class="btn btn-soft" data-package-camera>Take photo</button><label class="btn btn-soft">Choose photo<input type="file" accept="image/*" data-package-file></label></div><button type="button" class="link-btn" data-crop-package hidden>Crop and rescan</button><div data-crop-panel hidden><p data-crop-hint>Tap two opposite corners around the ${mode==='barcode'?'barcode':'nutrition table'}.</p><img class="package-crop-photo" alt="Photo to crop"></div><p role="status" data-package-status></p>${mode==='label' ? html`<details data-label-transcript hidden><summary>Detected label text</summary><pre></pre></details>` : ''}` : ''}
     ${!existing && !scan && mode==='manual' ? html`<div class="btn-row"><button type="button" class="link-btn" data-food-mode="barcode">Scan barcode</button><button type="button" class="link-btn" data-food-mode="label">Scan label</button><button type="button" class="link-btn" data-quick-food>Quick add</button></div>` : ''}
     ${!existing && !scan ? libraryFields() : ''}
     ${!existing && !scan && favorites().length ? choiceField({label:'Favorites',value:'Choose food',field:'diet-favorite'}) : ''}
@@ -199,20 +200,45 @@ async function editFood(meal, existing, scan=false, initialPhoto, mode='manual',
         list.querySelector('fieldset').foodSnapshot = row;
       }
       mountLibrary(sheet,selectFood,()=>key()===accountKey && sheet.isConnected && !sheet.closest('.sheet-backdrop')?.inert);
-      let scanNumber=0;
-      async function reviewPackage(file,trigger){
+      let scanNumber=0, packageFile, firstCorner;
+      const cropPanel=sheet.querySelector('[data-crop-panel]');
+      on(sheet,'click','[data-crop-package]',()=>{
+        firstCorner=null;
+        cropPanel.hidden=false;
+        cropPanel.querySelector('[data-crop-hint]').textContent='Tap two opposite corners around the '+(mode==='barcode'?'barcode.':'nutrition table.');
+        cropPanel.querySelector('img').src=packageUrl;
+      });
+      on(sheet,'click','.package-crop-photo',(event,img)=>{
+        const rect=img.getBoundingClientRect();
+        const x=(event.clientX-rect.left)/rect.width,y=(event.clientY-rect.top)/rect.height;
+        if(!firstCorner){firstCorner={x,y};cropPanel.querySelector('[data-crop-hint]').textContent='Now tap the opposite corner.';return;}
+        const crop={x:Math.min(x,firstCorner.x),y:Math.min(y,firstCorner.y),w:Math.abs(x-firstCorner.x),h:Math.abs(y-firstCorner.y)};
+        if(crop.w<0.02||crop.h<0.02)return;
+        cropPanel.hidden=true;
+        void reviewPackage(packageFile,sheet.querySelector('[data-crop-package]'),crop);
+      });
+      async function reviewPackage(file,trigger,crop){
         if(!file)return;
         const request=++scanNumber, status=sheet.querySelector('[data-package-status]');
         const active=()=>request===scanNumber && !lifetime.signal.aborted && sheet.isConnected && key()===accountKey;
+        if(!crop){
+          if(packageUrl)URL.revokeObjectURL(packageUrl);
+          packageUrl=URL.createObjectURL(file);packageFile=file;cropPanel.hidden=true;
+          sheet.querySelector('[data-crop-package]').hidden=false;
+        }
         status.textContent='Reading photo on this device…';
         try{
-          const text=await scanPackage(file,mode,lifetime.signal);
+          const text=await scanPackage(file,mode,lifetime.signal,crop);
           if(!active())return;
           if(mode==='barcode'){
             const input=sheet.querySelector('[data-food-query]');input.value=text;input.dispatchEvent(new Event('input'));
             status.textContent='Confirm the code and look up the product.';return;
           }
           const transcript=sheet.querySelector('[data-label-transcript]');transcript.hidden=false;transcript.querySelector('pre').textContent=text;
+          if(Object.keys(parseLabel(text,0)).length<2){
+            status.textContent='Too few nutrition values were readable. Crop the photo to the table and rescan, or enter the values below.';
+            return;
+          }
           const bases=labelColumns(text), options=bases.length?bases:['100g','100ml','portion'];
           const basis=options.length===1?options[0]:await chooseOption({trigger,title:'Choose label column',options:options.map(value=>({value,label:value}))});
           if(!basis||!active())return;
@@ -220,7 +246,7 @@ async function editFood(meal, existing, scan=false, initialPhoto, mode='manual',
           status.textContent='Check the values, enter the product name and confirm your amount.';
         }catch(error){if(active())status.textContent=error.message;}
       }
-      on(sheet,'click','[data-package-camera]',async(_,btn)=>{const file=await takeFoodPhoto();if(file && key()===accountKey)await reviewPackage(file,btn);});
+      on(sheet,'click','[data-package-camera]',async(_,btn)=>{const file=await takeFoodPhoto(mode);if(file && key()===accountKey)await reviewPackage(file,btn);});
       on(sheet,'change','[data-package-file]',(_,input)=>{const file=input.files[0];input.value='';void reviewPackage(file,input);});
       on(sheet,'click','[data-choice=diet-favorite]',async (_,trigger)=>{
         const foods=favorites(), id=await chooseOption({trigger,title:'Favorite foods',options:foods.map(r=>({value:r.id,label:r.name}))});
@@ -330,6 +356,7 @@ async function editFood(meal, existing, scan=false, initialPhoto, mode='manual',
       }
       if(write(accountKey,[...diary().filter(item=>item.id!==existing?.id),...rows]))close(true);
     }}]});
+  if(packageUrl)URL.revokeObjectURL(packageUrl);
   lifetime.abort();stopAccount();worker?.terminate();
   if(photoUrl)URL.revokeObjectURL(photoUrl);
   if(nextMode && accountKey===key())return editFood(meal,null,false,null,nextMode);

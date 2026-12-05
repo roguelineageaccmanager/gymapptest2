@@ -2334,3 +2334,33 @@ html:root .confirmation-sheet .sheet-actions .btn-primary { background: var(--se
 #page-plan .plan-exercise-detail .ex-edit-fields .field { min-width: 0; }
 [data-food-hits] { max-height: 32dvh; overflow-y: auto; overscroll-behavior: contain; }
 [data-food-hits] .row-btn { width: 100%; text-align: start; }
+
+.package-crop-photo { display: block; width: auto; height: auto; max-width: 100%; max-height: 48dvh; cursor: crosshair; }
+
+#diet-panel { container-type: inline-size; }
+.diet-date { margin-block: 4px; }
+#diet-panel .card { padding: clamp(12px, 3vw, 18px); }
+#diet-panel [data-meal] { margin-bottom: 6px; }
+#diet-panel [data-meal] .card-head { margin: 0; }
+#diet-panel .btn, #diet-panel .row-btn { min-height: 44px; }
+.diet-energy .energy-dial { width: min(60%, 178px); margin: 6px auto; }
+.diet-energy .dial-value strong { font-size: clamp(21px, 5vw, 30px); }
+.diet-energy .dial-caption { margin: 6px 0; }
+.diet-energy .diet-macros { border: 0; padding: 0; margin-top: 10px; gap: 8px; }
+.scan-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.scan-heading h2, .scan-heading .field { margin: 0; }
+.scan-heading .field { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.scan-heading .choice-trigger { width: auto; min-height: 44px; }
+.scan-methods { display: grid; gap: 4px; margin-block: 10px; }
+.scan-methods button { text-align: start; gap: 10px; padding: 8px; }
+.scan-methods button > .icon:first-child { color: var(--accent); }
+.scan-panel h3 { font-size: 14px; margin: 12px 0 6px; }
+.scan-photo-actions, .diet-goals { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.diet-goals h2, .diet-goals button { grid-column: 1/-1; margin: 0; }
+@container (min-width: 340px) {
+  .diet-energy { display: grid; grid-template-columns: minmax(120px, 2fr) minmax(0,3fr); gap: 4px 12px; align-items: center; }
+  .diet-energy .card-head, .diet-energy .dial-caption { grid-column: 1/-1; }
+  .diet-energy .card-head { margin: 0; }
+  .diet-energy .energy-dial { width: 100%; max-width: 155px; grid-area: 2/1; }
+  .diet-energy .diet-macros { grid-area: 2/2; margin: 0; }
+}

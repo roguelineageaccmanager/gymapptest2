@@ -1,12 +1,14 @@
 import {scriptURL} from '../core/dom.js';
 
-export async function scanPackage(file, mode, signal) {
+export async function scanPackage(file, mode, signal, crop) {
   if(file.size > 12*1024*1024)throw Error('Choose an image smaller than 12 MB.');
   const bitmap=await createImageBitmap(file);
-  const canvas=document.createElement('canvas'), scale=Math.min(1,1800/Math.max(bitmap.width,bitmap.height));
-  canvas.width=Math.max(1,Math.round(bitmap.width*scale)); canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+  const x=(crop?.x??0)*bitmap.width, y=(crop?.y??0)*bitmap.height;
+  const w=(crop?.w??1)*bitmap.width, h=(crop?.h??1)*bitmap.height;
+  const canvas=document.createElement('canvas'), scale=Math.min(crop?2:1,1800/Math.max(w,h));
+  canvas.width=Math.max(1,Math.round(w*scale)); canvas.height=Math.max(1,Math.round(h*scale));
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
-  try {ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);} finally {bitmap.close();}
+  try {ctx.drawImage(bitmap,x,y,w,h,0,0,canvas.width,canvas.height);} finally {bitmap.close();}
   signal.throwIfAborted();
   if (mode==='barcode' && globalThis.BarcodeDetector) {
     try {

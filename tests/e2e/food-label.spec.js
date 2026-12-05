@@ -15,6 +15,14 @@ test('reads an English nutrition label on device and reviews the values',async({
   await expect(page.locator('.sheet [name=kcal]')).toHaveValue('48');
   await expect(page.locator('.sheet [name=fat]'),await page.locator('[data-label-transcript] pre').textContent()).toHaveValue('0');
   await expect(page.getByLabel('Amount (ml)',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Crop and rescan'}).click();
+  const photo=page.locator('.package-crop-photo');
+  await expect(photo).toBeVisible();
+  const box=await photo.boundingBox();
+  await photo.click({position:{x:1,y:1}});
+  await photo.click({position:{x:Math.floor(box.width)-2,y:Math.floor(box.height)-2}});
+  await expect(page.locator('[data-package-status]')).toContainText('Check the values',{timeout:25000});
+  await expect(page.locator('.sheet [name=kcal]')).toHaveValue('48');
 });
 
 test('reviews exact barcode products and records unknown macros separately from zero',async({page})=>{

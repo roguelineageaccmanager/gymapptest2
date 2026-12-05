@@ -41,3 +41,7 @@ it('accepts reviewable mixed-meal candidates and rejects a provider response wit
   expect(result).toEqual(items);
   expect(()=>validatedItems({items:[{...items[0],grams:-1}]})).toThrow();
 });
+
+it('rejects a conflicting OCR calorie value and reads bilingual macro rows',()=>{
+  expect(parseLabel('Energie/Energia 405 k)/9 kcal\nFett/Grassi 4,5 g\nEiweiß/Proteine 11 g',0)).toEqual({fat:4.5,protein:11});
+});
