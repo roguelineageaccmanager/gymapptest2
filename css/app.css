@@ -1091,7 +1091,7 @@ body:has(.sheet-backdrop:not(.closing)) #app .rank-in-view::after { animation-pl
 .theme-presets { margin-bottom: 12px; }
 .accent-options { margin: 18px 0; }
 .accent-options > summary { min-height: 44px; padding: 12px 0; font-weight: 600; cursor: pointer; }
-.sheet-backdrop { top: var(--view-top, 0px); bottom: auto; height: var(--view-height, 100dvh); }
+.sheet-backdrop { top: var(--view-top, 0px); bottom: auto; width: 100vw; height: var(--view-height, 100dvh); }
 .keyboard-open .sheet-backdrop { padding-block: 6px; }
 .sheet-body, .session-scroll { min-height: 0; }
 .session { top: var(--view-top, 0px); bottom: auto; height: var(--view-height, 100dvh); }

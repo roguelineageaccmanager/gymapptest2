@@ -103,7 +103,7 @@ function exerciseEditorView(e) {
   if (grip) setupFields.push(grip);
   if (attachment) setupFields.push(!sideChoice && !grip ? html`<div class="setup-attachment">${attachment}</div>` : attachment);
 
-  return html`<header class="top editor-top plan-exercise-top" data-view="exercise"><button type="button" class="icon-btn" data-close-exercise aria-label="Back">${icons.back}</button><div class="grow">
+  return html`<header class="top editor-top plan-exercise-top" data-view="exercise"><button type="button" class="icon-btn" data-close-exercise aria-label="Back to ${editing}">${icons.back}</button><div class="grow">
       <small>${editing}</small>
       <h1 class="h1-sm" tabindex="-1">${name}</h1>
     </div></header>
