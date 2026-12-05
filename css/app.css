@@ -2417,3 +2417,12 @@ html:root .confirmation-sheet .sheet-actions .btn-primary { background: var(--se
 .water-log progress::-webkit-progress-bar { background:var(--surface-2); }
 .water-log progress::-webkit-progress-value { background:var(--accent); border-radius:inherit; }
 .water-log progress::-moz-progress-bar { background:var(--accent); border-radius:inherit; }
+
+#page-today .hero-card.done { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 10px; align-items:center; padding:12px 14px; }
+#page-today .hero-card.done > * { margin:0; }
+#page-today .hero-card.done .eyebrow, #page-today .hero-card.done .hero-title { grid-column:1; }
+#page-today .hero-card.done .hero-meta { grid-column:1/-1; font-size:12px; }
+#page-today .hero-card.done .btn-row { grid-area:1/2/3/3; flex-wrap:wrap; }
+#page-today .hero-card.done .btn { min-height:44px; padding:6px 12px; }
+.strength-detail .lift-rank-heading { padding:10px 12px; border-radius:var(--r-md); background:linear-gradient(110deg,color-mix(in srgb,var(--rank-color) 14%,transparent),transparent 80%); }
+.strength-detail .lift-rank-heading .rank-emblem { filter:drop-shadow(0 0 7px color-mix(in srgb,var(--rank-color) 58%,transparent)); }

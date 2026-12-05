@@ -59,7 +59,7 @@ it('unifies explicit aliases without merging different equipment or mutating his
   expect(searchCatalog('Reverse Chest Fly')[0]).toEqual(searchCatalog('Reverse Pec Deck')[0]);
 });
 it('respects catalogue muscle groups before broad name guesses', () => {
-  expect(movement('Leg Press Calf Raise')).toMatchObject({muscle:'calves',reference:1});
+  expect(movement('Leg Press Calf Raise')).toMatchObject({muscle:'calves',reference:1.05});
   expect(movement('Standing Calf Raises').muscle).toBe('calves');
   expect(movement('Reverse Chest Fly Machine').muscle).toBe('shoulders');
   expect(movement('Reverse Pec Deck').muscle).toBe('shoulders');

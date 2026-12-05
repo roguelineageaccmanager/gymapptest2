@@ -1,4 +1,4 @@
-import { warmupProfile, warmupWeight } from '../domain/auto-warmup.js';
+import { warmupProfile, setupWarmupWeight } from '../domain/auto-warmup.js';
 import { baseLift, comparableRows, recordedSetup, setupText, timerElapsed } from '../domain/set-setup.js';
 import { chooseOption } from "./choice.js";
 import { ATTACHMENTS, attachmentOptions, attachmentFor, gripFor, gripLabel } from '../domain/attachments.js';
@@ -316,7 +316,7 @@ function warmupSuggestion(exercise,profile,index,draftRows) {
   const previous = comparableRows(state.logs,{...exercise,side}).at(-1);
   const kg = draftRows?.[index]?.w || previous?.w;
   const saved = read(warmupPreferenceKey(exercise,side),{});
-  return {w:saved.w ?? warmupWeight(kg,profile.fraction,state.settings.weightStep),r:saved.r ?? profile.reps,auto:true};
+  return {w:saved.w ?? setupWarmupWeight(kg,profile,state.settings.weightStep),r:saved.r ?? profile.reps,auto:true};
 }
 function warmupRows(e, resume) {
   const logged=s.existing?.exercises.find(x=>x.name===e.name)?.warmups;
@@ -1189,7 +1189,7 @@ export function initSession() {
       if (auto && !auto.querySelector('.d').checked && e.target.valueAsNumber>0) {
         const profile=warmupProfile(ex), side=ex.unilateral ? (index%2?'R':'L') : '';
         if (profile && read(warmupPreferenceKey(ex,side),{}).w == null) {
-          auto.querySelector('.w').value=warmupWeight(e.target.valueAsNumber,profile.fraction,state.settings.weightStep);
+          auto.querySelector('.w').value=setupWarmupWeight(e.target.valueAsNumber,profile,state.settings.weightStep);
           saveDraft(card);
         }
       }
