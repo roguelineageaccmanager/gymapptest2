@@ -37,8 +37,8 @@ function overview(entries,goals) {
       <path d="M 16 116 A 104 104 0 0 1 224 116" class="dial-track"/>
       <path d="M 16 116 A 104 104 0 0 1 224 116" class="dial-fill" pathLength="100" stroke-dasharray="${fraction*100} 101"/>
       <circle cx="${120+104*Math.cos(angle)}" cy="${116-104*Math.sin(angle)}" r="5" class="dial-marker"/>
-    </svg><div class="dial-value"><strong>${calories.toLocaleString()}</strong><small>kcal consumed</small></div></div>
-    ${goal ? html`<p class="dial-caption"><b>${Math.abs(goal-calories).toLocaleString()} kcal ${calories>goal ? 'over goal' : 'remaining'}</b> · ${goal.toLocaleString()} kcal goal</p>` : ''}
+    </svg><div class="dial-value"><strong>${calories.toLocaleString()}</strong><small>kcal</small></div></div>
+    <div class="energy-summary"><b>${goal ? Math.abs(goal-calories).toLocaleString()+' kcal' : 'Daily goal'}</b><small>${goal ? (calories>goal?'over daily goal':'remaining today') : 'Choose a calorie target'}</small>${goal?html`<small>Daily goal · ${goal.toLocaleString()} kcal</small>`:''}</div>
     <div class="diet-macros">${nutrients.slice(1).map(([id,label])=>html`<div><small>${label}</small><b>${entries.some(row=>row[id]==null) ? (entries.every(row=>row[id]==null)?'Unknown':total(entries,id)+' g recorded') : total(entries,id)+' g'}</b>${goals[id] ? html`<progress value="${total(entries,id)}" max="${goals[id]}" aria-label="${label} progress"></progress><small>of ${goals[id]} g</small>` : ''}</div>`)}</div></section>
     <section class="card"><h2>Meals</h2>${meals.map(meal=>html`<button class="row row-btn" data-open-meal="${meal}"><b class="row-main">${meal}</b><span>${total(entries.filter(row=>row.meal===meal),'kcal')} kcal</span>${icons.chevron}</button>`)}</section>`;
 }

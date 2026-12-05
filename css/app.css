@@ -2357,18 +2357,19 @@ html:root .confirmation-sheet .sheet-actions .btn-primary { background: var(--se
 .scan-panel h3 { font-size: 14px; margin: 12px 0 6px; }
 .scan-photo-actions, .diet-goals { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
 .diet-goals h2, .diet-goals button { grid-column: 1/-1; margin: 0; }
-@container (min-width: 340px) {
-  .diet-energy { display: grid; grid-template-columns: minmax(120px, 2fr) minmax(0,3fr); gap: 4px 12px; align-items: center; }
-  .diet-energy .card-head, .diet-energy .dial-caption { grid-column: 1/-1; }
-  .diet-energy .card-head { margin: 0; }
-  .diet-energy .energy-dial { width: 100%; max-width: 155px; grid-area: 2/1; }
-  .diet-energy .diet-macros { grid-area: 2/2; margin: 0; }
-}
-
-#page-diet .app-section-tabs { width: fit-content; max-width: 100%; gap: 0; padding: 2px; margin: 0 0 4px; }
-#page-diet .app-section-tabs button { flex: 0 1 auto; min-width: 44px; padding: 0 clamp(5px,1.4vw,14px); font-size: 13px; white-space: nowrap; }
-#diet-panel .diet-date { justify-content: flex-start; gap: 4px; margin: 0; }
-#diet-panel .diet-date b { order: -1; margin-right: auto; }
+#diet-panel .diet-energy { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0,1.1fr); align-items: center; gap: 12px 16px; }
+.diet-energy .card-head, .diet-energy .diet-macros { grid-column: 1/-1; margin: 0; }
+.diet-energy .energy-dial { width: 100%; max-width: 165px; margin: 0 auto; }
+.energy-summary { display: grid; gap: 3px; }
+.energy-summary b { font-size: clamp(16px,4vw,22px); }
+.energy-summary small { color: var(--muted); }
+.diet-energy .diet-macros { margin-top: 2px; padding: 8px 0 0; }
+.diet-energy .diet-macros > div { display: grid; align-content: start; gap: 2px; }
+#page-diet .app-section-tabs { width: 100%; gap: 0; padding: 3px; margin: 0 0 6px; }
+#page-diet .app-section-tabs button { flex: 1 1 0; min-width: 0; padding-inline: 1px; font-size: clamp(11px,3.2vw,14px); white-space: nowrap; }
+#diet-panel .diet-date { justify-content: center; gap: 4px; margin: 0 0 6px; }
+#diet-panel .diet-date b { min-width: 8ch; text-align: center; }
+#diet-panel .diet-date .icon-btn { background: transparent; box-shadow: none; border: 0; }
 .water-log { display: grid; gap: 10px; }
 .water-log .card-head, .water-total { margin: 0; }
 .water-total { color: var(--muted); font-variant-numeric: tabular-nums; }
