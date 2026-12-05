@@ -43,9 +43,9 @@
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 /* Keep the thumb visible against the wallpaper without painting a separate rail. */
-:root { --scroll-thumb: color-mix(in srgb, var(--muted) 75%, transparent); }
+:root { --scroll-thumb: color-mix(in srgb, var(--muted) 49%, transparent); }
 @supports selector(::-webkit-scrollbar) {
-  ::-webkit-scrollbar { width: 7px; height: 7px; }
+  ::-webkit-scrollbar { width: 6px; height: 5px; }
   ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
   ::-webkit-scrollbar-button { display: none; }
   ::-webkit-scrollbar-thumb {
@@ -2434,3 +2434,19 @@ html:root .confirmation-sheet .sheet-actions .btn-primary { background: var(--se
   background:transparent !important; box-shadow:none !important; border-color:transparent;
 }
 :root[data-no-backgrounds] .sheet { background:var(--bg); backdrop-filter:none; }
+
+.sheet-head .sheet-close:last-child { margin-inline-start:auto; }
+.ex-title,.plan-exercise-top .grow,.rank-exercise > span:nth-child(2) { min-width:0; }
+.ex-title h3,.plan-exercise-top h1,.plan-exercise-open .row-main b,.catalog-pick .row-main b,.strength-detail .sheet-head h2,.rank-exercise > span:nth-child(2) > b {
+  display:block; white-space:nowrap; overflow-x:auto; overflow-y:hidden; text-overflow:clip; scrollbar-width:thin; scrollbar-color:var(--scroll-thumb) transparent;
+}
+.strength-detail .sheet-head > div { flex:1; }
+#page-today .hero-card.done .btn-row { grid-row:1/4; align-self:center; justify-self:end; }
+#page-today .hero-card.done .hero-meta { grid-column:1; }
+.ranking .leaderboard-row { min-height:56px; padding:6px 10px; }
+.ranking .leaderboard-row .row-main { gap:1px; }
+.ranking .leaderboard-row .avatar { width:32px; height:32px; min-width:32px; }
+.ranking .leaderboard-row.global-rank-row { grid-template-columns:2ch minmax(0,1fr) auto; }
+.keyboard-open :is(input,textarea,select):focus { font-size:max(16px,1em); }
+.keyboard-open .sheet-actions,.keyboard-open .session-dock,.keyboard-open .chat-compose { flex-shrink:0; }
+.keyboard-open .sheet-actions .btn { min-height:44px; }

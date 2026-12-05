@@ -102,3 +102,31 @@ test('energy labels fit beside compact macro bars and manual logging starts from
   await sheetAction(page,'Log food');
   await expect(page.locator('[data-meal=Breakfast]')).toContainText('Test peach');
 });
+
+test('food backup exports from Settings and child-page Back returns there',async({page})=>{
+  await open(page);
+  await page.locator('#page-today [data-open-settings]').click();
+  const settings=page.locator('#page-settings');
+  await settings.getByText('Food backup',{exact:true}).click();
+  const downloading=page.waitForEvent('download');
+  await settings.getByRole('button',{name:'Export JSON'}).click();
+  expect((await downloading).suggestedFilename()).toMatch(/^food-diary-.*\.json$/);
+  await settings.locator('[data-customize=appearance]').click();
+  await settings.getByRole('button',{name:'Back',exact:true}).click();
+  await expect(settings.getByText('Food backup',{exact:true})).toBeVisible();
+  expect(await page.locator('#page-diet [data-diet-import]').count()).toBe(0);
+});
+
+test('global rank rows show a username and score without friend-only metadata',async({page})=>{
+  await open(page);
+  const fields=await page.evaluate(async()=>{
+    const {leaderboardRow}=await import('/js/ui/crew.js');
+    const {replaceContent}=await import('/js/core/dom.js');
+    const root=document.createElement('div');
+    replaceContent(root,leaderboardRow({user_id:'test',username:'Example',globalOnly:true,rank_score:619},1,619,'rank',null,null));
+    return {text:root.textContent,profile:!!root.querySelector('[data-view-profile]')};
+  });
+  expect(fields.text).toContain('Example');
+  expect(fields.text).toContain('Diamond 4');
+  expect(fields.profile).toBe(false);
+});

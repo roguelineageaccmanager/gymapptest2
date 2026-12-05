@@ -103,8 +103,8 @@ function exerciseEditorView(e) {
   if (grip) setupFields.push(grip);
   if (attachment) setupFields.push(!sideChoice && !grip ? html`<div class="setup-attachment">${attachment}</div>` : attachment);
 
-  return html`<header class="top editor-top plan-exercise-top" data-view="exercise"><div class="grow">
-      <button type="button" class="link-btn plan-routine-return" data-close-exercise aria-label="Back to ${editing}">${editing}</button>
+  return html`<header class="top editor-top plan-exercise-top" data-view="exercise"><button type="button" class="icon-btn" data-close-exercise aria-label="Back">${icons.back}</button><div class="grow">
+      <small>${editing}</small>
       <h1 class="h1-sm" tabindex="-1">${name}</h1>
     </div></header>
     <section class="ex-edit plan-exercise-detail" data-ex="${e.name}" data-key="exercise-detail">
@@ -158,7 +158,7 @@ function editorView() {
   const name = editing, list = state.workouts[name];
   editorCopy = { name, list: JSON.parse(JSON.stringify(list)) };
   return html`
-    <header class="top editor-top" data-view="editor-${name}">
+    <header class="top editor-top" data-view="editor-${name}"><button type="button" class="icon-btn" data-routine-back aria-label="Back">${icons.back}</button>
       <div class="grow"><h1 class="h1-sm">${name}</h1></div>
       <button type="button" class="icon-btn" data-rename data-key="rename" aria-label="Rename workout">${icons.edit}</button>
       ${account.user ? html`<button type="button" class="icon-btn" data-share data-key="share" aria-label="Share with friends">${icons.share}</button>` : ''}
@@ -429,6 +429,7 @@ export function initPlan() {
     }
   });
   on(page, 'click', '[data-open-exercise]', (_, button) => openExerciseEditor(button.closest('[data-ex]').dataset.ex));
+  on(page,'click','[data-routine-back]',()=>history.back());
   on(page, 'click', '[data-close-exercise]', () => closeExerciseEditor());
   listen('gym:account', () => {
     if (exerciseEditor && exerciseEditor.owner !== account.user?.id) {

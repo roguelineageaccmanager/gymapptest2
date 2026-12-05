@@ -38,7 +38,7 @@ function palette(id, name, base, accent, bg, surface, text, button, border, body
   return { id, name, appearance: { theme: { base, preset: 'custom', color: accent }, backgroundColor: bg, surfaceColor: surface, textColor: text, buttonColor: button, buttonTextColor: ink, borderColor: border, inputColor: button, updateColor: surface, selectedColor: accent, selectedTextColor: '#10212e', navColor: accent, navTextColor: '#10212e', badgeColor: button, streakColor: button, bodyColor: body } };
 }
 export const THEME_SETS = [
-  palette('ultra-white', 'Ultra White', 'light', '#d2deea', '#ffffff', '#ffffff', '#16212b', '#f0f3f6', '#96a3b0', '#bac5cf'),
+  palette('ultra-white', 'Ultra White', 'light', '#d2deea', '#ffffff', '#ffffff', '#16212b', '#f0f3f6', '#cbd1d7', '#bac5cf'),
   palette('ultra-dark', 'Ultra Dark', 'dark', '#aebfd2', '#000000', '#090a0c', '#ecedf0', '#15171a', '#768497', '#434b55'),
   palette('crimson', 'Crimson', 'dark', '#fa6478', '#130b10', '#24151d', '#ffe9ef', '#391d29', '#623543', '#70404c'),
   palette('icy-blue', 'Icy Blue', 'dark', '#94dfff', '#08121c', '#102332', '#e5f5ff', '#17384b', '#315061', '#416579'),
@@ -68,7 +68,7 @@ for (const [name, start, middle, end, accent] of glassPalettes) {
   THEME_SETS.push(preset);
 }
 
-const whiteGlass = palette('ultra-white-glass','Ultra White Glass','light','#ccdae8','#ffffff','#fafcff','#16212b','#eff4fa','#9aabbc','#bcc8d4');
-Object.assign(whiteGlass.appearance,{wallpaperGlass:true,glassSurfaces:true,clearBackgrounds:false,
+const whiteGlass = palette('ultra-white-glass','Ultra White Glass','light','#ccdae8','#ffffff','#fafcff','#16212b','#eff4fa','#cdd5dc','#bcc8d4');
+Object.assign(whiteGlass.appearance,{wallpaperGlass:true,glassSurfaces:true,clearBackgrounds:true,
   thirdWallpaperColor:true,wallpaperMiddle:'#edf3f9',wallpaperEnd:'#ffffff',surfaceAlpha:65,outlineAlpha:24});
 THEME_SETS.push(whiteGlass);

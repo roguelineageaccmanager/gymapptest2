@@ -1,3 +1,4 @@
+import { foodBackupControls, bindFoodBackup } from './diet.js';
 // Settings: account, privacy, training options, rest-day image, backup, about.
 import { $, html, raw, render, on, toast, toastLater, busyAttr } from '../core/dom.js';
 import { loadProfilePictures } from '../cloud/profile-pictures.js';
@@ -94,7 +95,7 @@ function openAccountSettings() {
 function renderAccountSettings() {
   const p=account.profile;
   render($('page-settings'),html`<div class="account-full-page" data-account-page>
-    <header class="top editor-top" data-view="account-settings"><h1 class="h1-sm" tabindex="-1">Account settings</h1></header>
+    <header class="top editor-top" data-view="account-settings"><button type="button" class="icon-btn" data-settings-back aria-label="Back">${icons.back}</button><h1 class="h1-sm" tabindex="-1">Account settings</h1></header>
     <div class="account-page-identity"><div><strong>${p?.display_name||p?.username||'…'}</strong><small class="muted">@${p?.username||'…'}</small></div><button type="button" class="icon-btn account-name-edit" data-edit-names aria-label="Edit names">${icons.edit}</button></div>
     <div class="card account-security-fields">
       <section class="account-security-field"><h2>Email</h2><p class="account-value" data-account-email>${account.user.email}</p>${account.user.new_email && account.user.new_email!==account.user.email?html`<p class="muted small">Pending confirmation: ${account.user.new_email}</p>`:''}<button type="button" class="link-btn" data-change-email aria-label="Change email">Change</button></section>
@@ -361,10 +362,10 @@ export function renderSettings() {
   if (accentDetails) accentOpen = accentDetails.open;
   const accountKey = document.activeElement?.closest?.('#page-settings [data-key^="account-"], #page-settings [data-key="danger"]')?.dataset.key;
   render($('page-settings'), settingsSection ? html`
-    <header class="top editor-top" data-view="${settingsSection}"><h1 tabindex="-1">${settingsSection === 'calendar' ? 'Calendar & this week' : 'Customize appearance'}</h1></header>
+    <header class="top editor-top" data-view="${settingsSection}"><button type="button" class="icon-btn" data-settings-back aria-label="Back">${icons.back}</button><h1 tabindex="-1">${settingsSection === 'calendar' ? 'Calendar & this week' : 'Customize appearance'}</h1></header>
     ${settingsSection === 'calendar' ? calendarSettings() : html`${appearanceCard()}${sharedThemesPanel()}`}
   ` : html`
-    <header class="top editor-top" data-view="settings">
+    <header class="top editor-top" data-view="settings"><button type="button" class="icon-btn" data-settings-back aria-label="Back">${icons.back}</button>
       <div class="grow"><h1 class="h1-sm">Settings</h1></div></header>
     <div data-key="account-${account.user ? 'in' : 'out'}">${accountCard()}</div>
     <section class="settings-destinations" aria-labelledby="customization-title"><h2 id="customization-title">Customization</h2>
@@ -374,6 +375,7 @@ export function renderSettings() {
     ${trainingCard()}
     ${account.user ? exerciseLeaderboardsCard() : ''}
     ${backupCard()}
+    ${foodBackupControls()}
     <div class="notice update-notice" data-key="update"><div class="update-row"><span class="update-version" aria-label="Current version ${APP_VERSION}">v${APP_VERSION}</span>${androidUpdateLink() ? html`<a class="btn btn-primary btn-sm" data-apply-android-update href="${androidUpdateLink().url}" target="_blank" rel="noopener">${androidUpdateLink().title}</a>` : html`<button type="button" class="btn btn-primary btn-sm" data-apply-update${busyAttr(applyingUpdate)}>${applyingUpdate ? 'Working…' : updateOffer()?.action || 'Install latest update'}</button>`}</div></div>
     <button type="button" class="btn btn-soft btn-block" data-patch-notes data-key="patch-notes">Patch notes ${icons.chevron}</button>`);
   // Color dots as they are shown in this theme (set through the CSS object model; inline styles are blocked).
@@ -521,6 +523,8 @@ async function submitAccountForm(event) {
 
 export function initSettings() {
   const page = $('page-settings');
+  bindFoodBackup(page);
+  on(page,'click','[data-settings-back]',()=>history.back());
   on(page, 'click', '[data-customize]', (event, button) => openSettingsSection(button.dataset.customize));
   on(page, 'change', '[data-wallpaper-toggle], [data-wallpaper-color]', (event, input) => {
     if (input.dataset.wallpaperToggle) state.settings[input.dataset.wallpaperToggle] = input.checked;

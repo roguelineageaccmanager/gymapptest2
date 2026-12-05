@@ -345,11 +345,11 @@ function setLabel(e, r) {
 function setRow(e, r, w, reps, done, warmup = false, data = {}) {
   const label = (warmup ? 'W·' : '') + (data?.setup?.side ? data.setup.side + (Math.floor(r/2)+1) : setLabel(e,r));
   const setup = !warmup && (data?.setup || (!s.existing && e.attachment ? {attachment:e.attachment,unilateral:!!e.unilateral,...(e.unilateral ? {side:r%2?'R':'L'} : {})} : null));
-  const last = !warmup && !s.preview && comparableRows(state.logs,{...e,...setup}).at(-1);
+
   const clock = data?.clock;
   return html`<tr data-note="${data?.note || ''}" data-has-note="${data?.note !== undefined ? '1' : ''}" data-setup="${setup ? JSON.stringify(setup) : ''}" data-auto="${data?.auto ? '1' : ''}" class="set-row${done ? ' done' : ''}"${warmup ? html` data-warmup="true"` : ''}>
     <td><span class="set-label">${label}</span></td>
-    <td><input class="w" type="number" inputmode="decimal" step="any" min="0" value="${w}" placeholder="kg" aria-label="${exerciseDisplayName(e.name)}, set ${label}, weight in kg${e.unilateral ? ' per side' : ''}">${last ? html`<button type="button" class="link-btn copy-last" data-copy-last data-weight="${last.w}" data-count="${last.r}" aria-label="Copy last set, ${last.w || 0} kg and ${last.r} ${isSecondsTarget(e.target) ? 'seconds' : 'reps'}">↶ ${last.w ? last.w + ' kg × ' : ''}${last.r}${isSecondsTarget(e.target) ? ' s' : ''}</button>` : ''}</td>
+    <td><input class="w" type="number" inputmode="decimal" step="any" min="0" value="${w}" placeholder="kg" aria-label="${exerciseDisplayName(e.name)}, set ${label}, weight in kg${e.unilateral ? ' per side' : ''}"></td>
     <td><input class="r" type="number" inputmode="numeric" step="1" min="0" value="${reps}" placeholder="${isSecondsTarget(e.target) ? 'sec' : 'reps'}" aria-label="${exerciseDisplayName(e.name)}, set ${label}, ${isSecondsTarget(e.target) ? 'seconds' : 'reps'}">
     ${!warmup && !s.preview && !s.retro && isSecondsTarget(e.target) ? html`<div class="hold-clock" data-since="${clock?.since || 0}" data-elapsed="${clock?.elapsed || 0}" data-cued="${clock?.cued ? '1':''}" data-goal="${parseInt(e.target) || 0}">
       <output>${fmtClock(Math.floor(timerElapsed(clock)/1000))}</output><button type="button" data-clock-toggle>${clock?.since ? 'Pause' : clock?.elapsed ? 'Resume' : 'Start'}</button><button type="button" data-clock-reset>Reset</button></div>` : ''}</td>
@@ -1012,13 +1012,6 @@ export function initSession() {
     const draft=saveDraft();
     draft.warmups[s.exercises[+card.dataset.index].name]=[];
     renderSession(draft);saveDraft();
-  });
-  on(list,'click','[data-copy-last]',(_,btn) => {
-    const row = btn.closest('tr');
-    row.querySelector('.w').value = btn.dataset.weight;
-    row.querySelector('.w').dispatchEvent(new Event('change',{bubbles:true}));
-    row.querySelector('.r').value = btn.dataset.count;
-    saveDraft(row.closest('.ex-card'));
   });
   on(list,'click','[data-exercise-note]',async (_,button) => {
     const current = s;

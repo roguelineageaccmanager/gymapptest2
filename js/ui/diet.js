@@ -51,7 +51,7 @@ function overview(entries,goals) {
         <progress class="macro-track" aria-label="${label} goal" max="100" value="${goal?Math.min(100,grams/goal*100):0}"></progress></div>`;
     })}</div></section>
     ${mealDiary(entries)}
-    ${backupControls()}`;
+    `;
 }
 function mealDiary(entries) {
   return meals.map(meal=>html`<section class="card" data-meal="${meal}"><header class="card-head"><h2>${meal}</h2><small>${total(entries.filter(row=>row.meal===meal),'kcal')} kcal</small></header>
@@ -164,8 +164,8 @@ function waterPanel(date) {
     ${drinks.length?html`<button type="button" class="link-btn" data-remove-water="${drinks.at(-1).id}">Undo last drink · ${drinks.at(-1).ml} ml</button>`:''}</section>`;
 }
 
-function backupControls() {
-  return html`<details class="card"><summary>Diary backup</summary>
+export function foodBackupControls() {
+  return html`<details class="card"><summary>Food backup</summary>
     <div class="btn-row">${button('json','Export JSON')} ${button('csv','Export CSV')} ${button('import','Import diary')}</div>
     <input type="file" accept=".json,.csv,application/json,text/csv" data-diet-import hidden></details>`;
 }
@@ -523,6 +523,25 @@ export function initDiet() {
     renderDiet();
   });
   listen('gym:account',()=>{if(page.classList.contains('active'))renderDiet();});
+  on(page,'click','[data-edit-food]',(_,btn)=>{
+    const row=diary().find(item=>item.id===btn.dataset.editFood);
+    if(row)editFood(row.meal,row);
+  });
+  on(page,'click','[data-diet-action]',async (_,btn)=>{
+    const action=btn.dataset.dietAction,meal=btn.closest('[data-meal]')?.dataset.meal,date=selected || ymd();
+    if(action==='prev'||action==='next'){selected=ymd(addDays(parseYmd(date),action==='prev'?-1:1));renderDiet();return;}
+    if(action==='recipe'){await saveRecipe(meal,date);return;}
+    if(action==='add'){await chooseFoodMethod(meal);return;}
+    if(action!=='repeat'){await editFood(meal,null,action==='scan');return;}
+    const accountKey=key(), past=diary().filter(row=>row.meal===meal && row.date<date);
+    const dates=[...new Set(past.map(row=>row.date))].sort().reverse();
+    const from=await openSheet({title:'Repeat '+meal.toLowerCase(),body:html`${dates.length ? dates.map(day=>html`<button class="row row-btn" data-from="${day}"><span class="row-main"><b>${fmtLong(day)}</b><small>${past.filter(row=>row.date===day).map(row=>row.name).join(', ')}</small></span></button>`) : html`<p>No earlier ${meal.toLowerCase()} entries.</p>`}`,onMount(sheet,close){on(sheet,'click','[data-from]',(_,btn)=>close(btn.dataset.from));},actions:[{label:'Cancel'}]});
+    if(dates.includes(from) && accountKey===key())write(accountKey,[...diary(),...past.filter(row=>row.date===from).map(row=>({...row,id:newSessionId(),date}))]);
+    renderDiet();
+  });
+}
+
+export function bindFoodBackup(page){
   on(page,'change','[data-diet-import]',async (_,input)=>{
     const accountKey=key(), file=input.files[0];input.value='';if(!file)return;
     try {
@@ -552,26 +571,13 @@ export function initDiet() {
       renderDiet();toast('Food backup imported.');
     }catch(error){toast(error.message,{tone:'error'});}
   });
-  on(page,'click','[data-edit-food]',(_,btn)=>{
-    const row=diary().find(item=>item.id===btn.dataset.editFood);
-    if(row)editFood(row.meal,row);
-  });
-  on(page,'click','[data-diet-action]',async (_,btn)=>{
-    const action=btn.dataset.dietAction,meal=btn.closest('[data-meal]')?.dataset.meal,date=selected || ymd();
+  on(page,'click','[data-diet-action]',(_,btn)=>{
+    const action=btn.dataset.dietAction, date=ymd();
     if(action==='import'){page.querySelector('[data-diet-import]').click();return;}
     if(action==='json'||action==='csv'){
       const json=action==='json', data=json?JSON.stringify({version:2,owner:key(),entries:diary(),checklist:checklist(),water:waterEntries(),waterGoal:waterGoal(),recipes:recipes(),favorites:favorites(),goals:read(goalKey(),{})}):diaryCSV(diary(),key());
       const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:json?'application/json':'text/csv'}));
       a.download='food-diary-'+date+'.'+action;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return;
     }
-    if(action==='prev'||action==='next'){selected=ymd(addDays(parseYmd(date),action==='prev'?-1:1));renderDiet();return;}
-    if(action==='recipe'){await saveRecipe(meal,date);return;}
-    if(action==='add'){await chooseFoodMethod(meal);return;}
-    if(action!=='repeat'){await editFood(meal,null,action==='scan');return;}
-    const accountKey=key(), past=diary().filter(row=>row.meal===meal && row.date<date);
-    const dates=[...new Set(past.map(row=>row.date))].sort().reverse();
-    const from=await openSheet({title:'Repeat '+meal.toLowerCase(),body:html`${dates.length ? dates.map(day=>html`<button class="row row-btn" data-from="${day}"><span class="row-main"><b>${fmtLong(day)}</b><small>${past.filter(row=>row.date===day).map(row=>row.name).join(', ')}</small></span></button>`) : html`<p>No earlier ${meal.toLowerCase()} entries.</p>`}`,onMount(sheet,close){on(sheet,'click','[data-from]',(_,btn)=>close(btn.dataset.from));},actions:[{label:'Cancel'}]});
-    if(dates.includes(from) && accountKey===key())write(accountKey,[...diary(),...past.filter(row=>row.date===from).map(row=>({...row,id:newSessionId(),date}))]);
-    renderDiet();
   });
 }
