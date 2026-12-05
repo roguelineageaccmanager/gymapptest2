@@ -27,8 +27,18 @@ export function mountLibrary(sheet, select, valid) {
       const rows = await catalog;
       if (!valid() || generation !== current) return;
       const terms = query.split(/\s+/).map(t=>synonyms[t] || t);
-      found = rows.filter(([,de,en])=>terms.every(t=>(de+' '+en).toLowerCase().includes(t))).slice(0,20);
-      render(hits,html`${found.map(([,de,en],i)=>html`<button type="button" class="row row-btn" data-food-hit="${i}"><span class="row-main"><b>${de}</b><small>${en}</small></span></button>`)}`);
+      const ranked=[];
+      for(const row of rows){
+        const names=[row[1],row[2]].map(name=>name.toLowerCase());
+        const words=names.flatMap(name=>name.split(/[^\p{L}\p{N}]+/u));
+        if(!terms.every(term=>words.some(word=>word.startsWith(term)) || term.length>=3 && names.some(name=>name.includes(term))))continue;
+        const score=Math.max(...names.map(name=>name===query?5:name.startsWith(query)?4:0),
+          terms.every(term=>words.includes(term))?3:terms.every(term=>words.some(word=>word.startsWith(term)))?2:1);
+        ranked.push({row,score,english:names[1].startsWith(query)&&!names[0].startsWith(query)});
+      }
+      const top=ranked.sort((a,b)=>b.score-a.score || Math.min(a.row[1].length,a.row[2].length)-Math.min(b.row[1].length,b.row[2].length)).slice(0,20);
+      found=top.map(hit=>hit.row);
+      render(hits,html`${top.map(({row:[,de,en],english},i)=>html`<button type="button" class="row row-btn" data-food-hit="${i}"><span class="row-main"><b>${english?en:de}</b><small>${english?de:en}</small></span></button>`)}`);
       status.textContent = found.length ? 'BLS 4.0 · Max Rubner-Institut · CC BY 4.0 · per 100 g' : 'No match. Enter the food below.';
     } catch { if (valid() && current === generation) status.textContent = 'Food catalogue unavailable. Enter the food below.'; }
   };

@@ -43,16 +43,15 @@ function weekView() {
   return html`
     <header class="top" data-view="week"><h1>Plan</h1>
       <div class="top-actions">${streakBadge()}<button type="button" class="icon-btn" data-open-settings aria-label="Settings">${icons.settings}</button></div></header>
-    ${!names.length ? html`<button type="button" class="btn btn-primary btn-block" data-new data-key="new">${icons.plus} New workout</button>` : ''}
     <h2 class="section-title" data-key="week-title">Weekly schedule</h2>
     <section class="card list plan-week" data-key="week" aria-label="Weekly schedule">
       ${DOW.map((day,i)=>html`<button type="button" class="row row-btn week-slot${i===today?' is-today':''}" aria-haspopup="dialog" data-day="${i}" data-key="wd-${i}" aria-label="${day}: ${state.schedule[i]||'Rest'}" aria-current="${i===today?'date':'false'}">
-        <span class="row-day">${day.slice(0,3)}</span><span class="row-main"><b class="${state.schedule[i]?'':'muted'}">${state.schedule[i]||'Rest'}</b></span>${i===today?html`<span class="plan-today-label">Today</span>`:''}<span class="chev">${icons.chevron}</span></button>`)}
+        <span class="row-day">${day.slice(0,3)}</span><span class="row-main"><b class="${state.schedule[i]?'':'muted'}">${state.schedule[i]||'Rest'}</b></span><span class="chev">${icons.chevron}</span></button>`)}
     </section>
     ${account.user && account.ready ? html`<button type="button" class="link-btn" data-sync-schedule data-key="sync-schedule">Sync schedule</button>` : ''}
     ${account.statusTone === 'error' && account.status ? html`<p class="hint" role="status" data-key="schedule-sync-error">${account.status}</p>` : ''}
     <div class="plan-routines-heading"><h2 class="section-title" data-key="mine">My workouts</h2>
-      ${names.length ? html`<button type="button" class="btn btn-soft" data-new data-key="new">${icons.plus} New workout</button>` : ''}</div>
+      <button type="button" class="btn btn-primary btn-block" data-new data-key="new">${icons.plus} New workout</button></div>
     ${names.length ? html`<div class="routine-list" data-key="routines">${names.map((n) => {
       return html`<button type="button" class="routine" data-edit="${n}" data-key="routine-${n}">
         <span class="routine-mark" aria-hidden="true">${workoutBadge(n, state.settings)}</span>
@@ -140,7 +139,8 @@ function searchResults(list) {
   const recent = !query.trim() && group === 'All' && equipment === 'All equipment'
     ? recentExerciseEntries(state.lastUsed).filter(entry => !variantAlreadyIn(list, entry)) : [];
   return html`<div class="library-results-head"><p class="muted small picks-count" role="status">${all.length} movements${group === 'All' ? '' : ' · ' + group}${all.length > results.length ? ' · showing ' + results.length : ''}</p>${group!=='All'||equipment!=='All equipment'?html`<button type="button" class="link-btn" data-reset-library>Reset filters</button>`:''}</div>
-    ${recent.length ? html`<div class="library-recent"><p class="muted small">Favorites and recent</p>${recent.map(entry => html`<button type="button" class="pick" data-add="${entry.name}" data-add-recent data-key="recent-${entry.name}"><span class="row-main"><b>${exerciseDisplayName(entry.name)}</b><small>${equipmentLabel(entry.equipment, movementFor(entry.name))}</small></span><span class="pick-tag">${icons.plus} Add</span></button>`)}</div>` : ''}
+    ${recent.length ? html`<div class="library-recent"><h3>Favorites and recent</h3><div class="library-shortcuts">${recent.map(entry => html`<button type="button" class="pick" data-add="${entry.name}" data-add-recent data-key="recent-${entry.name}"><span class="row-main"><b>${exerciseDisplayName(entry.name)}</b><small>${equipmentLabel(entry.equipment, movementFor(entry.name))}</small></span><span class="pick-tag">${icons.plus} Add</span></button>`)}</div></div>` : ''}
+    ${recent.length ? html`<h3 class="library-all">All exercises</h3>` : ''}
     ${results.map(x => {
       const available = x.movement.variants;
       const exact = matchesExerciseName(x.name, query) || x.movement.id === 't bar row' && available.length === 1;
@@ -307,6 +307,21 @@ async function chooseForDay(i, trigger) {
   savePlan({ deliberateRemoval: true });
 }
 
+function movedExercise(routine, name, originalIndex, originalNext, message) {
+  const owner=account.user?.id || null;
+  toast(message,{action:{label:'Undo',onClick:()=>{
+    const items=state.workouts[routine];
+    if((account.user?.id || null)!==owner || !items)return;
+    const at=items.findIndex(item=>item.name===name);
+    if(at<0)return;
+    const [item]=items.splice(at,1);
+    const anchor=items.findIndex(other=>other.name===originalNext);
+    items.splice(anchor<0?Math.min(originalIndex,items.length):anchor,0,item);
+    savePlan();
+    if(editing===routine)renderPlan();
+  }}});
+}
+
 // Drag an exercise by its grip to reorder (from upstream v2.12.3); near the
 // top or bottom edge the page scrolls on its own (upstream e622386). The
 // Numbered handles also support Alt + Up/Down without opening a picker.
@@ -368,12 +383,13 @@ function enableDragReorder(page) {
       if (ev.type === 'pointercancel' || editing !== routine || (account.user?.id || null) !== owner || !l || to === from) return;
       const at = l.findIndex((x) => x.name === name);
       if (at < 0 || (before && !l.some((x) => x.name === before.dataset.ex))) return; // changed meanwhile: nothing moves
+      const originalNext=l[at+1]?.name;
       const [item] = l.splice(at, 1);
       const place = before ? l.findIndex((x) => x.name === before.dataset.ex) : l.length;
       if (place === at) { l.splice(at, 0, item); return; }
       l.splice(place, 0, item);
       savePlan();
-      toast(`${item.name} moved to position ${place + 1}.`);
+      movedExercise(routine,item.name,at,originalNext,`${item.name} moved to position ${place + 1}.`);
     };
     handle.addEventListener('pointermove', move);
     handle.addEventListener('pointerup', end);
@@ -510,10 +526,11 @@ export function initPlan() {
     if (!l || i < 0 || i + step < 0 || i + step >= l.length) return;
     const name = l[i].name;
     const top = button.getBoundingClientRect().top;
+    const originalNext=l[i+1]?.name;
     l.splice(i + step, 0, l.splice(i, 1)[0]);
     savePlan();
     if (button.isConnected) window.scrollTo(0, window.scrollY + button.getBoundingClientRect().top - top);
-    toast(`${name} moved ${step < 0 ? 'up' : 'down'}.`);
+    movedExercise(editing,name,i,originalNext,`${name} moved ${step < 0 ? 'up' : 'down'}.`);
   });
   on(page, 'click', '[data-choice]', async (event, button) => {
     if (['exercise-equipment','attachment','grip'].includes(button.dataset.choice)) {

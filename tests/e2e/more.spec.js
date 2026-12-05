@@ -1272,6 +1272,8 @@ test('an exercise can be dragged by its grip to a new place', async ({ page }) =
   expect(await page.locator('[data-ex]').evaluateAll((els) => els.map((e) => e.dataset.ex))).toEqual(['Plank', 'Pull-up', 'Dips']);
   await expect(page.locator('#toast')).toContainText('Plank moved to position 1');
   await expect(page.locator('[data-ex="Plank"] [data-drag]')).toBeVisible();
+  await page.locator('#toast .toast-action').click();
+  expect(await page.locator('[data-ex]').evaluateAll(els => els.map(el => el.dataset.ex))).toEqual(['Pull-up', 'Dips', 'Plank']);
 });
 
 // ---- round 12: late answers, sheets that wait, the toast under dialogs ----

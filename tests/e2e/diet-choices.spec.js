@@ -60,3 +60,15 @@ test('Meals checklist keeps separate daily checks after reopening',async({page})
   await page.reload();await tab(page,'diet');await listTab.click();await expect(check).toBeChecked();
   await page.getByLabel('Remove Pack lunch').click();await expect(check).toHaveCount(0);
 });
+
+test('food search updates its best matches as the query changes', async ({page}) => {
+  await open(page);
+  await tab(page,'diet');
+  await page.locator('[data-meal=Breakfast]').getByRole('button',{name:'Add food',exact:true}).click();
+  const search = page.locator('[data-food-query]');
+  const first = page.locator('[data-food-hit] b').first();
+  for (const query of ['c', 'chicken', 'Vollkornbrot']) {
+    await search.fill(query);
+    await expect(first).toHaveText(new RegExp('^' + query, 'i'));
+  }
+});

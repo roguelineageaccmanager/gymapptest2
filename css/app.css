@@ -2122,11 +2122,7 @@ body:has(#loadingScreen:not(.gone)) > :is(#app,#bottomNav,#activeBar) { visibili
   }
 }
 
-/* The saved summary sits directly on the Today wallpaper. */
-:root .card.hero-card.done {
-  background: transparent;
-  box-shadow: none;
-}
+
 
 :root { --draft-effects-build: 20; }
 
@@ -2383,3 +2379,27 @@ html:root .confirmation-sheet .sheet-actions .btn-primary { background: var(--se
 .meal-check-row label { display:flex; flex:1; min-height:44px; align-items:center; gap:10px; overflow-wrap:anywhere; }
 .meal-check-row input { accent-color:var(--accent); }
 .meal-check-row label:has(:checked) span { color:var(--muted); text-decoration:line-through; }
+
+#page-plan .plan-routines-heading { display:grid; gap:10px; }
+#page-plan .plan-routines-heading [data-new] { min-height:50px; width:100%; }
+:root:not([data-no-backgrounds]) #page-plan :is(.routine-list .routine,.plan-rest,.plan-week) { background:var(--surface); }
+#page-plan .routine-list .routine { min-height:58px; }
+.add-ex .library-head { margin:0 0 10px; }
+.add-ex .library-recent h3,.library-all { font-size:12px; color:var(--muted); margin:10px 0 6px; }
+.library-shortcuts { display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; }
+.library-shortcuts .pick { flex:0 0 auto; max-width:80%; }
+.library-shortcuts .pick-tag { min-width:0; }
+.add-ex .catalog-pick { margin-bottom:3px; }
+.add-ex .catalog-pick .pick-tag { padding:5px 8px; border-radius:var(--r-md); color:var(--accent-text); }
+#diet-panel .diet-energy { grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:8px 18px; }
+#diet-panel .diet-energy .card-head { grid-area:1/1/2/3; }
+#diet-panel .energy-dial { grid-area:2/1; align-self:end; }
+#diet-panel .energy-summary { grid-area:3/1; text-align:center; align-self:start; }
+#diet-panel .diet-macros { grid-area:2/2/4/3; display:grid; grid-template-columns:1fr; gap:8px; margin:0; padding:0; }
+#diet-panel .macro-meter { display:flex; align-items:center; gap:8px; }
+.macro-meter svg { flex:0 0 36px; width:36px; }
+.macro-meter path { fill:none; stroke-width:4; stroke-linecap:round; }
+.water-log progress { appearance:none; border:0; background:var(--surface-2); border-radius:999px; overflow:hidden; }
+.water-log progress::-webkit-progress-bar { background:var(--surface-2); }
+.water-log progress::-webkit-progress-value { background:var(--accent); border-radius:inherit; }
+.water-log progress::-moz-progress-bar { background:var(--accent); border-radius:inherit; }

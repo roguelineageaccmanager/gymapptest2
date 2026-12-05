@@ -272,7 +272,7 @@ let toastOrigin = null;
 let errorUntil = 0;
 let shown = 0; // counts the messages shown, so a late answer can tell what came after its request
 const waiting = []; // background messages held back while an Undo or an error is on screen
-const TOAST_RESUME_MS = 3000;
+const TOAST_RESUME_MS = 1300;
 let current = null; // { message, options, waited, at } of the message on screen
 let toastLayoutObserver;
 function positionTopToast() {
@@ -297,7 +297,7 @@ const nextWaiting = () => { const w = waiting.shift(); if (w) toast(w.message, {
 export function toast(message, options = {}) {
   // background: not caused by the user (e.g. a friend's gym date); such a
   // message never pushes aside an error the user still has to read.
-  const { tone = 'default', ms = 2600, action = null, since = null } = options;
+  const { tone = 'default', ms = 1300, action = null, since = null } = options;
   const background = !!options.background || (since != null && shown > since);
   const el = $('toast');
   if (!el) return;

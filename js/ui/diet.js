@@ -39,7 +39,11 @@ function overview(entries,goals) {
       <circle cx="${120+104*Math.cos(angle)}" cy="${116-104*Math.sin(angle)}" r="5" class="dial-marker"/>
     </svg><div class="dial-value"><strong>${calories.toLocaleString()}</strong><small>kcal</small></div></div>
     <div class="energy-summary"><b>${goal ? Math.abs(goal-calories).toLocaleString()+' kcal' : 'Daily goal'}</b><small>${goal ? (calories>goal?'over daily goal':'remaining today') : 'Choose a calorie target'}</small>${goal?html`<small>Daily goal · ${goal.toLocaleString()} kcal</small>`:''}</div>
-    <div class="diet-macros">${nutrients.slice(1).map(([id,label])=>html`<div><small>${label}</small><b>${entries.some(row=>row[id]==null) ? (entries.every(row=>row[id]==null)?'Unknown':total(entries,id)+' g recorded') : total(entries,id)+' g'}</b>${goals[id] ? html`<progress value="${total(entries,id)}" max="${goals[id]}" aria-label="${label} progress"></progress><small>of ${goals[id]} g</small>` : ''}</div>`)}</div></section>
+    <div class="diet-macros">${nutrients.slice(1).map(([id,label])=>{
+      const grams=total(entries,id),missing=entries.some(row=>row[id]==null),goal=goals[id];
+      const value=missing && entries.every(row=>row[id]==null)?'Unknown':grams+' g'+(missing?' recorded':'');
+      return html`<div class="macro-meter"><svg viewBox="0 0 46 28" aria-hidden="true"><path class="dial-track" d="M4 24a19 19 0 0 1 38 0"/><path class="dial-fill" d="M4 24a19 19 0 0 1 38 0" pathLength="100" stroke-dasharray="${goal?Math.min(100,grams/goal*100):0} 101"/></svg><span><small>${label}</small><b>${value}</b>${goal?html`<small>of ${goal} g</small>`:''}</span></div>`;
+    })}</div></section>
     ${mealDiary(entries)}
     ${backupControls()}`;
 }
