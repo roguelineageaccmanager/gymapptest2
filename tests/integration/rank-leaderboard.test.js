@@ -25,3 +25,25 @@ it('keeps detailed ranks behind score consent, accepted friendship and owner-onl
  expect((await b.client.from('leaderboard_stats').select('rank_details').eq('user_id',a.id)).data).toEqual([]);
  expect((await a.client.from('leaderboard_stats').insert({user_id:a.id,workouts_count:1,volume_kg_reps:0,rank_details})).error).not.toBeNull();
 });
+
+it('exposes only the shared global rank and excludes blocked accounts in both directions',async()=>{
+ const a=await makeUser(uniqueName('global')), b=await makeUser(uniqueName('viewer'));
+ expect((await a.client.from('leaderboard_stats').insert({user_id:a.id,workouts_count:1,volume_kg_reps:0,rank_score:619})).error).toBeNull();
+ const find=async(viewer,id)=>{
+  let after_id=null;
+  for(;;){
+   const {data,error}=await viewer.client.rpc('global_rank_board',{after_id});
+   expect(error).toBeNull();
+   const row=data.find(item=>item.user_id===id);
+   if(row || data.length<200)return row;
+   after_id=data.at(-1).user_id;
+  }
+ };
+ expect(await find(b,a.id)).toEqual({user_id:a.id,username:a.username,rank_score:619});
+ expect((await anonClient().rpc('global_rank_board')).error).not.toBeNull();
+ expect((await a.client.from('profiles').update({share_scores:false}).eq('id',a.id)).error).toBeNull();
+ expect(await find(b,a.id)).toEqual({user_id:a.id,username:a.username,rank_score:null});
+ expect((await a.client.from('friend_blocks').insert({blocker_id:a.id,blocked_id:b.id})).error).toBeNull();
+ expect(await find(b,a.id)).toBeUndefined();
+ expect(await find(a,b.id)).toBeUndefined();
+});
