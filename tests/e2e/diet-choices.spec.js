@@ -9,7 +9,7 @@ test('Diet uses themed meal and recent-food pickers', async ({page}) => {
   ])));
   await open(page);
   await tab(page,'diet');
-  await expect(page.getByRole('tablist',{name:'Diet sections'}).getByRole('tab')).toHaveText(['Overview','Water']);
+  await expect(page.getByRole('tablist',{name:'Meals sections'}).getByRole('tab')).toHaveText(['Overview','Water','Checklist']);
   await page.locator('[data-diet-goals]').click();
   await page.getByLabel('Energy (kcal)').fill('2200');
   await sheetAction(page,'Save goals');
@@ -25,7 +25,7 @@ test('Diet uses themed meal and recent-food pickers', async ({page}) => {
 
 test('water logging, undo and daily goal persist with compact tabs',async({page})=>{
   await open(page);await tab(page,'diet');
-  const tabs=page.getByRole('tablist',{name:'Diet sections'});
+  const tabs=page.getByRole('tablist',{name:'Meals sections'});
   for(const width of [320,390,768]){
     await page.setViewportSize({width,height:800});
     const boxes=await tabs.getByRole('tab').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
@@ -46,4 +46,17 @@ test('water logging, undo and daily goal persist with compact tabs',async({page}
   await page.reload();await tab(page,'diet');await tabs.getByRole('tab',{name:'Water'}).click();
   await expect(page.locator('.water-total strong')).toHaveText('250');
   await expect(page.getByRole('progressbar',{name:'Daily water goal'})).toHaveAttribute('max','2400');
+});
+
+test('Meals checklist keeps separate daily checks after reopening',async({page})=>{
+  await open(page);await tab(page,'diet');
+  const listTab=page.getByRole('tab',{name:'Checklist'});
+  await listTab.click();
+  await page.getByLabel('Daily checklist item').fill('Pack lunch');
+  await page.locator('[data-add-check] button').click();
+  const check=page.getByRole('checkbox',{name:'Pack lunch'});
+  await check.check();
+  await page.getByLabel('Previous day').click();await expect(check).not.toBeChecked();
+  await page.reload();await tab(page,'diet');await listTab.click();await expect(check).toBeChecked();
+  await page.getByLabel('Remove Pack lunch').click();await expect(check).toHaveCount(0);
 });

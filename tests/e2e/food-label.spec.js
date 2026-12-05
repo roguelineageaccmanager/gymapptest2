@@ -11,16 +11,18 @@ test('reads an English nutrition label on device and reviews the values',async({
     return canvas.toDataURL('image/png').split(',')[1];
   });
   await page.locator('[data-package-file]').setInputFiles({name:'label.png',mimeType:'image/png',buffer:Buffer.from(encoded,'base64')});
+  await page.getByRole('button',{name:'Scan label',exact:true}).click();
   await expect(page.locator('[data-package-status]')).toContainText('Check the values',{timeout:25000});
   await expect(page.locator('.sheet [name=kcal]')).toHaveValue('48');
   await expect(page.locator('.sheet [name=fat]'),await page.locator('[data-label-transcript] pre').textContent()).toHaveValue('0');
   await expect(page.getByLabel('Amount (ml)',{exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Crop and rescan'}).click();
+  await page.getByRole('button',{name:'Crop'}).click();
   const photo=page.locator('.package-crop-photo');
   await expect(photo).toBeVisible();
   const box=await photo.boundingBox();
   await photo.click({position:{x:1,y:1}});
   await photo.click({position:{x:Math.floor(box.width)-2,y:Math.floor(box.height)-2}});
+  await page.getByRole('button',{name:'Scan label',exact:true}).click();
   await expect(page.locator('[data-package-status]')).toContainText('Check the values',{timeout:25000});
   await expect(page.locator('.sheet [name=kcal]')).toHaveValue('48');
 });
@@ -79,4 +81,66 @@ test('BLS and recipe portions survive a reload with their nutrient snapshots',as
   const [base,recipe]=await page.evaluate(()=>JSON.parse(localStorage.getItem('dietDiary:guest')));
   expect(base.sourceId).toMatch(/^bls:/);
   expect(recipe.kcal*recipe.portions).toBeCloseTo(base.kcal*base.portions*.2);
+});
+
+test('package picker on a narrow phone preserves manual values through an unreadable rescan',async({page})=>{
+  await page.setViewportSize({width:320,height:760});
+  await open(page);await tab(page,'diet');
+  await page.locator('[data-meal=Breakfast] [data-diet-action=add]').click();
+  await page.getByRole('button',{name:'Nutrition label',exact:true}).click();
+  const sheet=page.getByRole('dialog',{name:'Scan nutrition label'});
+  await expect(sheet.locator('[data-package-file]')).toBeHidden();
+  const encoded=await page.evaluate(()=>{
+    const c=document.createElement('canvas');c.width=300;c.height=100;
+    return c.toDataURL('image/png').split(',')[1];
+  });
+  const image={name:'blank.png',mimeType:'image/png',buffer:Buffer.from(encoded,'base64')};
+  const picker=page.waitForEvent('filechooser');
+  await sheet.getByRole('button',{name:'Choose photo'}).click();await (await picker).setFiles(image);
+  await sheet.getByRole('button',{name:'Rotate'}).click();
+  await sheet.locator('[name=protein]').fill('8');
+  await sheet.getByRole('button',{name:'Scan label'}).click();
+  await expect(sheet.locator('[data-package-status]')).toContainText('Could not read',{timeout:25000});
+  await expect(sheet.locator('[name=protein]')).toHaveValue('8');
+  const again=page.waitForEvent('filechooser');
+  await sheet.getByRole('button',{name:'Replace'}).click();await (await again).setFiles(image);
+  await expect(sheet.locator('[data-package-preview]')).toBeVisible();
+  expect(await sheet.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+});
+
+test('meal photo camera cancel and photo picker return to meal review',async({page})=>{
+  await open(page);await tab(page,'diet');
+  await page.locator('[data-meal=Lunch] [data-diet-action=add]').click();
+  await page.getByRole('button',{name:'Meal photo',exact:true}).click();
+  const sheet=page.getByRole('dialog',{name:'Scan meal photo'});
+  await sheet.getByRole('button',{name:'Take photo'}).click();
+  await page.getByRole('dialog',{name:'Food camera'}).getByRole('button',{name:'Cancel'}).click();
+  const event=page.waitForEvent('filechooser');await sheet.getByRole('button',{name:'Choose photo'}).click();
+  const encoded=await page.evaluate(()=>document.createElement('canvas').toDataURL().split(',')[1]);
+  await (await event).setFiles({name:'meal.png',mimeType:'image/png',buffer:Buffer.from(encoded,'base64')});
+  await expect(sheet.getByAltText('Selected meal')).toBeVisible();
+  await sheet.getByRole('button',{name:'Add another food'}).click();
+  await expect(sheet.locator('[name=food]').last()).toBeVisible();
+});
+
+test('German label scan reviews a selected serving column with decimal commas',async({page})=>{
+  await open(page);await tab(page,'diet');
+  await page.locator('[data-meal=Lunch] [data-diet-action=add]').click();
+  await page.getByRole('button',{name:'Nutrition label',exact:true}).click();
+  const sheet=page.getByRole('dialog',{name:'Scan nutrition label'});
+  const encoded=await page.evaluate(()=>{
+    const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=420;
+    const c=canvas.getContext('2d');c.fillStyle='white';c.fillRect(0,0,canvas.width,canvas.height);c.fillStyle='black';c.font='30px Arial';
+    [['Nährwerte','pro 100 g','Portion'],['Energie','405 kJ / 97 kcal','810 kJ / 194 kcal'],['Fett','4,5 g','9,0 g'],['davon gesättigt','2,9 g','5,8 g'],['Kohlenhydrate','3,0 g','6,0 g'],['davon Zucker','3,0 g','6,0 g'],['Eiweiß','11 g','22 g']].forEach((row,i)=>row.forEach((v,j)=>c.fillText(v,[20,340,750][j],45+i*54)));
+    return canvas.toDataURL().split(',')[1];
+  });
+  await sheet.locator('[data-package-file]').setInputFiles({name:'two-column.png',mimeType:'image/png',buffer:Buffer.from(encoded,'base64')});
+  await sheet.getByRole('button',{name:'Scan label'}).click();
+  await page.getByRole('option',{name:'portion',exact:true}).click({timeout:25000});
+  for(const [name,value] of Object.entries({kcal:'194',fat:'9',protein:'22'}))
+    await expect(sheet.locator('[name='+name+']')).toHaveValue(value);
+  // Some OCR versions fuse the gram unit into a trailing 9. Never log that as 6.09 g.
+  const carbs=await sheet.locator('[name=carbs]').inputValue();
+  expect(['6','']).toContain(carbs);
+  if(!carbs)await expect(sheet.locator('[data-label-transcript] pre')).toContainText(/Kohlenhydrate.*6[,.]09/);
 });

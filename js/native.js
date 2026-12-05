@@ -1,13 +1,16 @@
-// Platform glue: Android back button, APK self-update, the web update check,
+// Platform glue: Android back button, Android release links, the web update check,
 // the "get the app" banner and the offline service worker.
 import { $, toast, toastLater, scriptURL } from './core/dom.js';
 import { emit } from './core/store.js';
-import { handleNativeBack, currentPage } from './core/router.js';
+import { handleNativeBack } from './core/router.js';
 import { APP_VERSION } from './version.js';
 import { isNewer, parseRelease, releaseIsNewer } from './domain/release.js';
 
 const APK_REPO = 'roguelineageaccmanager/gymapptest2';
-const APK_URL = `https://github.com/${APK_REPO}/releases/download/latest/rat-tracker.apk`;
+const playBuild = document.querySelector('meta[name=android-distribution]')?.content === 'play';
+export const androidUpdateLink = () => isNativeApp() ? (playBuild
+  ? {title:'Open Google Play', url:'https://play.google.com/store/apps/details?id=com.roguelineage.rattracker'}
+  : {title:'Open release page', url:`https://github.com/${APK_REPO}/releases/tag/latest`}) : null;
 
 function plugin(name) {
   const C = window.Capacitor;
@@ -46,38 +49,17 @@ async function installedBuild() {
   } catch { return { version: APP_VERSION, build: null }; }
 }
 
-function installUpdate() {
-  const P = plugin('ApkUpdater');
-  if (!P) { toast('The updater is not available in this build.'); return Promise.resolve(); }
-  toast('Downloading update…');
-  const later = toastLater(); // the download takes a while; the user may be elsewhere by then
-  return P.install({ url: APK_URL })
-    .then(() => later('Tap Install when Android asks.'))
-    .catch((e) => {
-      if (e && e.code === 'SIGNATURE_MISMATCH') {
-        // The installed app was not signed by the release key or its predecessor
-        // (e.g. a test build): Android only allows the release as a fresh install.
-        // The steps replace the offer in Settings; nothing opens over the page.
-        offer = { title: 'One-time reinstall needed', action: 'Open download page', apply: () => { window.open(APK_URL, '_blank'); }, reinstall: true };
-        emit('gym:update-ready');
-        later(currentPage() === 'settings' ? 'This update needs a one-time reinstall. The steps are under “One-time reinstall needed”.' : 'This update needs a one-time reinstall. Open Settings for the steps.', { tone: 'error' });
-        return;
-      }
-      later('Update failed: ' + ((e && e.message) || e), { tone: 'error' });
-    });
-}
-
 let lastApkCheck = 0;
 async function checkApk(manual) {
   if (!manual && Date.now() - lastApkCheck < 10 * 60 * 1000) return;
-  if (offer?.reinstall) { if (manual) announceOffer(true); return; } // keep the steps on screen
+  if (playBuild) return;
   const toast = toastLater();
   lastApkCheck = Date.now();
   try {
     const r = await fetch(`https://api.github.com/repos/${APK_REPO}/releases/tags/latest`, { cache: 'no-store', headers: { Accept: 'application/vnd.github+json' } });
     const rel = r.ok ? parseRelease((await r.json()).name) : null;
     if (rel && releaseIsNewer(rel, await installedBuild())) {
-      offerUpdate('New update available', 'Install update', installUpdate, manual, toast);
+      offerUpdate('New update available', 'Open release page', () => window.open(androidUpdateLink().url,'_blank','noopener'), manual, toast);
     } else if (manual) { if (offer) announceOffer(true, toast); else toast('You have the latest version.'); }
   } catch { if (manual) toast('Could not check for updates. Are you online?'); }
 }

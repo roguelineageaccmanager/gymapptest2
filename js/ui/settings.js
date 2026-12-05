@@ -23,7 +23,7 @@ import { icons, navIcons } from './icons.js';
 import { APP_VERSION } from '../version.js';
 import { PRESETS, sanitizeTheme, themeColors, inkFor } from '../domain/theme.js';
 import { applyTheme, currentTheme, fullVisualEffects, setVisualEffects, usesGlassSurfaces } from './theme.js';
-import { updateOffer, installLatestUpdate } from '../native.js';
+import { androidUpdateLink, updateOffer, installLatestUpdate } from '../native.js';
 import { sharedThemesPanel, loadSharing } from './sharing.js';
 import { showPatchNotes } from './patch-notes.js';
 
@@ -374,10 +374,7 @@ export function renderSettings() {
     ${trainingCard()}
     ${account.user ? exerciseLeaderboardsCard() : ''}
     ${backupCard()}
-    <div class="notice update-notice" data-key="update">${updateOffer()?.reinstall ? html`<b${raw(' tabindex="-1"')}>${updateOffer().title}</b>` : ''}
-      ${updateOffer()?.reinstall ? html`<p class="small">This update is signed with a different key than the app on this phone (for example a test build), so Android can't install it over it.</p>
-        <ol class="plain small"><li>Settings → Backup → Save file (or, if you are signed in, check that your account says “Synced”).</li><li>Uninstall Gym Tracker.</li><li>Install the new version from the download page, then restore or sign in.</li></ol>` : ''}
-      <div class="update-row"><span class="update-version" aria-label="Current version ${APP_VERSION}">v${APP_VERSION}</span><button type="button" class="btn btn-primary btn-sm" data-apply-update${busyAttr(applyingUpdate)}>${applyingUpdate ? 'Working…' : updateOffer()?.action || 'Install latest update'}</button></div></div>
+    <div class="notice update-notice" data-key="update"><div class="update-row"><span class="update-version" aria-label="Current version ${APP_VERSION}">v${APP_VERSION}</span>${androidUpdateLink() ? html`<a class="btn btn-primary btn-sm" data-apply-android-update href="${androidUpdateLink().url}" target="_blank" rel="noopener">${androidUpdateLink().title}</a>` : html`<button type="button" class="btn btn-primary btn-sm" data-apply-update${busyAttr(applyingUpdate)}>${applyingUpdate ? 'Working…' : updateOffer()?.action || 'Install latest update'}</button>`}</div></div>
     <button type="button" class="btn btn-soft btn-block" data-patch-notes data-key="patch-notes">Patch notes ${icons.chevron}</button>`);
   // Color dots as they are shown in this theme (set through the CSS object model; inline styles are blocked).
   const shown = currentTheme().shown;
@@ -831,17 +828,14 @@ export function initSettings() {
     openSettings();
     if(accountView)closeAccountSettings();
     if (settingsSection) { closeSectionLayer?.(); settingsSection = ''; renderSettings(); }
-    const button = page.querySelector('[data-apply-update]');
+    const button = page.querySelector('[data-apply-update],[data-apply-android-update]');
     button?.closest('.update-notice')?.scrollIntoView({ block: 'center' });
     button?.focus({ preventScroll: true });
   });
   listen('gym:update-ready', () => {
     if (currentPage() !== 'settings') return;
     renderSettings();
-    // The reinstall steps replaced the offer: read them before the button can be pressed again.
-    if (updateOffer()?.reinstall && document.activeElement?.matches?.('[data-apply-update]')) {
-      page.querySelector('.update-notice b')?.focus({ preventScroll: true });
-    }
+
   });
 
   listen('gym:account', () => {

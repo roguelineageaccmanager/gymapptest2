@@ -363,3 +363,9 @@ Diet stores food and recipe snapshots locally under the active account or guest 
 BLS data attribution and conversion details are in [the bundled notice](vendor/BLS-NOTICE.txt). Open Food Facts product data is offered under the [ODbL](https://world.openfoodfacts.org/terms-of-use). Branded product data is fetched independently from the offline BLS catalogue.
 
 The optional mixed-meal adapter is disabled by default. Its browser switch is `GYM_CLOUD_CONFIG.mealPhotoEnabled`. The Edge Function uses server-only `OPENAI_API_KEY`, `MEAL_PHOTO_MODEL`, `MEAL_PHOTO_DAILY_LIMIT` and a comma-separated exact origin list in `MEAL_PHOTO_ORIGINS`. Its budget migration limits requests to five per authenticated user per UTC day and the configured global daily request cap. Provider billing limits are controlled separately. Users confirm each upload, select catalogue entries and review amounts before logging. Automated tests inject a synthetic provider response. Raw photo persistence is excluded from all diary exports.
+
+### Android distribution and Play Protect
+
+Direct Android builds link to the official GitHub release page. Set `ANDROID_DISTRIBUTION=play` for a Play-managed build. That variant opens the Play listing and skips GitHub update checks. Signing and the package ID are shared across the two build configurations.
+
+For a warning, record the wording, stage, phone and Android version, installation source, version code and APK SHA-256. A browser download warning occurs before Android opens the APK. The unknown-source permission screen names the installing application. An incompatible update can report a conflicting package or downgrade. A Play Protect classification identifies Play Protect and warns about the app itself. Leave protections enabled. For a suspected false positive on the verified binary, use **File a Play Protect appeal** in [Google's developer guidance](https://developers.google.com/android/play-protect/warning-dev-guidance).

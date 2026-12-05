@@ -2379,3 +2379,7 @@ html:root .confirmation-sheet .sheet-actions .btn-primary { background: var(--se
 .water-quick .btn { padding-inline: 3px; }
 .water-log form { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px; }
 .water-log > .link-btn { justify-self: start; min-height: 44px; }
+.meal-check-row { display:flex; align-items:center; gap:8px; }
+.meal-check-row label { display:flex; flex:1; min-height:44px; align-items:center; gap:10px; overflow-wrap:anywhere; }
+.meal-check-row input { accent-color:var(--accent); }
+.meal-check-row label:has(:checked) span { color:var(--muted); text-decoration:line-through; }

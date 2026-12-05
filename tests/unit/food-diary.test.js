@@ -45,3 +45,21 @@ it('accepts reviewable mixed-meal candidates and rejects a provider response wit
 it('rejects a conflicting OCR calorie value and reads bilingual macro rows',()=>{
   expect(parseLabel('Energie/Energia 405 k)/9 kcal\nFett/Grassi 4,5 g\nEiweiß/Proteine 11 g',0)).toEqual({fat:4.5,protein:11});
 });
+
+it('keeps label columns separate when OCR misses a cell',()=>{
+  const text='per 100 g / serving\nFat 0 g\nCarbohydrate 12 g / 6 g\nSugars 2 g / 1 g\nSaturated fat 1 g / 0.5 g';
+  expect(parseLabel(text,0)).toEqual({carbs:12});
+  expect(parseLabel(text,1)).toEqual({carbs:6});
+  const word=(text,x)=>({text,bbox:{x0:x,x1:x+12}});
+  const blocks=[{paragraphs:[{lines:[
+    {bbox:{y0:0,y1:10},words:[word('100g',100),word('serving',220)]},
+    {bbox:{y0:20,y1:30},words:[word('Fat',0),word('0',220),word('g',235)]},
+  ]}]}];
+  expect(parseLabel(text,0,blocks)).toEqual({});
+  expect(parseLabel(text,1,blocks)).toEqual({fat:0});
+  expect(parseLabel('| Calories 90\nTotal Fat 0 g\nProtein 0.3 g',0)).toEqual({kcal:90,fat:0,protein:0.3});
+});
+
+it('ignores a damaged reference-intake footnote and protein marketing text',()=>{
+  expect(parseLabel('al : io (8400 KJ 2000 kcal\nProteinreich 22 g\n| | Fat/ Lipides 0 g',0)).toEqual({fat:0});
+});

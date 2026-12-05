@@ -1,5 +1,5 @@
 import {mixedMealEnabled, reviewMixedMeal} from './mixed-meal.js';
-import {scanPackage} from './package-scan.js';
+import {packageCanvas,scanPackage} from './package-scan.js';
 import {labelColumns,parseLabel} from '../domain/food-label.js';
 import { libraryFields, mountLibrary } from './food-library.js';
 import { validateDiary, diaryCSV, readDiaryCSV, recipeFood } from '../domain/food-diary.js';
@@ -22,7 +22,7 @@ const diary = () => read(key(),[]);
 const amount = value => Math.round(value * 10) / 10;
 const button = (action,label) => html`<button class="btn btn-soft btn-sm" type="button" data-diet-action="${action}">${label}</button>`;
 
-const sections = ['Overview','Water'];
+const sections = ['Overview','Water','Checklist'];
 let section = 'Overview';
 const goalKey = () => key() + ':goals';
 const total = (rows,nutrient) => amount(rows.reduce((sum,row)=>sum+row[nutrient]*row.portions,0));
@@ -131,6 +131,17 @@ const waterEntries = () => read(waterKey(),[]);
 const waterGoal = () => read(waterKey()+':goal',2000);
 const validWaterAmount = value => Number.isInteger(value) && value>0 && value<=10000;
 
+const checklistKey=()=>key()+':checklist';
+const checklist=()=>read(checklistKey(),[]);
+
+function checklistPanel(date){
+  const items=checklist();
+  return html`<section class="card water-log" data-key="checklist-${date}"><header class="card-head"><h2>Daily checklist</h2><small>${items.filter(item=>item.days.includes(date)).length} / ${items.length}</small></header>
+    ${items.map(item=>html`<div class="meal-check-row" data-key="${item.id}"><label><input type="checkbox" data-meal-check="${item.id}" ${item.days.includes(date)?html`checked`:''}><span>${item.label}</span></label>
+      <button class="icon-btn" type="button" data-remove-check="${item.id}" aria-label="Remove ${item.label}">${icons.trash}</button></div>`)}
+    <form data-add-check><label class="sr-only" for="meal-check-name">Daily checklist item</label><input class="input" id="meal-check-name" name="label" maxlength="100" required placeholder="Add a daily item"><button class="btn btn-soft" type="submit">Add</button></form></section>`;
+}
+
 function waterPanel(date) {
   const drinks=waterEntries().filter(entry=>entry.date===date);
   const consumed=drinks.reduce((sum,entry)=>sum+entry.ml,0), goal=waterGoal();
@@ -157,11 +168,11 @@ export function renderDiet() {
   }
   const date = selected || ymd(), entries = diary().filter(row=>row.date === date);
   const goals=read(goalKey(),{}) || {};
-  render($('page-diet'),html`<header class="top"><h1>Diet</h1><div class="top-actions">${streakBadge()}<button type="button" class="icon-btn" data-open-settings aria-label="Settings">${icons.settings}</button></div></header>
-    <div role="tablist" aria-label="Diet sections" class="section-tabs app-section-tabs">${sections.map(name=>html`<button type="button" role="tab" id="diet-tab-${name}" data-diet-tab="${name}" aria-selected="${section===name ? 'true' : 'false'}" aria-controls="diet-panel" tabindex="${section===name?0:-1}">${name}</button>`)}</div>
+  render($('page-diet'),html`<header class="top"><h1>Meals</h1><div class="top-actions">${streakBadge()}<button type="button" class="icon-btn" data-open-settings aria-label="Settings">${icons.settings}</button></div></header>
+    <div role="tablist" aria-label="Meals sections" class="section-tabs app-section-tabs">${sections.map(name=>html`<button type="button" role="tab" id="diet-tab-${name}" data-diet-tab="${name}" aria-selected="${section===name ? 'true' : 'false'}" aria-controls="diet-panel" tabindex="${section===name?0:-1}">${name}</button>`)}</div>
     <div role="tabpanel" id="diet-panel" data-key="diet-${section}" aria-labelledby="diet-tab-${section}">
     <div class="diet-date"><button class="icon-btn" data-diet-action="prev" aria-label="Previous day">${icons.back}</button><b>${date === ymd() ? 'Today' : fmtLong(date)}</b><button class="icon-btn" data-diet-action="next" aria-label="Next day">${icons.chevron}</button></div>
-    ${section==='Overview' ? overview(entries,goals) : waterPanel(date)}</div>`);
+    ${section==='Overview' ? overview(entries,goals) : section==='Water' ? waterPanel(date) : checklistPanel(date)}</div>`);
 }
 
 const field = (name,label,value,attributes) => html`<label class="field"><span>${label}</span>
@@ -178,7 +189,7 @@ function foodFields(row={}, removable=false) {
 
 async function editFood(meal, existing, scan=false, initialPhoto, mode='manual', reviewedFoods) {
   const accountKey=key(), date=selected || ymd(), recent=[...new Set(diary().slice().reverse().map(row=>row.name))].slice(0,8);
-  let photoUrl, worker, nextMode, packageUrl, mixedFoods;
+  let photoUrl, worker, nextMode, mixedFoods;
   const lifetime=new AbortController();
   const stopAccount=listen('gym:account',()=>{if(key()!==accountKey)lifetime.abort();});
   const title = {barcode:'Scan barcode',label:'Scan nutrition label',photo:'Scan meal photo'}[mode] || (scan?'Scan food':existing?'Edit food':'Add food');
@@ -187,7 +198,9 @@ async function editFood(meal, existing, scan=false, initialPhoto, mode='manual',
       <button type="button" class="btn btn-soft" data-choose-meal-photo>${icons.image} Choose photo</button></div>
       <input type="file" accept="image/*" name="photo" hidden>
       <img hidden alt="Selected meal" class="diet-photo"><p class="muted small">Choose a photo of one food. The scan runs on this device.</p><p data-scan-status role="status" class="muted small"></p>` : ''}
-    ${mode==='barcode'||mode==='label' ? html`<div class="btn-row"><button type="button" class="btn btn-soft" data-package-camera>Take photo</button><label class="btn btn-soft">Choose photo<input type="file" accept="image/*" data-package-file></label></div><button type="button" class="link-btn" data-crop-package hidden>Crop and rescan</button><div data-crop-panel hidden><p data-crop-hint>Tap two opposite corners around the ${mode==='barcode'?'barcode':'nutrition table'}.</p><img class="package-crop-photo" alt="Photo to crop"></div><p role="status" data-package-status></p>${mode==='label' ? html`<details data-label-transcript hidden><summary>Detected label text</summary><pre></pre></details>` : ''}` : ''}
+    ${mode==='barcode'||mode==='label' ? html`<div class="btn-row"><button type="button" class="btn btn-soft" data-package-camera>Take photo</button><button type="button" class="btn btn-soft" data-package-choose>Choose photo</button></div><input hidden type="file" accept="image/*" data-package-file>
+      <div data-package-preview hidden><canvas class="package-crop-photo" aria-label="Selected package photo"></canvas><div class="btn-row"><button class="link-btn" type="button" data-rotate-package>Rotate</button><button class="link-btn" type="button" data-crop-package>Crop</button></div><p data-crop-hint hidden></p>
+      <button type="button" class="btn btn-primary" data-read-package>${mode==='barcode'?'Read barcode':'Scan label'}</button></div><p role="status" data-package-status></p>${mode==='label' ? html`<details data-label-transcript hidden><summary>Detected label text</summary><pre></pre></details>` : ''}` : ''}
     ${!existing && !scan && mode==='manual' ? html`<div class="btn-row"><button type="button" class="link-btn" data-food-mode="barcode">Barcode</button><button type="button" class="link-btn" data-food-mode="label">Nutrition label</button><button type="button" class="link-btn" data-food-mode="photo">Meal photo</button>${account.user && mixedMealEnabled()?html`<label class="btn btn-soft">Identify a mixed meal<input type="file" accept="image/*" data-mixed-file></label>`:''}</div>` : ''}
     ${!existing && !scan ? libraryFields() : ''}
     ${!existing && !scan && favorites().length ? choiceField({label:'Favorites',value:'Choose food',field:'diet-favorite'}) : ''}
@@ -212,54 +225,84 @@ async function editFood(meal, existing, scan=false, initialPhoto, mode='manual',
         list.querySelector('fieldset').foodSnapshot = row;
       }
       mountLibrary(sheet,selectFood,()=>key()===accountKey && sheet.isConnected && !sheet.closest('.sheet-backdrop')?.inert);
-      let scanNumber=0, packageFile, firstCorner;
-      const cropPanel=sheet.querySelector('[data-crop-panel]');
+      let scanNumber=0, packageFile, firstCorner, crop, turns=0, cropping=false;
+      const preview=sheet.querySelector('[data-package-preview]'), status=sheet.querySelector('[data-package-status]');
+      let recognition;
+      lifetime.signal.addEventListener('abort',()=>recognition?.abort(),{once:true});
+      async function showPreview(){
+        recognition?.abort();
+        const request=++scanNumber;
+        const canvas=await packageCanvas(packageFile,crop,turns,720);
+        if(request!==scanNumber||lifetime.signal.aborted)return;
+        const shown=preview.querySelector('canvas');shown.width=canvas.width;shown.height=canvas.height;
+        shown.getContext('2d').drawImage(canvas,0,0);
+        preview.hidden=false;
+      }
+      async function selectPackage(file){
+        if(!file || lifetime.signal.aborted)return;
+        packageFile=file;crop=null;turns=0;cropping=false;
+        preview.hidden=true;preview.querySelector('[data-crop-hint]').hidden=true;
+        status.textContent='';
+        try{
+          await showPreview();
+          if(file!==packageFile||lifetime.signal.aborted)return;
+          sheet.querySelector('[data-package-choose]').textContent='Replace';
+          if(mode==='barcode')await reviewPackage(preview.querySelector('[data-read-package]'));
+        }catch(error){status.textContent=error.message;}
+      }
+      on(sheet,'click','[data-package-choose]',()=>sheet.querySelector('[data-package-file]').click());
+      on(sheet,'click','[data-rotate-package]',async()=>{
+        turns=(turns+1)%4;cropping=false;preview.querySelector('[data-crop-hint]').hidden=true;
+        status.textContent='';await showPreview();
+      });
       on(sheet,'click','[data-crop-package]',()=>{
-        firstCorner=null;
-        cropPanel.hidden=false;
-        cropPanel.querySelector('[data-crop-hint]').textContent='Tap two opposite corners around the '+(mode==='barcode'?'barcode.':'nutrition table.');
-        cropPanel.querySelector('img').src=packageUrl;
+        ++scanNumber;firstCorner=null;cropping=true;
+        const hint=preview.querySelector('[data-crop-hint]');hint.hidden=false;hint.textContent='Tap two opposite corners around the area to read.';
       });
-      on(sheet,'click','.package-crop-photo',(event,img)=>{
+      on(sheet,'click','.package-crop-photo',async(event,img)=>{
+        if(!cropping)return;
         const rect=img.getBoundingClientRect();
-        const x=(event.clientX-rect.left)/rect.width,y=(event.clientY-rect.top)/rect.height;
-        if(!firstCorner){firstCorner={x,y};cropPanel.querySelector('[data-crop-hint]').textContent='Now tap the opposite corner.';return;}
-        const crop={x:Math.min(x,firstCorner.x),y:Math.min(y,firstCorner.y),w:Math.abs(x-firstCorner.x),h:Math.abs(y-firstCorner.y)};
-        if(crop.w<0.02||crop.h<0.02)return;
-        cropPanel.hidden=true;
-        void reviewPackage(packageFile,sheet.querySelector('[data-crop-package]'),crop);
+        let x=(event.clientX-rect.left)/rect.width,y=(event.clientY-rect.top)/rect.height;
+        for(let i=0;i<turns;i++)[x,y]=[y,1-x];
+        const parent=crop||{x:0,y:0,w:1,h:1};
+        x=parent.x+x*parent.w;y=parent.y+y*parent.h;
+        if(!firstCorner){firstCorner={x,y};preview.querySelector('[data-crop-hint]').textContent='Now tap the opposite corner.';return;}
+        const w=Math.abs(x-firstCorner.x),h=Math.abs(y-firstCorner.y);
+        if(w<0.01||h<0.01)return;
+        crop={x:Math.min(x,firstCorner.x),y:Math.min(y,firstCorner.y),w,h};
+        cropping=false;preview.querySelector('[data-crop-hint]').hidden=true;status.textContent='';await showPreview();
       });
-      async function reviewPackage(file,trigger,crop){
-        if(!file)return;
-        const request=++scanNumber, status=sheet.querySelector('[data-package-status]');
+      async function reviewPackage(trigger){
+        if(!packageFile)return;
+        recognition?.abort();recognition=new AbortController();
+        const request=++scanNumber;
         const active=()=>request===scanNumber && !lifetime.signal.aborted && sheet.isConnected && key()===accountKey;
-        if(!crop){
-          if(packageUrl)URL.revokeObjectURL(packageUrl);
-          packageUrl=URL.createObjectURL(file);packageFile=file;cropPanel.hidden=true;
-          sheet.querySelector('[data-crop-package]').hidden=false;
-        }
         status.textContent='Reading photo on this device…';
         try{
-          const text=await scanPackage(file,mode,lifetime.signal,crop);
+          const result=await scanPackage(packageFile,mode,recognition.signal,crop,turns);
           if(!active())return;
+          const text=mode==='barcode'?result:result.text;
           if(mode==='barcode'){
             const input=sheet.querySelector('[data-food-query]');input.value=text;input.dispatchEvent(new Event('input'));
             status.textContent='Confirm the code and look up the product.';return;
           }
           const transcript=sheet.querySelector('[data-label-transcript]');transcript.hidden=false;transcript.querySelector('pre').textContent=text;
-          if(Object.keys(parseLabel(text,0)).length<2){
-            status.textContent='Too few nutrition values were readable. Crop the photo to the table and rescan, or enter the values below.';
+          if(!Object.keys(parseLabel(text,0,result.blocks)).length && !Object.keys(parseLabel(text,1,result.blocks)).length){
+            status.textContent='Could not read the nutrition values. Crop the table and scan again, or enter them below.';
             return;
           }
           const bases=labelColumns(text), options=bases.length?bases:['100g','100ml','portion'];
           const basis=options.length===1?options[0]:await chooseOption({trigger,title:'Choose label column',options:options.map(value=>({value,label:value}))});
           if(!basis||!active())return;
-          selectFood({...parseLabel(text,Math.max(0,bases.indexOf(basis))),portions:1,...(basis==='100g'?{gramsPerServing:100}:basis==='100ml'?{mlPerServing:100}:{}),source:'Private label'});
+          const values=parseLabel(text,Math.max(0,bases.indexOf(basis)),result.blocks);
+          if(!Object.keys(values).length){status.textContent='No readable values in this column. Enter them below.';return;}
+          selectFood({name:field('food').value,...values,portions:1,...(basis==='100g'?{gramsPerServing:100}:basis==='100ml'?{mlPerServing:100}:{}),source:'Private label'});
           status.textContent='Check the values, enter the product name and confirm your amount.';
         }catch(error){if(active())status.textContent=error.message;}
       }
-      on(sheet,'click','[data-package-camera]',async(_,btn)=>{const file=await takeFoodPhoto(mode);if(file && key()===accountKey)await reviewPackage(file,btn);});
-      on(sheet,'change','[data-package-file]',(_,input)=>{const file=input.files[0];input.value='';void reviewPackage(file,input);});
+      on(sheet,'click','[data-read-package]',(_,btn)=>reviewPackage(btn));
+      on(sheet,'click','[data-package-camera]',async()=>{const file=await takeFoodPhoto(mode);if(file && key()===accountKey)await selectPackage(file);});
+      on(sheet,'change','[data-package-file]',(_,input)=>{const file=input.files[0];input.value='';void selectPackage(file);});
       on(sheet,'click','[data-choice=diet-favorite]',async (_,trigger)=>{
         const foods=favorites(), id=await chooseOption({trigger,title:'Favorite foods',options:foods.map(r=>({value:r.id,label:r.name}))});
         const found=foods.find(r=>r.id===id);
@@ -368,7 +411,6 @@ async function editFood(meal, existing, scan=false, initialPhoto, mode='manual',
       }
       if(write(accountKey,[...diary().filter(item=>item.id!==existing?.id),...rows]))close(true);
     }}]});
-  if(packageUrl)URL.revokeObjectURL(packageUrl);
   lifetime.abort();stopAccount();worker?.terminate();
   if(photoUrl)URL.revokeObjectURL(photoUrl);
   if(nextMode && accountKey===key())return editFood(meal,null,['photo','mixed'].includes(nextMode),null,nextMode,mixedFoods);
@@ -397,6 +439,24 @@ export function initDiet() {
   on(page,'click','[data-diet-tab]',(_,tab)=>switchSectionTab(tab,()=>{
     section=tab.dataset.dietTab;renderDiet();
   },'diet-panel'));
+  on(page,'submit','[data-add-check]',(event,form)=>{
+    event.preventDefault();
+    const label=form.elements.label.value.trim();
+    if(label && write(checklistKey(),[...checklist(),{id:newSessionId(),label,days:[]}])){
+      form.reset();renderDiet();
+    }
+  });
+  on(page,'change','[data-meal-check]',(_,input)=>{
+    const date=selected||ymd();
+    const items=checklist().map(item=>item.id===input.dataset.mealCheck ? {...item,days:input.checked?[...new Set([...item.days,date])]:item.days.filter(day=>day!==date)} : item);
+    write(checklistKey(),items);renderDiet();
+  });
+  on(page,'click','[data-remove-check]',(_,button)=>{
+    const items=checklist(),removed=items.find(item=>item.id===button.dataset.removeCheck),owner=key();
+    if(removed && write(checklistKey(),items.filter(item=>item.id!==removed.id))){
+      renderDiet();toast('Item removed.',{action:{label:'Undo',onClick:()=>{if(key()===owner&&!checklist().some(i=>i.id===removed.id)){write(checklistKey(),[...checklist(),removed]);renderDiet();}}}});
+    }
+  });
   function logWater(ml) {
     if(validWaterAmount(ml) && write(waterKey(),[...waterEntries(),{id:newSessionId(),date:selected||ymd(),ml}]))renderDiet();
   }
@@ -450,8 +510,10 @@ export function initDiet() {
       if(Object.entries(data.goals).some(([k,v])=>!nutrients.some(([id])=>id===k)||!Number.isFinite(v)||v<=0||v>10000))throw Error('Invalid goals.');
       if(data.water!==undefined && (!Array.isArray(data.water)||data.water.some(r=>!r||typeof r.id!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(r.date)||!validWaterAmount(r.ml))))throw Error('Invalid water entries.');
       if(data.waterGoal!==undefined && !validWaterAmount(data.waterGoal))throw Error('Invalid water goal.');
+      if(data.checklist!==undefined && (!Array.isArray(data.checklist)||data.checklist.some(item=>!item||typeof item.id!=='string'||typeof item.label!=='string'||!item.label.trim()||item.label.length>100||!Array.isArray(item.days)||item.days.some(day=>typeof day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(day)))))throw Error('Invalid checklist.');
       const merge=(existing,incoming)=>[...new Map([...incoming,...existing].map(r=>[r.id,r])).values()];
       if(!write(accountKey+':favorites',merge(favorites(),data.favorites || []))||!write(accountKey,merge(diary(),data.entries))||!write(accountKey+':recipes',merge(recipes(),data.recipes))||!write(goalKey(),{...data.goals,...read(goalKey(),{})}))throw Error('Storage full. Free space and retry.');
+      if(data.checklist && !write(checklistKey(),merge(checklist(),data.checklist)))throw Error('Could not save checklist.');
       if(data.water && !write(waterKey(),merge(waterEntries(),data.water)))throw Error('Could not save water entries.');
       if(data.waterGoal && read(waterKey()+':goal',null)===null && !write(waterKey()+':goal',data.waterGoal))throw Error('Could not save water goal.');
       renderDiet();toast('Food backup imported.');
@@ -465,7 +527,7 @@ export function initDiet() {
     const action=btn.dataset.dietAction,meal=btn.closest('[data-meal]')?.dataset.meal,date=selected || ymd();
     if(action==='import'){page.querySelector('[data-diet-import]').click();return;}
     if(action==='json'||action==='csv'){
-      const json=action==='json', data=json?JSON.stringify({version:2,owner:key(),entries:diary(),water:waterEntries(),waterGoal:waterGoal(),recipes:recipes(),favorites:favorites(),goals:read(goalKey(),{})}):diaryCSV(diary(),key());
+      const json=action==='json', data=json?JSON.stringify({version:2,owner:key(),entries:diary(),checklist:checklist(),water:waterEntries(),waterGoal:waterGoal(),recipes:recipes(),favorites:favorites(),goals:read(goalKey(),{})}):diaryCSV(diary(),key());
       const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:json?'application/json':'text/csv'}));
       a.download='food-diary-'+date+'.'+action;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return;
     }

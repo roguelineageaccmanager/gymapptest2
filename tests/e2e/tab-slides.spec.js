@@ -186,7 +186,7 @@ test('distant main tabs slide the actual intervening pages through the viewport'
     return {pageNames, namesAtCenter, active, opacity, inert, reverse};
   });
   expect(motion).toEqual({
-    pageNames: ['page-plan','page-stats','page-diet'], namesAtCenter: ['Stats','Diet'],
+    pageNames: ['page-plan','page-stats','page-diet'], namesAtCenter: ['Stats','Meals'],
     active: 'page-crew', opacity: '1', inert: true, reverse: ['page-crew','page-diet','page-stats'],
   });
   await expect(page.locator('.tab-slide-stage')).toHaveCount(0);

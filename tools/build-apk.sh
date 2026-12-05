@@ -36,8 +36,12 @@ console.log('cloud-config.js ->', url);
 NODE
 fi
 
-# Only the Android app checks GitHub for a newer APK, so only its page may connect there.
-sed -i "s|connect-src 'self'|connect-src 'self' https://api.github.com|" "$OUT/www/index.html"
+# Play handles its own updates. Direct builds can check the public release metadata.
+case "${ANDROID_DISTRIBUTION:-github}" in
+  github) sed -i "s|connect-src 'self'|connect-src 'self' https://api.github.com|" "$OUT/www/index.html" ;;
+  play) sed -i 's|</head>|<meta name="android-distribution" content="play"></head>|' "$OUT/www/index.html" ;;
+  *) echo "Unknown ANDROID_DISTRIBUTION" >&2; exit 1 ;;
+esac
 
 # Plain-http backends (the local test database) need cleartext; other builds never allow it.
 CLEARTEXT=false
@@ -106,7 +110,7 @@ XML
 # --- Launcher icons (pre-rendered from icon-512*.png, committed in tools/android/res) ---
 cp -r "$ROOT/tools/android/res/." "$RES/"
 
-# --- In-app updater: downloads the new APK from this repo's release and opens Android's installer ---
+# --- Native plugins ---
 PKG_DIR="android/app/src/main/java/$(echo "$APP_ID" | tr . /)"
 test -f "$PKG_DIR/MainActivity.java" || { echo "ERROR: MainActivity.java not found in $PKG_DIR" >&2; exit 1; }
 cp "$ROOT/tools/android/WorkoutStatusPlugin.java" "$ROOT/tools/android/WorkoutStatusService.java" "$PKG_DIR/"
@@ -115,131 +119,6 @@ mkdir -p "$RES/drawable" "$RES/raw"
 cp "$ROOT"/js/audio/rest_*.wav "$RES/raw/"
 # Monochrome ouroboros notification glyphs come from tools/android/res/drawable-*.
 
-
-cat > "$PKG_DIR/ApkUpdaterPlugin.java" <<'JAVA'
-package com.roguelineage.rattracker;
-
-import android.content.Intent;
-import android.content.pm.PackageInfo;
-import android.content.pm.PackageManager;
-import android.content.pm.Signature;
-import android.net.Uri;
-import android.os.Build;
-import androidx.core.content.FileProvider;
-import com.getcapacitor.Plugin;
-import com.getcapacitor.PluginCall;
-import com.getcapacitor.PluginMethod;
-import com.getcapacitor.annotation.CapacitorPlugin;
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.Set;
-
-@CapacitorPlugin(name = "ApkUpdater")
-public class ApkUpdaterPlugin extends Plugin {
-    // Only ever download this app's own release asset; a prefix check would accept
-    // "../" paths that GitHub normalizes into another repository's releases.
-    private static final String ALLOWED_URL = "https://github.com/roguelineageaccmanager/gymapptest2/releases/download/latest/rat-tracker.apk";
-    private static final long MIN_BYTES = 1_000_000L;
-    private static final long MAX_BYTES = 200_000_000L;
-
-    @PluginMethod
-    public void install(final PluginCall call) {
-        final String url = call.getString("url");
-        if (!ALLOWED_URL.equals(url)) {
-            call.reject("Update URL not allowed");
-            return;
-        }
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    File dir = new File(getContext().getCacheDir(), "updates");
-                    if (!dir.exists()) dir.mkdirs();
-                    File out = new File(dir, "rat-tracker.apk");
-                    if (out.exists()) out.delete();
-
-                    HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
-                    conn.setConnectTimeout(20000);
-                    conn.setReadTimeout(60000);
-                    conn.setInstanceFollowRedirects(true);
-                    conn.setRequestProperty("User-Agent", "RatTracker-Updater");
-                    int code = conn.getResponseCode();
-                    if (code != 200) throw new Exception("Download failed (HTTP " + code + ")");
-                    String type = conn.getContentType() == null ? "" : conn.getContentType();
-                    if (type.startsWith("text/")) throw new Exception("The download is not an app file");
-                    long declared = conn.getContentLengthLong();
-                    if (declared > MAX_BYTES) throw new Exception("The download is too large");
-
-                    long total = 0;
-                    InputStream in = conn.getInputStream();
-                    FileOutputStream fos = new FileOutputStream(out);
-                    byte[] buf = new byte[16384];
-                    int n;
-                    while ((n = in.read(buf)) > 0) {
-                        total += n;
-                        if (total > MAX_BYTES) { fos.close(); in.close(); out.delete(); throw new Exception("The download is too large"); }
-                        fos.write(buf, 0, n);
-                    }
-                    fos.close();
-                    in.close();
-                    conn.disconnect();
-                    if (total < MIN_BYTES) throw new Exception("The download is incomplete");
-
-                    // Android would refuse an update signed with another key anyway; checking
-                    // first gives a clear message (e.g. after the release key changes).
-                    if (!sameSigner(out)) {
-                        out.delete();
-                        call.reject("This update needs a one-time reinstall", "SIGNATURE_MISMATCH");
-                        return;
-                    }
-
-                    Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", out);
-                    Intent intent = new Intent(Intent.ACTION_VIEW);
-                    intent.setDataAndType(uri, "application/vnd.android.package-archive");
-                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                    getContext().startActivity(intent);
-                    call.resolve();
-                } catch (Exception e) {
-                    call.reject(e.getMessage() == null ? "Update failed" : e.getMessage());
-                }
-            }
-        }).start();
-    }
-
-    // Accepts the same signer, or a newer key that the installed key rotated to
-    // (APK signature scheme v3 lineage).
-    private boolean sameSigner(File apk) throws Exception {
-        PackageManager pm = getContext().getPackageManager();
-        String self = getContext().getPackageName();
-        if (Build.VERSION.SDK_INT >= 28) {
-            PackageInfo downloaded = pm.getPackageArchiveInfo(apk.getPath(), PackageManager.GET_SIGNING_CERTIFICATES);
-            PackageInfo installed = pm.getPackageInfo(self, PackageManager.GET_SIGNING_CERTIFICATES);
-            if (downloaded == null || downloaded.signingInfo == null || !self.equals(downloaded.packageName)) return false;
-            Set<String> current = signatureSet(installed.signingInfo.getApkContentsSigners());
-            Set<String> next = signatureSet(downloaded.signingInfo.getApkContentsSigners());
-            if (next.equals(current)) return true;
-            if (downloaded.signingInfo.hasMultipleSigners()) return false;
-            Set<String> history = signatureSet(downloaded.signingInfo.getSigningCertificateHistory());
-            return history.containsAll(current);
-        }
-        PackageInfo downloaded = pm.getPackageArchiveInfo(apk.getPath(), PackageManager.GET_SIGNATURES);
-        PackageInfo installed = pm.getPackageInfo(self, PackageManager.GET_SIGNATURES);
-        if (downloaded == null || downloaded.signatures == null || !self.equals(downloaded.packageName)) return false;
-        return signatureSet(downloaded.signatures).equals(signatureSet(installed.signatures));
-    }
-
-    private static Set<String> signatureSet(Signature[] signatures) {
-        Set<String> out = new HashSet<>();
-        if (signatures != null) for (Signature s : signatures) out.add(Arrays.toString(s.toByteArray()));
-        return out;
-    }
-}
-JAVA
 
 cat > "$PKG_DIR/MainActivity.java" <<'JAVA'
 package com.roguelineage.rattracker;
@@ -251,7 +130,6 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        registerPlugin(ApkUpdaterPlugin.class);
         registerPlugin(WorkoutStatusPlugin.class);
         registerPlugin(ProgressPhotoPlugin.class);
         registerPlugin(ChatPushPlugin.class);
@@ -262,7 +140,7 @@ public class MainActivity extends BridgeActivity {
 }
 JAVA
 
-# The installer intent needs this permission, and a file provider for the cache folder only.
+# Camera capture shares only its dedicated cache directory.
 MANIFEST="android/app/src/main/AndroidManifest.xml"
 node - "$MANIFEST" <<'NODE'
 const fs = require('fs');
@@ -289,16 +167,11 @@ else
   sed -i '0,/<activity/s//<activity android:windowSoftInputMode="adjustResize"/' "$MANIFEST"
 fi
 grep -q 'android:windowSoftInputMode="adjustResize"' "$MANIFEST" || { echo "ERROR: keyboard resize mode missing"; exit 1; }
-if ! grep -q "REQUEST_INSTALL_PACKAGES" "$MANIFEST"; then
-  sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />#' "$MANIFEST"
-fi
-grep -q "REQUEST_INSTALL_PACKAGES" "$MANIFEST" || { echo "ERROR: could not add REQUEST_INSTALL_PACKAGES to the manifest" >&2; exit 1; }
 grep -q "fileprovider" "$MANIFEST" || { echo "ERROR: manifest has no fileprovider" >&2; exit 1; }
 mkdir -p "$RES/xml"
 cat > "$RES/xml/file_paths.xml" <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <cache-path name="updates" path="updates/" />
     <cache-path name="progress-camera" path="progress-camera/" />
 </paths>
 XML
@@ -347,4 +220,14 @@ else
   fi
   cp app/build/outputs/apk/debug/app-debug.apk "$OUT/rat-tracker.apk"
   ls -la "$OUT/rat-tracker.apk"
+fi
+
+# Check the finished binary so permissions contributed by plugins are covered too.
+if [ "$RELEASE" = 1 ]; then
+  AAPT="$(find "${ANDROID_HOME:?}/build-tools" -type f -name aapt | sort -V | tail -1)"
+  permissions="$("$AAPT" dump permissions "$OUT/rat-tracker-unsigned.apk")"
+  if grep -Eq 'android.permission.(REQUEST_INSTALL_PACKAGES|READ_MEDIA_IMAGES|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE)' <<<"$permissions"; then
+    echo "Unexpected installer or broad media permission in merged APK" >&2
+    exit 1
+  fi
 fi
