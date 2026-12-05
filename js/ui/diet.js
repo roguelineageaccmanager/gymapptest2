@@ -1,4 +1,3 @@
-import {mixedMealEnabled, reviewMixedMeal} from './mixed-meal.js';
 import {packageCanvas,scanPackage} from './package-scan.js';
 import {labelColumns,parseLabel} from '../domain/food-label.js';
 import { libraryFields, mountLibrary } from './food-library.js';
@@ -212,10 +211,10 @@ async function chooseFoodMethod(meal) {
   if(method && owner===key())await editFood(meal,null,method==='photo',null,method);
 }
 
-async function editFood(meal, existing, scan=false, initialPhoto, mode='manual', reviewedFoods) {
+async function editFood(meal, existing, scan=false, initialPhoto, mode='manual') {
   const accountKey=key(), date=selected || ymd(), recent=[...new Set(diary().slice().reverse().map(row=>row.name))].slice(0,8);
   const picking=mode==='search' || mode==='saved';
-  let photoUrl, worker, nextMode, mixedFoods;
+  let photoUrl, worker;
   const lifetime=new AbortController();
   const stopAccount=listen('gym:account',()=>{if(key()!==accountKey)lifetime.abort();});
   const title = {barcode:'Scan barcode',label:'Scan nutrition label',photo:'Scan meal photo',search:'Search foods',saved:'Recent & saved',manual:existing?'Edit food':'Create food'}[mode] || (scan?'Scan food':existing?'Edit food':'Add food');
@@ -227,7 +226,6 @@ async function editFood(meal, existing, scan=false, initialPhoto, mode='manual',
     ${mode==='barcode'||mode==='label' ? html`<div class="btn-row"><button type="button" class="btn btn-soft" data-package-camera>Take photo</button><button type="button" class="btn btn-soft" data-package-choose>Choose photo</button></div><input hidden type="file" accept="image/*" data-package-file>
       <div data-package-preview hidden><canvas class="package-crop-photo" aria-label="Selected package photo"></canvas><div class="btn-row"><button class="link-btn" type="button" data-rotate-package>Rotate</button><button class="link-btn" type="button" data-crop-package>Crop</button></div><p data-crop-hint hidden></p>
       <button type="button" class="btn btn-primary" data-read-package>${mode==='barcode'?'Read barcode':'Scan label'}</button></div><p role="status" data-package-status></p>${mode==='label' ? html`<details data-label-transcript hidden><summary>Detected label text</summary><pre></pre></details>` : ''}` : ''}
-    ${mode==='photo' ? html`${account.user && mixedMealEnabled()?html`<label class="btn btn-soft">Identify a mixed meal<input type="file" accept="image/*" data-mixed-file></label>`:''}` : ''}
     ${mode==='search' || mode==='barcode' ? libraryFields(mode==='barcode') : ''}
     ${mode==='saved' && favorites().length ? choiceField({label:'Favorites',value:'Choose food',field:'diet-favorite'}) : ''}
     ${mode==='saved' && recipes().length ? choiceField({label:'Saved meals',value:'Choose recipe',field:'diet-recipe'}) : ''}
@@ -236,13 +234,7 @@ async function editFood(meal, existing, scan=false, initialPhoto, mode='manual',
     ${scan ? html`<button type="button" class="link-btn" data-extra-food>Add another food</button>` : ''}
     ${!scan ? html`<label class="toggle compact"><input type="checkbox" data-save-favorite>Save to favorite foods</label>` : ''}
     <p class="form-error" aria-live="polite"></p>`,
-    onMount(sheet,close) {
-      on(sheet,'change','[data-mixed-file]',async(_,input)=>{
-        const file=input.files[0];input.value='';if(!file)return;
-        const valid=()=>key()===accountKey && !lifetime.signal.aborted && sheet.isConnected;
-        const foods=await reviewMixedMeal(file,valid);
-        if(foods && valid()){mixedFoods=foods;nextMode='mixed';close(nextMode);}
-      });
+    onMount(sheet) {
       const field = name=>sheet.querySelector('[name="'+name+'"]'), list=sheet.querySelector('[data-food-list]');
       on(sheet,'click','[data-food-amount]',(_,btn)=>{btn.closest('fieldset').querySelector('[name=portions]').value=btn.dataset.foodAmount;});
       function selectFood(row) {
@@ -356,12 +348,6 @@ async function editFood(meal, existing, scan=false, initialPhoto, mode='manual',
         trigger.querySelector('span').textContent = value;
         trigger.setAttribute('aria-label','Recent foods: '+value);
       });
-      if(reviewedFoods){
-        for(const row of reviewedFoods){
-          appendContent(list,foodFields(row,true));
-          list.lastElementChild.foodSnapshot=row;
-        }
-      }
       if(scan) {
         const scanPhoto=async file => {
           worker?.terminate();
@@ -446,7 +432,6 @@ async function editFood(meal, existing, scan=false, initialPhoto, mode='manual',
     }}]});
   lifetime.abort();stopAccount();worker?.terminate();
   if(photoUrl)URL.revokeObjectURL(photoUrl);
-  if(nextMode && accountKey===key())return editFood(meal,null,['photo','mixed'].includes(nextMode),null,nextMode,mixedFoods);
   renderDiet();
 }
 

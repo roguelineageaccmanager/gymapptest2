@@ -30,17 +30,6 @@ it('restores CSV amounts and missing values only for the exporting account',asyn
   expect(readDiaryCSV(csv,'dietDiary:guest')[0]).toMatchObject({...row,name:'=rice, "cooked"'});
   expect(()=>readDiaryCSV(csv,'dietDiary:else')).toThrow();
 });
-it('accepts reviewable mixed-meal candidates and rejects a provider response with invented quantities',async()=>{
-  const {suggestions,validatedItems}=await import('../../supabase/functions/meal-photo/provider.mjs');
-  const items=['Chicken','Rice','Sauce'].map(food=>({food,preparation:'',grams:null,uncertainty:'Confirm portion'}));
-  const result=await suggestions('synthetic',{model:'test',key:'test'},async(url,request)=>{
-    expect(url).toBe('https://api.openai.com/v1/responses');
-    expect(JSON.parse(request.body).store).toBe(false);
-    return Response.json({output:[{content:[{type:'output_text',text:JSON.stringify({items})}]}]});
-  });
-  expect(result).toEqual(items);
-  expect(()=>validatedItems({items:[{...items[0],grams:-1}]})).toThrow();
-});
 
 it('rejects a conflicting OCR calorie value and reads bilingual macro rows',()=>{
   expect(parseLabel('Energie/Energia 405 k)/9 kcal\nFett/Grassi 4,5 g\nEiweiß/Proteine 11 g',0)).toEqual({fat:4.5,protein:11});

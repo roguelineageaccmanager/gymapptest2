@@ -1,9 +1,9 @@
 // Offline support for the web version: the app shell is cached per version.
 // A new version installs in the background and takes over when the user taps
 // "Install update" in Settings (the page sends 'skip-waiting').
-const VERSION = '5.0.2';
+const VERSION = '5.0.3';
 // Hash of the cached files (tools/sw-hash.mjs), so every change re-caches.
-const BUILD = '613ef6a13b94';
+const BUILD = 'bd07c1c8480e';
 const CACHE = 'tracker-' + VERSION + '-' + BUILD;
 // Chat push delivery is retired in this client.
 
@@ -88,7 +88,6 @@ const FILES = [
   'js/ui/graph.js',
   'js/ui/icons.js',
   'js/ui/food-library.js',
-  'js/ui/mixed-meal.js',
   'js/ui/package-scan.js',
   'vendor/food-scan/core-LICENSE.txt',
   'vendor/food-scan/core.wasm.js',
