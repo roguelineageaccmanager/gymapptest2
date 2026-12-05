@@ -1080,7 +1080,7 @@ body:has(.sheet-backdrop:not(.closing)) #app .rank-in-view::after { animation-pl
 .theme-tile[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .theme-palette { display: flex; gap: 3px; margin-bottom: 3px; }
 .theme-palette i { display: block; width: 13px; height: 13px; border-radius: 50%; border: 1px solid var(--line); }
-.theme-tile b { font-size: 12px; }
+.theme-tile b { display: block; font-size: 12px; line-height: 1; }
 .library-recent > .pick + .pick { margin-top: 4px; }
 .quick-exercise-add { margin-top: 10px; }
 .log-warmups { margin-top: 4px; }

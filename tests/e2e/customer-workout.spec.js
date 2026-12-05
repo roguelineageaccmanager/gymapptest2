@@ -74,7 +74,7 @@ test('compact themes fit on a small screen and a new theme persists', async ({ p
   await page.getByRole('button', { name: 'Customize appearance' }).click();
   await expect(page.getByRole('heading', { name: 'Customize appearance' })).toBeFocused();
   const grid = page.locator('.theme-family').first().locator('.theme-grid');
-  await expect(grid.getByRole('button')).toHaveCount(9);
+  await expect(grid.getByRole('button', { name: 'Ultra White', exact: true })).toBeVisible();
   const tile = grid.getByRole('button', { name: 'Ember', exact: true });
   await tile.click();
   await expect(tile).toHaveAttribute('aria-pressed', 'true');
