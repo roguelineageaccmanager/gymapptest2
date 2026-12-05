@@ -46,7 +46,7 @@ function overview(entries,goals) {
       const grams=total(entries,id),missing=entries.some(row=>row[id]==null),goal=goals[id];
       const value=missing && entries.every(row=>row[id]==null)?'Unknown':grams+' g'+(missing?' recorded':'');
       return html`<div class="macro-meter"><div class="macro-line"><b>${label}</b><span>${value}${goal?html` / ${goal} g`:''}</span></div>
-        <span class="macro-track" aria-hidden="true"><i style="width:${goal?Math.min(100,grams/goal*100):0}%"></i></span></div>`;
+        <progress class="macro-track" aria-label="${label} goal" max="100" value="${goal?Math.min(100,grams/goal*100):0}"></progress></div>`;
     })}</div></section>
     ${mealDiary(entries)}
     ${backupControls()}`;

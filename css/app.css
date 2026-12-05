@@ -2402,8 +2402,10 @@ html:root .confirmation-sheet .sheet-actions .btn-primary { background: var(--se
 #diet-panel .macro-meter { display:grid; gap:4px; }
 .macro-line { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; column-gap:4px; font-size:13px; }
 .macro-line span { color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
-.macro-track { height:5px; background:color-mix(in srgb,var(--muted) 32%,transparent); border-radius:99px; overflow:hidden; }
-.macro-track i { display:block; height:100%; background:var(--accent); border-radius:inherit; }
+.diet-macros .macro-track { appearance:none; border:0; height:5px; background:color-mix(in srgb,var(--muted) 32%,transparent); border-radius:99px; overflow:hidden; }
+.macro-track::-webkit-progress-bar { background:transparent; }
+.macro-track::-webkit-progress-value { background:var(--accent); border-radius:inherit; }
+.macro-track::-moz-progress-bar { background:var(--accent); border-radius:inherit; }
 .food-methods { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
 .food-methods .btn { display:grid; grid-template-columns:18px minmax(0,1fr); align-items:center; justify-content:stretch; gap:8px; padding:8px 10px; min-height:46px; text-align:start; line-height:1.15; }
 .food-methods .icon { width:18px; height:18px; color:var(--accent); }
