@@ -81,6 +81,7 @@ test('profile banners save images and colors and profiles open from leaderboard 
   await page.locator('#crew-tab-friends').click(); await page.locator('.friend-profile-link').click();
   await expect(page.locator('.member-profile-sheet .profile-identity')).toContainText('blake');
   await expect(page.locator('.member-profile-sheet .presence-dot')).toHaveAttribute('aria-label', 'In workout · Full Body');
+  await page.getByRole('tab', { name: 'Training plan' }).click();
   await page.locator('[data-routine-preview]').click();
   await expect(page.locator('.shared-workout-preview')).toContainText('2 sets · 8–12');
   await page.goBack();
@@ -88,6 +89,7 @@ test('profile banners save images and colors and profiles open from leaderboard 
   offlineSince = Date.now() - 20000;
   await expect(memberSheet.locator('.member-presence, .member-next-workout')).toHaveCount(0);
   await expect(memberSheet.locator('.presence-dot')).toHaveAttribute('data-presence', 'offline');
+  await memberSheet.getByRole('tab', { name: 'Stats' }).click();
   const calendar = memberSheet.locator('[data-profile-calendar]');
   const month = calendar.locator('[data-current-month]');
   await expect(month.locator('.cal-cell.logged')).toContainText('2 workouts');
