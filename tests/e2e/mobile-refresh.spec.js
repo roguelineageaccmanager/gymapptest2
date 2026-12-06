@@ -447,7 +447,8 @@ test('update notice and install controls use the saved button background', async
   }).toBeGreaterThanOrEqual(8);
   await expect(notice).toHaveCSS('background-color', 'rgb(0, 0, 0)');
   await expect(notice).toHaveCSS('color', 'rgb(255, 255, 255)');
-  await notice.click();
+  // Tapping the pill installs at once; Settings lists the same update with its own button.
+  await page.locator('.page.active [data-open-settings]').click();
   await expect(page.locator('[data-apply-update]')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
 });
 

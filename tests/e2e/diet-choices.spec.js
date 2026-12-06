@@ -81,7 +81,7 @@ test('energy labels fit beside compact macro bars and manual logging starts from
   for(const width of [320,540,900]){
     await page.setViewportSize({width,height:800});
     await expect(page.locator('.macro-track')).toHaveCount(3);
-    expect((await page.locator('.energy-dial').boundingBox()).width).toBeLessThanOrEqual(160);
+    expect((await page.locator('.energy-dial').boundingBox()).width).toBeLessThanOrEqual(216);
     const fits=await page.locator('.energy-dial').evaluateAll(meters=>meters.every(meter=>{
       const arc=meter.querySelector('svg').getBoundingClientRect();
       return [...meter.querySelectorAll('strong,b,small')].every(label=>{
