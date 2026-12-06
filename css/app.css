@@ -2736,3 +2736,20 @@ input[type=range] { --track: color-mix(in srgb, var(--fill-color) 22%, transpare
 .fuel-item progress::-webkit-progress-value { background: var(--accent); border-radius: 99px; }
 .fuel-item progress::-moz-progress-bar { background: var(--accent); border-radius: 99px; }
 .fuel-item:active { scale: .98; }
+/* Plan: rest days in the weekly schedule are quieter than workout days. */
+.plan-week .row-main b.muted { color: var(--dim, var(--muted)); font-weight: 600; }
+
+/* First-run tour */
+.tutorial-sheet .sheet-body { display: grid; gap: 16px; }
+.tour-track { min-height: 200px; touch-action: pan-y; }
+.tour-step { display: grid; justify-items: start; gap: 10px; }
+.tour-step[hidden] { display: none; }
+.tour-icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 18px; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent-text, var(--accent)); }
+.tour-icon .icon { width: 28px; height: 28px; }
+.tour-step h3 { margin: 4px 0 0; font-size: 22px; letter-spacing: -.01em; }
+.tour-step p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.45; }
+.tour-dots { display: flex; gap: 6px; }
+.tour-dots i { width: 7px; height: 7px; border-radius: 99px; background: color-mix(in srgb, var(--text) 18%, transparent); transition: width .2s var(--ease), background .2s; }
+.tour-dots i.on { width: 20px; background: var(--accent); }
+.tour-actions { display: grid; grid-template-columns: auto 1fr; gap: 10px; }
+.tour-actions .btn { min-height: 48px; }

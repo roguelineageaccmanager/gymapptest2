@@ -112,6 +112,7 @@ const FILES = [
   'js/ui/keyboard.js',
   'js/ui/sliders.js',
   'js/ui/color-picker.js',
+  'js/ui/tutorial.js',
   'js/ui/owner-tools.js',
   'js/cloud/owner.js',
   'js/ui/sheet.js',
