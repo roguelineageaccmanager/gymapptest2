@@ -189,7 +189,7 @@ test('opening and leaving Settings moves focus with the page', async ({ page }) 
   await expect(gear).toBeFocused();
 });
 
-test('a friend's gym date shows on Today and leaves without moving workout-list focus', async ({ browser }) => {
+test("a friend's gym date shows on Today and leaves without moving workout-list focus", async ({ browser }) => {
   const { a, pb, errors } = await friendsPair(browser, 'te');
   await pb.evaluate(() => {
     localStorage.setItem('gymCustomWorkouts', JSON.stringify({ Legs: [{ name: 'Plank', cat: 'core', sets: 2, target: '30s', rest: 60, note: '' }] }));
