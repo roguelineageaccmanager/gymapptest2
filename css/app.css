@@ -2862,7 +2862,7 @@ html:root #toast { border-radius: 999px; min-height: 48px; padding: 6px 14px 6px
 
 /* With a mouse, the Favorites and recent row shows a thin scrollbar (and the wheel scrolls it). */
 @media (hover: hover) and (pointer: fine) {
-  .library-shortcuts { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 60%, transparent) transparent; scroll-snap-type: none; padding-bottom: 10px; }
+  .library-shortcuts { scroll-snap-type: none; padding-bottom: 10px; }
   .library-shortcuts::-webkit-scrollbar { display: block; height: 6px; }
   .library-shortcuts::-webkit-scrollbar-thumb { border-radius: 999px; background: color-mix(in srgb, var(--accent) 60%, transparent); }
 }
@@ -2915,27 +2915,23 @@ html:root #toast { border-radius: 999px; min-height: 48px; padding: 6px 14px 6px
 .coach-actions .btn { min-height: 40px; }
 @media (prefers-reduced-motion: reduce) { .coach-hole { animation: none; transition: none; } .coach-card { transition: none; } }
 
-/* Toasts pop out: every toast wears the same accent check badge (errors the
-   same badge in red), floats on a blurred glass pill with a soft accent glow,
-   and springs in. */
-#toast .toast-symbol, #toast[data-tone] .toast-symbol { flex: 0 0 30px; height: 30px; border-radius: 50%; font-size: 15px; font-weight: 900;
-  background: var(--accent); color: var(--accent-ink, #fff); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent), 0 0 16px color-mix(in srgb, var(--accent) 55%, transparent); }
+/* Toasts: one design. Every toast wears the same check badge (errors the same
+   badge in red) on a slightly frosted pill with a gentle pop-in. */
+html:root #toast { min-height: 56px; padding: 8px 18px 8px 10px; gap: 12px; font-size: 15px;
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--line-strong));
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  box-shadow: 0 10px 28px #0005; transform: translate(-50%, -8px) scale(.97); }
+html:root #toast.has-action { padding-right: 8px; }
+html:root #toast.show { transform: translate(-50%, 0) scale(1); transition: opacity .16s ease, transform .26s cubic-bezier(.2, 1.2, .4, 1); }
+#toast .toast-symbol, #toast[data-tone] .toast-symbol { flex: 0 0 34px; height: 34px; border-radius: 50%; font-size: 16px; font-weight: 900;
+  background: var(--accent); color: var(--accent-ink, #fff); box-shadow: none; }
 #toast .toast-symbol::before, #toast[data-tone] .toast-symbol::before { content: "✓"; }
-#toast[data-tone="error"] .toast-symbol { background: var(--danger); color: #fff; box-shadow: 0 0 0 4px color-mix(in srgb, var(--danger) 22%, transparent), 0 0 16px color-mix(in srgb, var(--danger) 55%, transparent); }
+#toast[data-tone="error"] .toast-symbol { background: var(--danger); color: #fff; }
 #toast[data-tone="error"] .toast-symbol::before { content: "!"; }
-html:root #toast { border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line-strong));
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 16%, var(--surface)), color-mix(in srgb, var(--surface) 92%, transparent));
-  -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
-  box-shadow: 0 14px 36px #0007, 0 0 0 1px #ffffff10 inset, 0 0 28px color-mix(in srgb, var(--accent) 30%, transparent);
-  transform: translate(-50%, -14px) scale(.9); }
-html:root #toast[data-tone="error"] { border-color: color-mix(in srgb, var(--danger) 55%, var(--line-strong));
-  background: linear-gradient(135deg, color-mix(in srgb, var(--danger) 16%, var(--surface)), color-mix(in srgb, var(--surface) 92%, transparent));
-  box-shadow: 0 14px 36px #0007, 0 0 0 1px #ffffff10 inset, 0 0 28px color-mix(in srgb, var(--danger) 30%, transparent); }
-html:root #toast.show { transform: translate(-50%, 0) scale(1); transition: opacity .16s ease, transform .38s cubic-bezier(.2, 1.5, .4, 1); }
-html:root #toast.show .toast-symbol { animation: toast-badge .5s cubic-bezier(.2, 1.6, .4, 1) both; }
-@keyframes toast-badge { from { transform: scale(.3) rotate(-30deg); } }
-@media (prefers-reduced-motion: reduce) { html:root #toast, html:root #toast.show { transform: translate(-50%, 0); } html:root #toast.show .toast-symbol { animation: none; } }
-
+html:root #toast[data-tone="error"] { border-color: color-mix(in srgb, var(--danger) 35%, var(--line-strong)); background: color-mix(in srgb, var(--danger) 6%, var(--surface)); }
+#toast .toast-action { min-height: 40px; padding: 0 16px; font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { html:root #toast, html:root #toast.show { transform: translate(-50%, 0); } }
 /* Compact checklist: one grouped list with thin dividers instead of separate tiles. */
 .check-list { margin: 0 0 10px; border-radius: var(--r-md); overflow: hidden; background: color-mix(in srgb, var(--text) 5%, transparent); }
 .check-list .meal-check-row { margin: 0; padding: 0 2px 0 10px; border-radius: 0; background: transparent; }
@@ -2948,14 +2944,22 @@ html:root #toast.show .toast-symbol { animation: toast-badge .5s cubic-bezier(.2
 .check-list .meal-check-row .icon-btn { width: 36px; height: 36px; opacity: .7; }
 .check-list .meal-check-row .icon-btn svg { width: 16px; height: 16px; }
 
-/* Auto warm-up in the workout: a tinted mini card with the load to put on. */
-.session-warmups.is-auto { padding: 10px 10px 4px; border-radius: var(--r-md); border: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent);
-  background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.session-warmups .warmup-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+/* Auto warm-up in the workout: plain heading with Skip beside it and one quiet
+   line saying what to load. */
+.session-warmups .warmup-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 2px; }
 .session-warmups .warmup-head h4 { margin: 0; }
-.session-warmups.is-auto .warmup-head h4 { color: var(--accent-text, var(--accent)); font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
-.session-warmups.is-auto .warmup-head h4::before { content: "🔥 "; }
-.session-warmups .warmup-head .link-btn { min-height: 32px; padding: 0 10px; font-size: 12px; }
-.warmup-load { margin: 0 0 8px; padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--surface) 70%, transparent);
-  font-size: 13px; font-weight: 600; line-height: 1.35; color: var(--text); }
+.session-warmups .warmup-head .link-btn { min-height: 32px; padding: 0 4px; font-size: 12px; }
+.warmup-load { margin: 0 0 6px; color: var(--muted); font-size: 12px; line-height: 1.35; }
 .warmup-load[hidden] { display: none; }
+
+/* Favorites and recent: a thin mouse scrollbar instead of the big one. */
+@media (hover: hover) and (pointer: fine) {
+  .library-shortcuts { padding-bottom: 4px; }
+  .library-shortcuts::-webkit-scrollbar { height: 3px; }
+}
+
+/* The exercise name list gets a slim scrollbar instead of the wide default one. */
+@supports not selector(::-webkit-scrollbar) { .picks { scrollbar-width: thin; } }
+.picks::-webkit-scrollbar { width: 4px; }
+.picks::-webkit-scrollbar-thumb { border-radius: 999px; background: color-mix(in srgb, var(--text) 30%, transparent); }
+.picks::-webkit-scrollbar-track { background: transparent; }
