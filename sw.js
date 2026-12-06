@@ -22,6 +22,7 @@ const FILES = [
   'js/workout-notification.js',
   'js/chat-retirement.js',
   'js/cloud/announcements.js',
+  'js/cloud/roles.js',
   'js/ui/announcements.js',
   'js/web-push.js',
   'js/update-push.js',
