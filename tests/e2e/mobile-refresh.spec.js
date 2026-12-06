@@ -9,7 +9,7 @@ test('profile banners save images and colors and profiles open from leaderboard 
   await page.route('**/rest/v1/**', r => r.fulfill({ contentType: 'application/json', body: '[]' }));
   await page.route('**/rest/v1/friend_requests*', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 'request', requester_id: id, target_id: friend, status: 'accepted', requester: { username: 'avery' }, target: { username: 'blake' } }]) }));
   await page.route('**/rest/v1/rpc/friend_activity', r => r.fulfill({json:[{user_id:friend, seen_at:new Date(offlineSince ?? Date.now()).toISOString(), workout:offlineSince ? null : 'Full Body'}]}));
-  await page.route('**/rest/v1/rpc/member_calendar', r => {
+  await page.route(/\/rest\/v1\/rpc\/member_calendar(_days)?$/, r => {
     const {member, month_start} = r.request().postDataJSON();
     expect(member).toBe(friend);
     return r.fulfill({json:[{workout_date:month_start, workouts:2}]});
@@ -81,6 +81,7 @@ test('profile banners save images and colors and profiles open from leaderboard 
   await page.locator('#crew-tab-friends').click(); await page.locator('.friend-profile-link').click();
   await expect(page.locator('.member-profile-sheet .profile-identity')).toContainText('blake');
   await expect(page.locator('.member-profile-sheet .presence-dot')).toHaveAttribute('aria-label', 'In workout · Full Body');
+  await page.getByRole('tab', { name: 'Training plan' }).click();
   await page.locator('[data-routine-preview]').click();
   await expect(page.locator('.shared-workout-preview')).toContainText('2 sets · 8–12');
   await page.goBack();
@@ -88,6 +89,7 @@ test('profile banners save images and colors and profiles open from leaderboard 
   offlineSince = Date.now() - 20000;
   await expect(memberSheet.locator('.member-presence, .member-next-workout')).toHaveCount(0);
   await expect(memberSheet.locator('.presence-dot')).toHaveAttribute('data-presence', 'offline');
+  await memberSheet.getByRole('tab', { name: 'Stats' }).click();
   const calendar = memberSheet.locator('[data-profile-calendar]');
   const month = calendar.locator('[data-current-month]');
   await expect(month.locator('.cal-cell.logged')).toContainText('2 workouts');
@@ -447,7 +449,8 @@ test('update notice and install controls use the saved button background', async
   }).toBeGreaterThanOrEqual(8);
   await expect(notice).toHaveCSS('background-color', 'rgb(0, 0, 0)');
   await expect(notice).toHaveCSS('color', 'rgb(255, 255, 255)');
-  await notice.click();
+  // Tapping the pill installs at once; Settings lists the same update with its own button.
+  await page.locator('.page.active [data-open-settings]').click();
   await expect(page.locator('[data-apply-update]')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
 });
 

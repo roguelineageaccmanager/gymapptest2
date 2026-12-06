@@ -9,7 +9,7 @@ import { exerciseBest } from '../domain/exercises.js';
 import { $, html, render, on, toast, toastLater, busyAttr } from '../core/dom.js';
 import { listen, emit } from '../core/store.js';
 import { ymd } from '../core/dates.js';
-import { refresh, currentPage, switchSectionTab } from '../core/router.js';
+import { refresh, currentPage, switchSectionTab, go } from '../core/router.js';
 import { state } from '../state.js';
 import { supabase, cloudConfigured } from '../cloud/client.js';
 import { account } from '../cloud/sync.js';
@@ -17,10 +17,12 @@ import { loadProfilePictures } from '../cloud/profile-pictures.js';
 import { loadProfileBanners } from '../cloud/profile-banners.js';
 import { memberStatus, paintProfileBanners, profileAvatar, presenceAvatar } from './profile-banner.js';
 import { openMemberProfile } from './profile.js';
-import { announcementsPanel, initAnnouncements, refreshAnnouncements } from './announcements.js';
+import { gymDatesPanel, initGymDates, refreshGymDates, openInvites } from './gym-dates.js';
+import { announcementsPanel, initAnnouncements, refreshAnnouncements, paintAnnouncementDots, unreadAnnouncements } from './announcements.js';
 import * as social from '../cloud/social.js';
 import { openSheet } from './sheet.js';
 import { icons } from './icons.js';
+import { roleBadge } from '../cloud/roles.js';
 
 const REFRESH_MS = 30000;
 
@@ -70,7 +72,9 @@ function refreshCrew() {
     if (!f.error) {
       const known = new Set(crew.friendships?.incoming.map(request => request.id));
       const incoming = f.data.incoming.filter(request => !known.has(request.id));
+      const test = crew.friendships?.incoming.find(r => r.id === 'preview-request'); // preview test tools
       crew.friendships = f.data;
+      if (test && !f.data.incoming.some(r => r.id === test.id)) f.data.incoming.unshift(test);
       if (incoming.length === 1) toast('Friend request from @' + incoming[0].username);
       else if (incoming.length > 1) toast(incoming.length + ' new friend requests');
     }
@@ -116,6 +120,7 @@ async function loadTabData() {
   if (!me()) return;
   if (crew.tab === 'ranking') await loadLeaderboard();
   if (crew.tab === 'announcements') await refreshAnnouncements();
+  if (crew.tab === 'dates') await refreshGymDates();
 }
 
 function clearCrew() {
@@ -125,17 +130,26 @@ function clearCrew() {
   updateBadge();
 }
 
+/** Preview test tools only: shows a pretend friend request (nothing is sent). */
+export function previewFriendRequest() {
+  crew.friendships ||= { incoming: [], outgoing: [], friends: [] };
+  if (!crew.friendships.incoming.some(r => r.id === 'preview-request')) crew.friendships.incoming.unshift({ id: 'preview-request', username: 'alex', userId: '' });
+  updateBadge();
+  toast('Friend request from @alex', { action: { label: 'See', onClick: () => { crew.tab = 'friends'; if (currentPage() === 'crew') renderCrew(); else go('crew'); } } });
+  return !!account.user;
+}
+
 function updateBadge() {
-  const n=crew.friendships?.incoming.length||0,badge=document.querySelector('.nav-btn[data-page="crew"] .badge');
+  const n=(crew.friendships?.incoming.length||0)+openInvites(),badge=document.querySelector('.nav-btn[data-page="crew"] .badge');
   if(badge){badge.textContent=n?String(n):'';badge.hidden=!n;}
   document.querySelector('.nav-btn[data-page="crew"]')?.setAttribute('aria-label',n?`Friends, ${n} new friend request${n===1?'':'s'}`:'Friends');
 }
 
 // ---------- rendering ----------
-const SECTIONS = [['ranking', 'Leaderboard'], ['friends', 'Friends'], ['announcements', 'Announcements']];
+const SECTIONS = [['ranking', 'Leaderboard'], ['friends', 'Friends'], ['dates', 'Gym dates'], ['announcements', 'Announcements']];
 
 function crewPanel(tab) {
-  const content = tab === 'announcements' ? announcementsPanel() : tab === 'friends' ? friendsPanel() : rankingPanel();
+  const content = tab === 'dates' ? gymDatesPanel() : tab === 'announcements' ? announcementsPanel() : tab === 'friends' ? friendsPanel() : rankingPanel();
   return html`<div data-key="panel-${tab}">${content}</div>`;
 }
 
@@ -170,7 +184,7 @@ export function renderCrew() {
   const incoming = crew.friendships?.incoming.length || 0;
   render(page, html`${head('crew')}
     <div class="segmented app-section-tabs" role="tablist" aria-label="Friends sections">
-      ${SECTIONS.map(([id, label]) => html`<button type="button" role="tab" id="crew-tab-${id}" aria-controls="crew-panel" aria-selected="${crew.tab === id ? 'true' : 'false'}" tabindex="${crew.tab === id ? '0' : '-1'}" data-crew-tab="${id}">${label}${id === 'friends' && incoming ? html`<span class="dot-badge" aria-hidden="true">${incoming}</span><span class="sr-only">, ${incoming} new</span>` : ''}</button>`)}
+      ${SECTIONS.map(([id, label]) => html`<button type="button" role="tab" id="crew-tab-${id}" aria-controls="crew-panel" aria-selected="${crew.tab === id ? 'true' : 'false'}" tabindex="${crew.tab === id ? '0' : '-1'}" data-crew-tab="${id}">${label}${id === 'friends' && incoming ? html`<span class="dot-badge" aria-hidden="true">${incoming}</span><span class="sr-only">, ${incoming} new</span>` : ''}${id === 'dates' && openInvites() ? html`<span class="dot-badge" aria-hidden="true">${openInvites()}</span><span class="sr-only">, ${openInvites()} new</span>` : ''}${id === 'announcements' && unreadAnnouncements() ? html`<span class="ann-dot" aria-hidden="true"></span><span class="sr-only">, new posts</span>` : ''}</button>`)}
     </div>
     ${crew.error || retrying ? html`<div class="notice error" data-key="crew-error"><span>${crew.error || 'Loading…'}</span> <button type="button" class="link-btn inline" data-retry${busyAttr(retrying)}>${retrying ? 'Trying…' : 'Try again'}</button></div>` : ''}
     <div id="crew-panel" data-key="crew-${crew.tab}" role="tabpanel" aria-labelledby="crew-tab-${crew.tab}">
@@ -203,7 +217,7 @@ function friendsPanel() {
       const status = activityLabel(activityFor(x.userId));
       const score = Array.isArray(crew.leaderboard) && crew.leaderboard.find(row => row.user_id === x.userId);
       return html`
-      <div class="row" data-key="friend-${x.id}"><button type="button" class="friend-profile-link" data-view-profile="${x.userId}" aria-label="View ${x.username} profile">${presenceAvatar(x.username, 'md', x.userId, status)}<span class="row-main"><b>${x.username}</b>
+      <div class="row" data-key="friend-${x.id}"><button type="button" class="friend-profile-link" data-view-profile="${x.userId}" aria-label="View ${x.username} profile">${presenceAvatar(x.username, 'md', x.userId, status)}<span class="row-main"><b>${x.username}${roleBadge(x.userId)}</b>
         ${memberStatus(x.userId, status, next)}
         ${score?.rank_score != null ? html`<small>${rankText(score.rank_score)}</small>` : ''}</span></button></div>`;
     })}</div>`
@@ -254,7 +268,7 @@ export function leaderboardRow(r, rank, score, board, activity, next) {
   return html`
     <button type="button" class="row leaderboard-row${strengthRank ? ' has-strength-rank' : ''}" data-position="${rank}" data-key="rank-${r.user_id}" data-view-profile="${r.user_id}" data-rank-color="${strengthRank?.color || 'var(--line)'}" aria-label="View ${r.username} profile · ${score == null ? 'Unranked' : scoreText(score, board)}">
       <span class="rank" aria-label="${rank ? 'Rank ' + rank : 'Unranked'}" title="${rank ? 'Rank ' + rank : 'Unranked'}">${rank || '–'}</span>${presenceAvatar(r.username, 'md', r.user_id, status)}
-      <span class="leaderboard-identity"><span class="row-main"><b>${r.username}</b>
+      <span class="leaderboard-identity"><span class="row-main"><b>${r.username}${roleBadge(r.user_id)}</b>
         ${memberStatus(r.user_id, status, next)}</span></span>
       <span class="leaderboard-strength" title="${strengthLabel}">${rankBadge(strengthRank)}<span class="leaderboard-score">${board === 'rank' && strengthRank ? html`<b>${strengthRank.name}</b><small>${strengthRank.lp} LP</small>` : html`<b>${score == null ? '—' : scoreText(score, board)}</b>`}</span></span>
     </button>`;
@@ -320,6 +334,7 @@ async function removeOrBlock(id, _userId, name, kind) {
 export function initCrew() {
   const page = $('page-crew');
   initAnnouncements(page);
+  initGymDates(page, { friends: () => crew.friendships?.friends || [] });
   on(page, 'click', '[data-view-profile]', (e, button) => {
     const userId = button.dataset.viewProfile;
     const friend = crew.friendships?.friends.find(f => f.userId === userId);
@@ -390,6 +405,12 @@ export function initCrew() {
     const uid = account.user?.id, later = toastLater();
     addQueue = addQueue.then(() => sendRequest(name, uid, later)).catch(() => {});
   });
+  // A pretend request from the preview test tools is handled here, never sent.
+  on(page, 'click', '[data-accept="preview-request"], [data-decline="preview-request"]', (e, b) => {
+    e.stopImmediatePropagation();
+    crew.friendships.incoming = crew.friendships.incoming.filter(r => r.id !== 'preview-request');
+    updateBadge(); renderCrew(); toast(b.dataset.accept ? 'You are now friends. (Test request, nothing was sent.)' : 'Request declined. (Test request.)');
+  });
   on(page, 'click', '[data-accept]', async (e, b) => { if (await act(b.dataset.accept, () => social.acceptRequest(b.dataset.accept), 'You are now friends.')) refreshCrew(); });
   on(page, 'click', '[data-decline]', (e, b) => removeOrBlock(b.dataset.decline, b.dataset.user, b.dataset.name, 'request'));
   on(page, 'click', '[data-cancel-request]', async (e, b) => { if (await act(b.dataset.cancelRequest, () => social.removeFriendship(b.dataset.cancelRequest), 'Request cancelled.')) refreshCrew(); });
@@ -429,4 +450,8 @@ listen('gym:pictures', () => { if (currentPage() === 'crew') renderCrew(); });
 
 listen('gym:banners', () => { if (currentPage() === 'crew') renderCrew(); });
 
-listen('gym:announcements',()=>{if(currentPage()==='crew'&&crew.tab==='announcements')renderCrew();});
+listen('gym:announcements',()=>{if(currentPage()==='crew'&&crew.tab==='announcements')renderCrew();paintAnnouncementDots();});
+listen('gym:roles',()=>{if(currentPage()==='crew')renderCrew();});
+listen('gym:dates',()=>{updateBadge();if(currentPage()==='crew'&&crew.tab==='dates')renderCrew();});
+listen('gym:open-dates',()=>{crew.tab='dates';if(currentPage()==='crew')renderCrew();else go('crew');});
+listen('gym:open-announcements',()=>{crew.tab='announcements';if(currentPage()==='crew')renderCrew();else go('crew');paintAnnouncementDots();});

@@ -1,6 +1,9 @@
+import { friendMealsMarkup, connectFriendMeals } from './friend-meals.js';
+import { segTabs } from './seg-tabs.js';
 import { capitalizedWorkoutName, deepPlain, displaySets, emptySchedule, sanitizeWorkout, sanitizeWorkoutName, workoutBadge } from '../domain/plan.js';
 import { CATALOG, categoryLabel } from '../domain/catalog.js';
 import { icons } from './icons.js';
+import { roleBadge } from '../cloud/roles.js';
 import { supabase } from '../cloud/client.js';
 import { activityFor, activityLabel, refreshPresence } from '../cloud/activity.js';
 import {attachmentLabel, gripLabel} from '../domain/attachments.js';
@@ -46,17 +49,25 @@ function profileBody(row, ranks, activity, split, calendar) {
   ];
   return html`<div class="member-profile">
     ${bannerMarkup(row.user_id, 'profile-hero-banner')}
-    <div class="profile-identity">${presenceAvatar(row.username, 'lg', row.user_id, status)}<h3>${row.username}${row.admin?html`<span class="role-badge">Admin</span>`:''}</h3></div>
+    <div class="profile-identity">${presenceAvatar(row.username, 'lg', row.user_id, status)}<h3>${row.username}${roleBadge(row.user_id)||(row.admin?html`<span class="role-badge is-admin">Admin</span>`:'')}</h3></div>
     ${row.workouts_count == null && !ranks && !row.rank_details_failed ? html`<p class="muted small profile-sharing-note">Scores not shared.</p>` : ''}
-    ${ranks ? html`<section class="profile-shared-ranks" aria-label="Shared strength ranks">
+    ${profileTabs(row.user_id, html`${ranks ? html`<section class="profile-shared-ranks" aria-label="Shared strength ranks">
       ${ranks.overall ? html`<div class="profile-overall-rank" data-rank-color="${ranks.overall.color}">${rankBadge(ranks.overall)}<b>${rankText(ranks.overall.score)}</b></div>` : html`<p class="muted small">No qualifying ranked sets yet.</p>`}
       <div class="profile-rank-graph">${bodygraphPanel(ranks,{groupSetups:false})}</div>
     </section>` : row.rank_details_failed ? html`<p class="muted small">Could not load the body graph. <button type="button" class="link-btn inline" data-retry-profile>Try again</button></p>`
       : row.workouts_count != null ? html`<p class="muted small">No shared body graph yet. It appears after your friend syncs from an updated app.</p>` : ''}
     ${calendar}
-    <dl class="profile-stats">${cells.map(([label, value]) => html`<div><dt>${label}</dt><dd>${value}</dd>${label === 'Latest weight' && /^\d{4}-\d{2}-\d{2}$/.test(row.weight_date || '') ? html`<small class="muted">${fmtShort(row.weight_date)}</small>` : ''}</div>`)}</dl>
-    ${split?.length ? splitPanel(split, row.user_id !== account.user?.id) : ''}
+    <dl class="profile-stats">${cells.map(([label, value]) => html`<div><dt>${label}</dt><dd>${value}</dd>${label === 'Latest weight' && /^\d{4}-\d{2}-\d{2}$/.test(row.weight_date || '') ? html`<small class="muted">${fmtShort(row.weight_date)}</small>` : ''}</div>`)}</dl>`,
+      split?.length ? splitPanel(split, row.user_id !== account.user?.id) : '')}
   </div>`;
+}
+
+// Stats and training plan sit behind two buttons instead of one long scroll.
+function profileTabs(userId, stats, plan) {
+  const tabs = [{ label: 'Stats', body: stats }];
+  if (plan) tabs.push({ label: 'Training plan', body: plan });
+  if (userId !== account.user?.id) tabs.push({ label: 'Meals', body: friendMealsMarkup(userId) });
+  return tabs.length > 1 ? segTabs('profile:' + userId, tabs) : stats;
 }
 
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -161,6 +172,7 @@ export async function openMemberProfile(userId, { removeFriend } = {}) {
             render(body, row ? profileBody(row, displayedRanks, activityFor(userId), splitToCopy, calendar?.markup(splitToCopy) || '') : html`<p class="muted">This profile is no longer available.</p>`);
             if(!displayedRanks?.exercises.some(e=>rankSetupKey(e)===openLiftName))closeCalculation?.();
             calendar?.connect(body.querySelector('[data-profile-calendar]'));
+            connectFriendMeals(body);
             paintProfileBanners(body);paintStrength(body);
           } catch (error) {
             if (!dismissed && sheet.isConnected && account.user?.id === viewer) render(body, html`<p class="notice error">${error.message}</p><button type="button" class="btn btn-soft" data-retry-profile>Try again</button>`);

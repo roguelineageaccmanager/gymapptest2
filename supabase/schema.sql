@@ -3036,3 +3036,376 @@ language sql stable security invoker set search_path='' as $$select * from priva
 revoke all on function private.global_rank_page(uuid), public.global_rank_board(uuid) from public, anon;
 grant execute on function private.global_rank_page(uuid), public.global_rank_board(uuid) to authenticated;
 notify pgrst,'reload schema';
+
+-- ===== 20261206120000_owner_moderation_calendar_names.sql =====
+-- Friend calendar shows which workout was logged (e.g. "Push") instead of "Trained",
+-- and an app owner can ban, unban or remove accounts.
+
+-- Same access rule as member_calendar, plus the names of the logged workouts.
+create function public.member_calendar_days(member uuid, month_start date)
+returns table(workout_date date, workouts integer, names text[])
+language sql stable security definer set search_path='' as $$
+  select day, jsonb_array_length(entries),
+         array(select left(coalesce(e->>'day', ''), 40) from jsonb_array_elements(entries) e)
+  from public.workout_data d
+  cross join lateral (
+    select month_start + offset_day as day,
+           case when jsonb_typeof(d.logs->((month_start + offset_day)::text))='array'
+             then d.logs->((month_start + offset_day)::text) else '[]'::jsonb end as entries
+    from generate_series(0, 30) as offset_day
+  ) dates
+  where d.user_id=member and (auth.uid()=member or private.is_friend(member))
+    and extract(day from month_start)=1
+    and day < month_start + interval '1 month'
+    and jsonb_array_length(entries)>0
+  order by day;
+$$;
+revoke all on function public.member_calendar_days(uuid,date) from public,anon;
+grant execute on function public.member_calendar_days(uuid,date) to authenticated;
+
+-- Owners are added by hand in the SQL editor; nobody can add themselves through the API.
+create table private.app_owners (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  added_at timestamptz not null default now()
+);
+alter table private.app_owners enable row level security;
+revoke all on private.app_owners from public,anon,authenticated;
+
+create function private.is_app_owner() returns boolean
+language sql stable security definer set search_path='' as $$
+  select exists (select 1 from private.app_owners o where o.user_id=auth.uid());
+$$;
+revoke all on function private.is_app_owner() from public,anon;
+grant execute on function private.is_app_owner() to authenticated;
+
+create function public.app_owner() returns boolean
+language sql stable security definer set search_path='' as $$
+  select private.is_app_owner();
+$$;
+revoke all on function public.app_owner() from public,anon;
+grant execute on function public.app_owner() to authenticated;
+
+-- Members for the owner panel, newest first, optionally filtered by username or display name.
+create function public.owner_members(search text default '')
+returns table(id uuid, username text, display_name text, created_at timestamptz, banned boolean, owner boolean)
+language plpgsql stable security definer set search_path='' as $$
+begin
+  if not private.is_app_owner() then
+    raise exception 'Only the app owner can do this' using errcode='42501';
+  end if;
+  return query
+    select p.id, p.username, p.display_name, p.created_at,
+           coalesce(u.banned_until > now(), false),
+           exists (select 1 from private.app_owners o where o.user_id=p.id)
+    from public.profiles p join auth.users u on u.id=p.id
+    where coalesce(search,'')='' or p.username ilike '%'||left(search,40)||'%' or p.display_name ilike '%'||left(search,40)||'%'
+    order by p.created_at desc
+    limit 100;
+end;
+$$;
+revoke all on function public.owner_members(text) from public,anon;
+grant execute on function public.owner_members(text) to authenticated;
+
+-- Ban: Supabase Auth refuses sign-in and token refresh while banned_until is in the future.
+-- Removing the sessions signs the account out everywhere at once.
+create function public.owner_set_ban(target uuid, ban boolean)
+returns void
+language plpgsql security definer set search_path='' as $$
+begin
+  if not private.is_app_owner() then
+    raise exception 'Only the app owner can do this' using errcode='42501';
+  end if;
+  if target=auth.uid() or exists (select 1 from private.app_owners o where o.user_id=target) then
+    raise exception 'Owners cannot be banned' using errcode='42501';
+  end if;
+  update auth.users set banned_until = case when ban then 'infinity'::timestamptz else null end where id=target;
+  if not found then raise exception 'Account not found' using errcode='P0002'; end if;
+  if ban then delete from auth.sessions where user_id=target; end if;
+end;
+$$;
+revoke all on function public.owner_set_ban(uuid,boolean) from public,anon;
+grant execute on function public.owner_set_ban(uuid,boolean) to authenticated;
+
+-- Remove: deletes the account and all its data, exactly like delete_my_account does for oneself.
+create function public.owner_remove_member(target uuid)
+returns void
+language plpgsql security definer set search_path='' as $$
+begin
+  if not private.is_app_owner() then
+    raise exception 'Only the app owner can do this' using errcode='42501';
+  end if;
+  if target=auth.uid() or exists (select 1 from private.app_owners o where o.user_id=target) then
+    raise exception 'Owners cannot be removed' using errcode='42501';
+  end if;
+  delete from auth.audit_log_entries a
+  where a.payload ->> 'actor_id' = target::text
+     or a.payload -> 'traits' ->> 'user_id' = target::text
+     or a.payload ->> 'actor_username' = (select email from auth.users where id = target);
+  delete from private.friend_request_log where requester_id = target;
+  delete from private.profile_lookups where user_id = target;
+  delete from auth.flow_state where user_id = target;
+  delete from auth.users where id = target;
+  if not found then raise exception 'Account not found' using errcode='P0002'; end if;
+end;
+$$;
+revoke all on function public.owner_remove_member(uuid) from public,anon;
+grant execute on function public.owner_remove_member(uuid) to authenticated;
+
+-- ===== 20261206150000_shared_meals.sql =====
+-- Opt-in meal sharing with friends.
+-- A person who turns on "Share meals with friends" uploads their recent meals
+-- (one row per person: { "YYYY-MM-DD": [{meal, name, kcal, portions, serving}] }).
+-- Turning it off deletes the row. Only the owner can write or read the table
+-- directly; friends read one day at a time through member_meals().
+create table public.shared_meals (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  days jsonb not null default '{}'::jsonb check (jsonb_typeof(days) = 'object' and octet_length(days::text) <= 200000),
+  updated_at timestamptz not null default now()
+);
+alter table public.shared_meals enable row level security;
+revoke all on public.shared_meals from public, anon;
+grant select, insert, update, delete on public.shared_meals to authenticated;
+
+create policy "own shared meals" on public.shared_meals
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+-- One day's shared meals of yourself or a friend; empty when they don't share.
+create function public.member_meals(member uuid, meal_date date)
+returns table(meal text, name text, kcal numeric, portions numeric, serving text)
+language sql stable security definer set search_path='' as $$
+  select left(coalesce(e->>'meal', ''), 20), left(coalesce(e->>'name', ''), 80),
+         case when jsonb_typeof(e->'kcal') = 'number' then (e->>'kcal')::numeric end,
+         case when jsonb_typeof(e->'portions') = 'number' then (e->>'portions')::numeric else 1 end,
+         left(coalesce(e->>'serving', ''), 40)
+  from public.shared_meals s
+  cross join lateral jsonb_array_elements(
+    case when jsonb_typeof(s.days->(meal_date::text)) = 'array' then s.days->(meal_date::text) else '[]'::jsonb end) e
+  where s.user_id = member and (auth.uid() = member or private.is_friend(member));
+$$;
+revoke all on function public.member_meals(uuid, date) from public, anon;
+grant execute on function public.member_meals(uuid, date) to authenticated;
+
+-- ===== 20261206160000_shared_meal_macros.sql =====
+-- Shared meals also return protein, carbs and fat (per serving) so friends see the day's macros.
+drop function public.member_meals(uuid, date);
+create function public.member_meals(member uuid, meal_date date)
+returns table(meal text, name text, kcal numeric, portions numeric, serving text, protein numeric, carbs numeric, fat numeric)
+language sql stable security definer set search_path='' as $$
+  select left(coalesce(e->>'meal', ''), 20), left(coalesce(e->>'name', ''), 80),
+         case when jsonb_typeof(e->'kcal') = 'number' then (e->>'kcal')::numeric end,
+         case when jsonb_typeof(e->'portions') = 'number' then (e->>'portions')::numeric else 1 end,
+         left(coalesce(e->>'serving', ''), 40),
+         case when jsonb_typeof(e->'protein') = 'number' then (e->>'protein')::numeric end,
+         case when jsonb_typeof(e->'carbs') = 'number' then (e->>'carbs')::numeric end,
+         case when jsonb_typeof(e->'fat') = 'number' then (e->>'fat')::numeric end
+  from public.shared_meals s
+  cross join lateral jsonb_array_elements(
+    case when jsonb_typeof(s.days->(meal_date::text)) = 'array' then s.days->(meal_date::text) else '[]'::jsonb end) e
+  where s.user_id = member and (auth.uid() = member or private.is_friend(member));
+$$;
+revoke all on function public.member_meals(uuid, date) from public, anon;
+grant execute on function public.member_meals(uuid, date) to authenticated;
+
+-- ===== 20261206180000_announcement_kinds.sql =====
+-- Announcements come in two kinds: general "news" and app "update" posts.
+-- An update post can carry the version it announces (e.g. 1.4.0), so the app
+-- can show the newest one on top and tell people a new version is out.
+-- Who has read what stays on each phone; nothing about reading is stored here.
+alter table public.announcements
+  add column if not exists kind text not null default 'news' check (kind in ('news', 'update')),
+  add column if not exists version text check (version is null or version ~ '^[0-9]{1,3}(\.[0-9]{1,3}){1,2}$');
+create index if not exists announcements_kind_latest on public.announcements(kind, created_at desc, id desc);
+notify pgrst, 'reload schema';
+
+-- ===== 20261206190000_update_push.sql =====
+-- Phone notifications for app update posts.
+-- People turn them on in Settings; their phone registers through
+-- register_chat_push (the same device list the retired chat alerts used).
+-- update_alerts is per person and defaults to on once a device is registered.
+alter table public.chat_push_settings add column if not exists update_alerts boolean not null default true;
+
+-- One delivery job per update post; only the notification sender reads it.
+create table if not exists public.announcement_push_queue (
+  announcement_id uuid primary key references public.announcements(id) on delete cascade,
+  created_at timestamptz not null default clock_timestamp(),
+  claimed_at timestamptz,
+  delivered_at timestamptz,
+  attempts integer not null default 0
+);
+alter table public.announcement_push_queue enable row level security;
+revoke all on public.announcement_push_queue from public, anon, authenticated;
+grant all on public.announcement_push_queue to service_role;
+
+create or replace function public.claim_announcement_pushes(batch_size integer default 5)
+returns table(announcement_id uuid, title text, version text, devices jsonb)
+language sql security definer set search_path='' as $$
+  with candidates as (
+    select q.announcement_id from public.announcement_push_queue q
+    where q.delivered_at is null and q.attempts < 5 and q.created_at > clock_timestamp() - interval '1 day'
+      and (q.claimed_at is null or q.claimed_at < clock_timestamp() - interval '2 minutes')
+    order by q.created_at limit greatest(1, least(coalesce(batch_size, 5), 5)) for update skip locked
+  ), claimed as (
+    update public.announcement_push_queue q set claimed_at = clock_timestamp(), attempts = attempts + 1
+    from candidates c where q.announcement_id = c.announcement_id returning q.announcement_id
+  )
+  select a.id, left(a.title, 120), a.version, coalesce((
+    select jsonb_agg(jsonb_build_object('id', d.id, 'token', d.token))
+    from public.chat_push_devices d left join public.chat_push_settings s on s.user_id = d.user_id
+    where coalesce(s.update_alerts, true) and d.updated_at > clock_timestamp() - interval '90 days'
+      and d.user_id is distinct from a.author_id
+  ), '[]'::jsonb)
+  from claimed c join public.announcements a on a.id = c.announcement_id;
+$$;
+revoke all on function public.claim_announcement_pushes(integer) from public, anon, authenticated;
+grant execute on function public.claim_announcement_pushes(integer) to service_role;
+
+-- The sender is woken when either queue has work.
+create or replace function private.kick_chat_push() returns void
+language plpgsql security definer set search_path='' as $$
+declare endpoint text; secret text; begin
+  if not exists(select 1 from public.chat_push_queue where delivered_at is null and attempts<5 and created_at>clock_timestamp()-interval '1 day' and (claimed_at is null or claimed_at<clock_timestamp()-interval '2 minutes'))
+     and not exists(select 1 from public.announcement_push_queue where delivered_at is null and attempts<5 and created_at>clock_timestamp()-interval '1 day' and (claimed_at is null or claimed_at<clock_timestamp()-interval '2 minutes')) then return; end if;
+  select decrypted_secret into endpoint from vault.decrypted_secrets where name='gym_chat_push_url' limit 1;
+  select decrypted_secret into secret from vault.decrypted_secrets where name='gym_chat_push_key' limit 1;
+  if endpoint is null or secret is null then return; end if;
+  perform net.http_post(url:=endpoint,headers:=jsonb_build_object('Content-Type','application/json','x-gym-push-key',secret),body:='{}'::jsonb,timeout_milliseconds:=5000);
+exception when others then
+  -- A notification failure must never block posting.
+  return;
+end $$;
+revoke all on function private.kick_chat_push() from public, anon, authenticated;
+
+create or replace function private.queue_announcement_push() returns trigger
+language plpgsql security definer set search_path='' as $$
+begin
+  if new.kind = 'update' then
+    insert into public.announcement_push_queue(announcement_id) values (new.id) on conflict do nothing;
+    perform private.kick_chat_push();
+  end if;
+  return new;
+end $$;
+revoke all on function private.queue_announcement_push() from public, anon, authenticated;
+drop trigger if exists queue_announcement_push on public.announcements;
+create trigger queue_announcement_push after insert on public.announcements for each row execute function private.queue_announcement_push();
+
+create or replace function private.maintain_chat_push() returns void
+language plpgsql security definer set search_path='' as $$
+begin
+  delete from public.chat_push_queue where created_at<clock_timestamp()-interval '2 days';
+  delete from public.announcement_push_queue where created_at<clock_timestamp()-interval '2 days';
+  delete from public.chat_push_devices where updated_at<clock_timestamp()-interval '90 days';
+  perform private.kick_chat_push();
+end $$;
+revoke all on function private.maintain_chat_push() from public, anon, authenticated;
+notify pgrst, 'reload schema';
+
+-- ===== 20261206200000_gym_date_push.sql =====
+-- Phone notifications when a friend posts a gym date.
+-- Public dates notify the host's friends; invite-only dates notify the people
+-- invited (queued once the invites are in). Blocked people are never told.
+-- Each person can turn these off (date_alerts) separately from update posts.
+alter table public.chat_push_settings add column if not exists date_alerts boolean not null default true;
+
+create table if not exists public.gym_date_push_queue (
+  date_id uuid primary key references public.gym_dates(id) on delete cascade,
+  created_at timestamptz not null default clock_timestamp(),
+  claimed_at timestamptz,
+  delivered_at timestamptz,
+  attempts integer not null default 0
+);
+alter table public.gym_date_push_queue enable row level security;
+revoke all on public.gym_date_push_queue from public, anon, authenticated;
+grant all on public.gym_date_push_queue to service_role;
+
+create or replace function public.claim_gym_date_pushes(batch_size integer default 10)
+returns table(date_id uuid, host_username text, starts_at timestamptz, gym text, workout text, devices jsonb)
+language sql security definer set search_path='' as $$
+  with candidates as (
+    select q.date_id from public.gym_date_push_queue q
+    where q.delivered_at is null and q.attempts < 5 and q.created_at > clock_timestamp() - interval '1 day'
+      and (q.claimed_at is null or q.claimed_at < clock_timestamp() - interval '2 minutes')
+    order by q.created_at limit greatest(1, least(coalesce(batch_size, 10), 10)) for update skip locked
+  ), claimed as (
+    update public.gym_date_push_queue q set claimed_at = clock_timestamp(), attempts = attempts + 1
+    from candidates c where q.date_id = c.date_id returning q.date_id
+  )
+  select d.id, p.username::text, d.starts_at, left(d.gym, 60), left(d.workout, 40), coalesce((
+    select jsonb_agg(jsonb_build_object('id', dev.id, 'token', dev.token))
+    from public.chat_push_devices dev left join public.chat_push_settings s on s.user_id = dev.user_id
+    where coalesce(s.date_alerts, true) and dev.updated_at > clock_timestamp() - interval '90 days'
+      and dev.user_id <> d.host_id and not private.blocked_between(dev.user_id, d.host_id)
+      and (case when d.invite_only
+        then exists(select 1 from public.gym_date_invites i where i.date_id = d.id and i.user_id = dev.user_id)
+        else exists(select 1 from public.friend_requests f where f.status = 'accepted'
+          and ((f.requester_id = d.host_id and f.target_id = dev.user_id) or (f.target_id = d.host_id and f.requester_id = dev.user_id))) end)
+  ), '[]'::jsonb)
+  from claimed c join public.gym_dates d on d.id = c.date_id join public.profiles p on p.id = d.host_id
+  where d.cancelled_at is null and d.starts_at + make_interval(mins => d.duration_min) > clock_timestamp();
+$$;
+revoke all on function public.claim_gym_date_pushes(integer) from public, anon, authenticated;
+grant execute on function public.claim_gym_date_pushes(integer) to service_role;
+
+-- The sender wakes when any of the three queues has work.
+create or replace function private.kick_chat_push() returns void
+language plpgsql security definer set search_path='' as $$
+declare endpoint text; secret text; begin
+  if not exists(select 1 from public.chat_push_queue where delivered_at is null and attempts<5 and created_at>clock_timestamp()-interval '1 day' and (claimed_at is null or claimed_at<clock_timestamp()-interval '2 minutes'))
+     and not exists(select 1 from public.announcement_push_queue where delivered_at is null and attempts<5 and created_at>clock_timestamp()-interval '1 day' and (claimed_at is null or claimed_at<clock_timestamp()-interval '2 minutes'))
+     and not exists(select 1 from public.gym_date_push_queue where delivered_at is null and attempts<5 and created_at>clock_timestamp()-interval '1 day' and (claimed_at is null or claimed_at<clock_timestamp()-interval '2 minutes')) then return; end if;
+  select decrypted_secret into endpoint from vault.decrypted_secrets where name='gym_chat_push_url' limit 1;
+  select decrypted_secret into secret from vault.decrypted_secrets where name='gym_chat_push_key' limit 1;
+  if endpoint is null or secret is null then return; end if;
+  perform net.http_post(url:=endpoint,headers:=jsonb_build_object('Content-Type','application/json','x-gym-push-key',secret),body:='{}'::jsonb,timeout_milliseconds:=5000);
+exception when others then
+  return;
+end $$;
+revoke all on function private.kick_chat_push() from public, anon, authenticated;
+
+-- Public dates are queued as they are posted; invite-only ones once their invites exist.
+create or replace function private.queue_gym_date_push() returns trigger
+language plpgsql security definer set search_path='' as $$
+begin
+  if tg_table_name = 'gym_dates' then
+    insert into public.gym_date_push_queue(date_id) select n.id from new_rows n where not n.invite_only and n.cancelled_at is null on conflict do nothing;
+  else
+    insert into public.gym_date_push_queue(date_id) select distinct n.date_id from new_rows n on conflict do nothing;
+  end if;
+  perform private.kick_chat_push();
+  return null;
+exception when others then
+  return null; -- a notification problem must never block posting a date
+end $$;
+revoke all on function private.queue_gym_date_push() from public, anon, authenticated;
+drop trigger if exists queue_gym_date_push on public.gym_dates;
+create trigger queue_gym_date_push after insert on public.gym_dates referencing new table as new_rows for each statement execute function private.queue_gym_date_push();
+drop trigger if exists queue_gym_date_invite_push on public.gym_date_invites;
+create trigger queue_gym_date_invite_push after insert on public.gym_date_invites referencing new table as new_rows for each statement execute function private.queue_gym_date_push();
+
+create or replace function private.maintain_chat_push() returns void
+language plpgsql security definer set search_path='' as $$
+begin
+  delete from public.chat_push_queue where created_at<clock_timestamp()-interval '2 days';
+  delete from public.announcement_push_queue where created_at<clock_timestamp()-interval '2 days';
+  delete from public.gym_date_push_queue where created_at<clock_timestamp()-interval '2 days';
+  delete from public.chat_push_devices where updated_at<clock_timestamp()-interval '90 days';
+  perform private.kick_chat_push();
+end $$;
+revoke all on function private.maintain_chat_push() from public, anon, authenticated;
+notify pgrst, 'reload schema';
+
+-- ===== 20261206210000_public_app_roles.sql =====
+-- Who runs the app, so everyone can see it: owners and announcement admins with
+-- their usernames. Signed-in people only; nothing else about these accounts.
+create or replace function public.app_roles()
+returns table(user_id uuid, username text, role text)
+language sql stable security definer set search_path='' as $$
+  select p.id, p.username::text, case when exists(select 1 from private.app_owners o where o.user_id = p.id) then 'owner' else 'admin' end
+  from public.profiles p
+  where exists(select 1 from private.app_owners o where o.user_id = p.id)
+     or exists(select 1 from private.announcement_admins a where a.user_id = p.id);
+$$;
+revoke all on function public.app_roles() from public, anon;
+grant execute on function public.app_roles() to authenticated;
+notify pgrst, 'reload schema';

@@ -1,4 +1,5 @@
 // App start-up: load data, wire pages and events, then connect the cloud.
+import { initSharedMeals } from './cloud/shared-meals.js';
 import { $, html, render, on, toast, enableArrowKeys } from './core/dom.js';
 import { listen, emit } from './core/store.js';
 import { registerPage, initNav, go, refresh, currentPage, TABS } from './core/router.js';
@@ -12,6 +13,8 @@ import { renderStats, initStats, onStatsShown } from './ui/stats.js';
 import { renderCrew, initCrew, onCrewShown } from './ui/crew.js';
 import { renderSettings, initSettings, openSettings, onSettingsShown } from './ui/settings.js';
 import { retireChat } from './chat-retirement.js';
+import { initUpdatePush } from './update-push.js';
+import { openAnnouncements } from './ui/announcements.js';
 import { initSharing } from './ui/sharing.js';
 import { initSession, getActive, isOpen, openSession } from './ui/session.js';
 import { openSheet } from './ui/sheet.js';
@@ -21,10 +24,15 @@ import { fmtClock, ymd } from './core/dates.js';
 import { initStreak } from './ui/streak.js';
 import { initTheme, applyTheme } from './ui/theme.js';
 import { initKeyboard } from './ui/keyboard.js';
+import { initSliders } from './ui/sliders.js';
+import { initColorPicker } from './ui/color-picker.js';
+import { maybeShowTutorial } from './ui/tutorial.js';
 
 loadState();
 initTheme();
 initKeyboard();
+initSliders();
+initColorPicker();
 
 // Bottom navigation
 const NAV_LABELS = { today: 'Today', plan: 'Plan', stats: 'Stats', diet: 'Meals', crew: 'Friends' };
@@ -39,6 +47,7 @@ registerPage('settings', { render: renderSettings, shown: onSettingsShown });
 
 initToday();
 initDiet();
+initSharedMeals();
 initPlan();
 initSharing();
 initCalendar();
@@ -171,6 +180,13 @@ if (unfinished && (openSessionKey === unfinished.key || (openSessionKey === null
 initAccount();
 initNative();
 retireChat();
+initUpdatePush();
+// Tapping a notification on the web opens ?open=updates or ?open=dates.
+{ const url = new URL(location.href), open = url.searchParams.get('open');
+  if (open === 'updates' || open === 'dates') {
+    url.searchParams.delete('open'); history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+    setTimeout(() => open === 'updates' ? openAnnouncements('update') : emit('gym:open-dates'), 600);
+  } }
 
 const loadingLabel = document.querySelector('#loadingScreen .loading-status');
 if (loadingLabel) loadingLabel.textContent = 'Opening Today…';
@@ -180,4 +196,5 @@ requestAnimationFrame(() => requestAnimationFrame(() => {
   if (!ls) return;
   ls.classList.add('gone');
   setTimeout(() => ls.remove(), 400);
+  maybeShowTutorial();
 }));

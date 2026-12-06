@@ -27,3 +27,31 @@ export async function firebaseAccessToken(service, request = fetch, now = Date.n
   if (typeof result.access_token !== 'string') throw new Error('Firebase sender authentication failed');
   return result.access_token;
 }
+
+// An app update post: opens the app on Announcements → Updates.
+export function updatePayload(row, token) {
+  if (!row || !/^[0-9a-f-]{36}$/i.test(row.announcement_id) || typeof token !== 'string') throw new Error('Invalid queued update');
+  const version = /^\d{1,3}(\.\d{1,3}){1,2}$/.test(row.version || '') ? row.version : '';
+  const title = version ? 'Gym Tracker ' + version + ' is out' : 'New Gym Tracker update';
+  const body = String(row.title || 'Tap to see what’s new').slice(0, 120);
+  return { message: { token, notification: { title, body },
+    data: { target: 'updates', announcementId: row.announcement_id },
+    android: { priority: 'NORMAL', ttl: '604800s', collapse_key: 'gym_updates', notification: { channel_id: 'gym_app_updates', tag: 'gym-update', icon: 'ic_workout_notification', visibility: 'PUBLIC' } },
+    webpush: { headers: { TTL: '604800', Urgency: 'normal' }, notification: { tag: 'gym-update', icon: 'https://roguelineageaccmanager.github.io/gymapptest2/icon-192.png' }, fcm_options: { link: 'https://roguelineageaccmanager.github.io/gymapptest2/?open=updates' } },
+  } };
+}
+
+// A friend's gym date. Times are relative ("in 45 min"), so no time zone is needed.
+export function gymDatePayload(row, token, now = Date.now()) {
+  if (!row || !/^[0-9a-f-]{36}$/i.test(row.date_id) || typeof token !== 'string') throw new Error('Invalid queued gym date');
+  const minutes = Math.round((Date.parse(row.starts_at) - now) / 60000);
+  const when = minutes <= 5 ? 'now' : minutes < 60 ? 'in ' + minutes + ' min' : minutes < 20 * 60 ? 'in ' + Math.round(minutes / 60) + ' h' : minutes < 44 * 60 ? 'tomorrow' : 'in ' + Math.round(minutes / 1440) + ' days';
+  const who = '@' + String(row.host_username || 'A friend').slice(0, 20);
+  const title = who + (when === 'now' ? ' is at the gym now' : ' is going to the gym ' + when);
+  const body = [String(row.gym || '').slice(0, 60), row.workout ? String(row.workout).slice(0, 40) : ''].filter(Boolean).join(' · ') + ' · Tap to join';
+  return { message: { token, notification: { title, body },
+    data: { target: 'dates', dateId: row.date_id },
+    android: { priority: 'HIGH', ttl: '21600s', collapse_key: 'gym_dates', notification: { channel_id: 'gym_dates', tag: 'gym-date-' + row.date_id, icon: 'ic_workout_notification', sound: 'default', visibility: 'PRIVATE' } },
+    webpush: { headers: { TTL: '21600', Urgency: 'high' }, notification: { tag: 'gym-date-' + row.date_id, icon: 'https://roguelineageaccmanager.github.io/gymapptest2/icon-192.png' }, fcm_options: { link: 'https://roguelineageaccmanager.github.io/gymapptest2/?open=dates' } },
+  } };
+}

@@ -1,4 +1,4 @@
-import { warmupProfile, setupWarmupWeight } from '../domain/auto-warmup.js';
+import { warmupProfile, warmupPlan } from '../domain/auto-warmup.js';
 import { baseLift, comparableRows, recordedSetup, setupText, timerElapsed } from '../domain/set-setup.js';
 import { chooseOption } from "./choice.js";
 import { ATTACHMENTS, needsAttachment, attachmentOptions, attachmentFor, gripFor, gripLabel } from '../domain/attachments.js';
@@ -316,7 +316,8 @@ function warmupSuggestion(exercise,profile,index,draftRows) {
   const previous = comparableRows(state.logs,{...exercise,side}).at(-1);
   const kg = draftRows?.[index]?.w || previous?.w;
   const saved = read(warmupPreferenceKey(exercise,side),{});
-  return {w:saved.w ?? setupWarmupWeight(kg,profile,state.settings.weightStep),r:saved.r ?? profile.reps,auto:true};
+  const plan = warmupPlan(kg,{...profile,unilateral:!!exercise.unilateral},state.settings.weightStep);
+  return {w:saved.w ?? plan.w,r:saved.r ?? profile.reps,auto:true,...(saved.w == null && plan.detail ? {load:plan.detail} : {}),...(kg ? {from:Number(kg)} : {})};
 }
 function warmupRows(e, resume) {
   const logged=s.existing?.exercises.find(x=>x.name===e.name)?.warmups;
@@ -335,7 +336,10 @@ function warmupRows(e, resume) {
   if (!count && enabled) return html`<button type="button" class="link-btn" data-offer-warmup>+ Auto warm-up</button>`;
   if(e.unilateral && count%2) count++;
   if(!count) return '';
-  return html`<section class="session-warmups"><h4>${source.some(row=>row?.auto) ? 'Auto warm-up' : 'Warm-up'}</h4>${source.some(row => row?.auto) ? html`<button class="link-btn" type="button" data-skip-warmup>Skip warm-up</button>` : ''}<table class="sets warmup-sets"><thead><tr><th scope="col">Set</th><th scope="col">${e.unilateral ? 'kg per side' : 'kg'}</th><th scope="col">${isSecondsTarget(e.target) ? 'Seconds' : 'Reps'}</th><th scope="col"><span class="sr-only">Done</span></th></tr></thead><tbody>${Array.from({length:count},(_,i)=>setRow(e,i,source[i]?.w ?? '',source[i]?.r || '',!!source[i]?.done,true,source[i]))}</tbody></table></section><h4 class="work-set-heading">Working sets</h4>`;
+  const auto = source.some(row=>row?.auto);
+  // Warm-up rows sit right above the working sets: a tinted group with a W label,
+  // the plates to load under the weight, and a small × to skip it.
+  return html`<section class="session-warmups${auto ? ' is-auto' : ''}" aria-label="${auto ? 'Auto warm-up' : 'Warm-up'}">${auto ? html`<button class="wu-skip" type="button" data-skip-warmup aria-label="Skip warm-up" title="Skip warm-up">${icons.x}</button>` : ''}<table class="sets warmup-sets"><thead><tr><th scope="col">Set</th><th scope="col">${e.unilateral ? 'kg per side' : 'kg'}</th><th scope="col">${isSecondsTarget(e.target) ? 'Seconds' : 'Reps'}</th><th scope="col"><span class="sr-only">Done</span></th></tr></thead><tbody>${Array.from({length:count},(_,i)=>setRow(e,i,source[i]?.w ?? '',source[i]?.r || '',!!source[i]?.done,true,source[i]))}</tbody></table></section>`;
 }
 
 function setLabel(e, r) {
@@ -343,13 +347,13 @@ function setLabel(e, r) {
 }
 
 function setRow(e, r, w, reps, done, warmup = false, data = {}) {
-  const label = (warmup ? 'W·' : '') + (data?.setup?.side ? data.setup.side + (Math.floor(r/2)+1) : setLabel(e,r));
+  const label = (warmup ? 'W' : '') + (data?.setup?.side ? data.setup.side + (Math.floor(r/2)+1) : setLabel(e,r));
   const setup = !warmup && (data?.setup || (!s.existing && e.attachment ? {attachment:e.attachment,unilateral:!!e.unilateral,...(e.unilateral ? {side:r%2?'R':'L'} : {})} : null));
 
   const clock = data?.clock;
-  return html`<tr data-note="${data?.note || ''}" data-has-note="${data?.note !== undefined ? '1' : ''}" data-setup="${setup ? JSON.stringify(setup) : ''}" data-auto="${data?.auto ? '1' : ''}" class="set-row${done ? ' done' : ''}"${warmup ? html` data-warmup="true"` : ''}>
+  return html`<tr data-note="${data?.note || ''}" data-has-note="${data?.note !== undefined ? '1' : ''}" data-setup="${setup ? JSON.stringify(setup) : ''}" data-auto="${data?.auto ? '1' : ''}"${data?.auto && data.load ? html` data-load="${data.load}"` : ''}${data?.auto && data.from ? html` data-from="${data.from}"` : ''} class="set-row${done ? ' done' : ''}"${warmup ? html` data-warmup="true"` : ''}>
     <td><span class="set-label">${label}</span></td>
-    <td><input class="w" type="number" inputmode="decimal" step="any" min="0" value="${w}" placeholder="kg" aria-label="${exerciseDisplayName(e.name)}, set ${label}, weight in kg${e.unilateral ? ' per side' : ''}"></td>
+    <td><input class="w" type="number" inputmode="decimal" step="any" min="0" value="${w}" placeholder="kg" aria-label="${exerciseDisplayName(e.name)}, ${warmup ? 'warm-up ' : ''}set ${label}, weight in kg${e.unilateral ? ' per side' : ''}">${warmup ? (() => { const load = data?.auto && data.load && !/kg|Pin/.test(data.load) ? data.load : ''; return html`<small class="wu-load"${load ? '' : html` hidden`}>${load}</small>`; })() : ''}</td>
     <td><input class="r" type="number" inputmode="numeric" step="1" min="0" value="${reps}" placeholder="${isSecondsTarget(e.target) ? 'sec' : 'reps'}" aria-label="${exerciseDisplayName(e.name)}, set ${label}, ${isSecondsTarget(e.target) ? 'seconds' : 'reps'}">
     ${!warmup && !s.preview && !s.retro && isSecondsTarget(e.target) ? html`<div class="hold-clock" data-since="${clock?.since || 0}" data-elapsed="${clock?.elapsed || 0}" data-cued="${clock?.cued ? '1':''}" data-goal="${parseInt(e.target) || 0}">
       <output>${fmtClock(Math.floor(timerElapsed(clock)/1000))}</output><button type="button" data-clock-toggle>${clock?.since ? 'Pause' : clock?.elapsed ? 'Resume' : 'Start'}</button><button type="button" data-clock-reset>Reset</button></div>` : ''}</td>
@@ -435,7 +439,7 @@ function collectSets(card, warmup = false) {
     done: tr.querySelector('.d').checked,
     ...(tr.dataset.hasNote ? {note:tr.dataset.note} : {}),
     ...(tr.dataset.setup ? {setup:JSON.parse(tr.dataset.setup)} : {}),
-    ...(tr.dataset.auto ? {auto:true} : {}),
+    ...(tr.dataset.auto ? {auto:true,...(tr.dataset.load ? {load:tr.dataset.load} : {}),...(tr.dataset.from ? {from:+tr.dataset.from} : {})} : {}),
     ...(tr.querySelector('.hold-clock') ? {clock:readClock(tr.querySelector('.hold-clock'))} : {}),
   }));
 }
@@ -1182,6 +1186,7 @@ export function initSession() {
       const field=e.target.matches('.w') ? 'w':'r';
       if (!e.target.value) delete pref[field];
       else if (e.target.validity.valid && (field==='w' || validSetCount(e.target))) pref[field]=e.target.valueAsNumber;
+      if (field==='w') { delete row.dataset.load; const hint=row.querySelector('.wu-load'); if (hint) hint.hidden=true; }
       write(key,pref);
     }
     if (e.target.matches('.work-sets .w') && !s.retro && !s.preview) {
@@ -1190,7 +1195,12 @@ export function initSession() {
       if (auto && !auto.querySelector('.d').checked && e.target.valueAsNumber>0) {
         const profile=warmupProfile(ex), side=ex.unilateral ? (index%2?'R':'L') : '';
         if (profile && read(warmupPreferenceKey(ex,side),{}).w == null) {
-          auto.querySelector('.w').value=setupWarmupWeight(e.target.valueAsNumber,profile,state.settings.weightStep);
+          const plan=warmupPlan(e.target.valueAsNumber,{...profile,unilateral:!!ex.unilateral},state.settings.weightStep);
+          auto.querySelector('.w').value=plan.w;
+          const hint=auto.querySelector('.wu-load');
+          if (plan.detail) auto.dataset.load=plan.detail; else delete auto.dataset.load;
+          auto.dataset.from=e.target.valueAsNumber;
+          if (hint) { hint.textContent=plan.detail; hint.hidden=!plan.detail; }
           saveDraft(card);
         }
       }

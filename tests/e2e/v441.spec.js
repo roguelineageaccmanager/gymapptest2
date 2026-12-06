@@ -243,8 +243,9 @@ test('glass surfaces can be enabled and disabled independently of the bottom bar
   await open(page);
   await page.locator('#page-today [data-open-settings]').click();
   await page.getByRole('button', {name: 'Customize appearance'}).click();
-  const card = page.locator('[data-key="appearance"]');
-  const toggle = card.getByRole('checkbox', { name: 'Glass surfaces' });
+  // The sections are the panels; the wrapper itself draws no card.
+  const card = page.locator('[data-key="appearance"] > .theme-section').first();
+  const toggle = page.locator('[data-key="appearance"]').getByRole('checkbox', { name: 'Glass surfaces' });
   await expect(toggle).not.toBeChecked();
   const solid = await card.evaluate(el => getComputedStyle(el).backgroundColor);
   await toggle.check();
@@ -257,7 +258,7 @@ test('glass surfaces can be enabled and disabled independently of the bottom bar
   await expect(toggle).toBeChecked();
   await toggle.uncheck();
   await expect(page.locator('html')).not.toHaveAttribute('data-glass-surfaces', '');
-  const clear = card.getByRole('checkbox', { name: 'Clear interface backgrounds' });
+  const clear = page.locator('[data-key="appearance"]').getByRole('checkbox', { name: 'Clear interface backgrounds' });
   await expect(clear).toBeChecked();
   await expect(card).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await clear.uncheck();

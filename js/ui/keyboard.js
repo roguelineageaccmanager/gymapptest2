@@ -14,11 +14,15 @@ export function initKeyboard() {
     frame = requestAnimationFrame(() => {
       // Some Android WebViews resize innerHeight before visualViewport catches up.
       const height = Math.min(window.innerHeight, viewport?.height || window.innerHeight), top = viewport?.offsetTop || 0;
-      fullHeight = Math.max(fullHeight, height, window.innerHeight);
+      // While typing, remember the height without the keyboard; otherwise follow the window (it may have been resized).
+      fullHeight = editable() ? Math.max(fullHeight, height, window.innerHeight) : Math.max(height, window.innerHeight);
       document.documentElement.style.setProperty('--view-height', height + 'px');
       document.documentElement.style.setProperty('--view-top', top + 'px');
       const keyboard = !!editable() && fullHeight - height > 120 && (!viewport || viewport.scale === 1);
       document.body.classList.toggle('keyboard-open', keyboard);
+      // Sheets keep their full size and place while typing; their content scrolls above the keyboard instead.
+      document.documentElement.style.setProperty('--full-height', fullHeight + 'px');
+      document.documentElement.style.setProperty('--keyboard-height', keyboard ? Math.max(0, fullHeight - height) + 'px' : '0px');
       if (!editable()) return;
       const field = document.activeElement, bounds = field.getBoundingClientRect();
       const container = field.closest('.sheet-body, .session-scroll');
