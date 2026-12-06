@@ -151,6 +151,11 @@ test('flat page headers leave room for a pinned update banner', async ({ page })
   const banner = page.locator('#updateBanner');
   const editor = page.locator('.page.active .editor-top');
   await banner.evaluate(node => { node.hidden = false; });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(async () => {
+    const [pill, header] = await Promise.all([banner.boundingBox(), editor.boundingBox()]);
+    return header.y - (pill.y + pill.height);
+  }).toBeGreaterThanOrEqual(8);
   await page.evaluate(() => window.scrollTo(0, 240));
   await expect(banner).toHaveCSS('position', 'fixed');
   await expect(editor).toHaveCSS('position', 'relative');
