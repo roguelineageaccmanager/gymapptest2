@@ -8,6 +8,7 @@ it('profile banners allow only owner changes and accepted-friend reads', async (
     expect((await a.client.from('profile_banners').insert(banner)).error).toBeNull();
     expect((await a.client.from('profile_banners').update({ avatar_color: '#aa4455' }).eq('user_id', a.id)).error).toBeNull();
     expect((await a.client.from('profile_banners').update({ avatar_color: 'url(bad)' }).eq('user_id', a.id)).error).not.toBeNull();
+    expect((await a.client.from('profiles').update({ public_profile: false }).eq('id', a.id)).error).toBeNull();
     expect((await b.client.from('profile_banners').select('*').eq('user_id', a.id)).data).toEqual([]);
     await befriend(a, b);
     expect((await b.client.from('profile_banners').select('color').eq('user_id', a.id)).data).toEqual([{ color: '#123abc' }]);
