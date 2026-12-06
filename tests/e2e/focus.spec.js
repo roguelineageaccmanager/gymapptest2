@@ -32,9 +32,9 @@ test('switching crew tabs keeps focus on the tabs', async ({ browser }) => {
   await pa.exposeFunction('trail', (x) => trail.push(x));
   await pa.evaluate(() => document.addEventListener('focusin', (e) => window.trail(e.target.textContent.trim().slice(0, 20))));
   await pa.keyboard.press('ArrowLeft');
-  await expect(pa.locator('[data-crew-tab="friends"]')).toBeFocused();
-  await expect(pa.locator('[data-crew-tab="friends"]')).toHaveAttribute('aria-selected', 'true');
-  expect(trail).toEqual(['Friends']);
+  await expect(pa.locator('[data-crew-tab="dates"]')).toBeFocused();
+  await expect(pa.locator('[data-crew-tab="dates"]')).toHaveAttribute('aria-selected', 'true');
+  expect(trail).toEqual(['Gym dates']);
   expect(errors.flat()).toEqual([]);
 });
 
@@ -189,7 +189,7 @@ test('opening and leaving Settings moves focus with the page', async ({ page }) 
   await expect(gear).toBeFocused();
 });
 
-test('legacy gym dates stay absent from Today and do not move workout-list focus', async ({ browser }) => {
+test("a friend's gym date shows on Today and leaves without moving workout-list focus", async ({ browser }) => {
   const { a, pb, errors } = await friendsPair(browser, 'te');
   await pb.evaluate(() => {
     localStorage.setItem('gymCustomWorkouts', JSON.stringify({ Legs: [{ name: 'Plank', cat: 'core', sets: 2, target: '30s', rest: 60, note: '' }] }));
@@ -198,7 +198,7 @@ test('legacy gym dates stay absent from Today and do not move workout-list focus
   await pb.reload();
   const id = await postDate(a, 120, 'Teaser Gym');
   await refreshCrew(pb);
-  await expect(pb.locator('#page-today .teaser')).toHaveCount(0);
+  await expect(pb.locator('#page-today .teaser')).toHaveCount(1);
   const row = pb.locator('#page-today [data-preview]').nth(1);
   const day = await row.getAttribute('data-preview');
   await row.focus();

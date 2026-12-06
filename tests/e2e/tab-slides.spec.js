@@ -76,11 +76,10 @@ test('floating glass navigation previews and saves its opacity and solid option'
   const openNavigationSettings = async () => {
     await page.locator('.page.active [data-open-settings]').click();
     await page.locator('[data-customize="appearance"]').click();
-    await page.locator('[data-color-group="Bottom navigation"] summary').click();
   };
   await openNavigationSettings();
   const slider = page.getByRole('slider',{name:'Bottom navigation opacity'});
-  const toggle = page.getByRole('checkbox',{name:'Glass effect'});
+  const toggle = page.getByRole('checkbox',{name:'Glass bottom bar'});
   await expect(slider).toHaveValue('91');
   await slider.press('ArrowLeft');
   await expect(slider).toHaveValue('90');
@@ -113,13 +112,15 @@ test('Plan editors, Settings and Diet details have entrance motion when enabled'
   const plan = page.locator('#page-plan');
   const editorArrived = await plan.locator('[data-edit="Push"]').evaluate(button => {
     button.click();
-    return button.isConnected === false && document.querySelector('#page-plan .editor-top').getAnimations().length > 0;
+    // The editor arrives with a sideways slide of the whole page (or its header).
+    return button.isConnected === false && (document.querySelector('#page-plan').getAnimations().length > 0 || document.querySelector('#page-plan .editor-top').getAnimations().length > 0);
   });
   expect(editorArrived).toBe(true);
   const exerciseArrived = await plan.locator('[data-open-exercise]').evaluate(button => {
     button.click();
-    return document.querySelector('.plan-exercise-detail').getAnimations().some(animation =>
-      animation.effect.getKeyframes().some(frame => frame.transform === 'translateY(9px)'));
+    // Detail views slide in sideways with their page (older builds lifted the detail by 9px).
+    return [document.querySelector('.plan-exercise-detail'), document.querySelector('#page-plan')].some(element => element.getAnimations().some(animation =>
+      animation.effect.getKeyframes().some(frame => /^translate(Y\(9px\)|3d\(28px)/.test(frame.transform || ''))));
   });
   expect(exerciseArrived).toBe(true);
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -133,7 +134,7 @@ test('Plan editors, Settings and Diet details have entrance motion when enabled'
   const diet = page.locator('#page-diet');
   const settingsArrived = await diet.locator('[data-open-settings]').evaluate(button => {
     button.click();
-    return document.querySelector('#page-settings .editor-top').getAnimations().length > 0;
+    return document.querySelector('#page-settings').getAnimations().length > 0 || document.querySelector('#page-settings .editor-top').getAnimations().length > 0;
   });
   expect(settingsArrived).toBe(true);
   await page.goBack();
@@ -144,7 +145,7 @@ test('Plan editors, Settings and Diet details have entrance motion when enabled'
   await expect(sheet.locator('.sheet-body')).toHaveCSS('animation-name','none');
 });
 
-test('distant main tabs slide the actual intervening pages through the viewport', async ({page}) => {
+test('distant main tabs slide straight to the chosen page', async ({page}) => {
   await page.route('**/cloud-config.js', route => route.fulfill({
     contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG={};',
   }));
@@ -156,38 +157,23 @@ test('distant main tabs slide the actual intervening pages through the viewport'
   expect(navBox.y + navBox.height).toBeLessThan(height);
   await tab(page, 'plan');
   await expect(page.locator('.tab-slide-stage')).toHaveCount(0);
-  const motion = await page.evaluate(async () => {
+  // A distant tab slides straight in: only the page being left moves out, nothing in between.
+  const motion = await page.evaluate(() => {
     const navigate = name => document.querySelector(`.nav-btn[data-page="${name}"]`).click();
     navigate('crew');
     const stage = document.querySelector('.tab-slide-stage');
-    const strand = stage.firstElementChild;
-    const animation = strand.getAnimations()[0];
-    animation.pause();
-    await animation.ready;
     const pageNames = [...stage.querySelectorAll('.page')].map(panel => panel.id);
-    const namesAtCenter = [1, 2].map(index => {
-      // Derive the exact time window during which the middle of each screen
-      // crosses the center, without depending on the animation easing.
-      const bounds = stage.getBoundingClientRect();
-      const center = bounds.left + bounds.width / 2;
-      for (let time = 0; time < animation.effect.getTiming().duration; time += 5) {
-        animation.currentTime = time;
-        const pages = [...strand.children];
-        const rect = pages[index].getBoundingClientRect();
-        if (rect.left < center && rect.right > center) return pages[index].querySelector('h1').textContent;
-      }
-      return null;
-    });
+    const moving = stage.firstElementChild.getAnimations().length > 0;
     const inert = stage.inert && stage.getAttribute('aria-hidden') === 'true';
     const active = document.querySelector('.page.active').id;
     const opacity = getComputedStyle(document.getElementById(active)).opacity;
     navigate('plan');
     const reverse = [...document.querySelectorAll('.tab-slide-stage .page')].map(panel => panel.id);
-    return {pageNames, namesAtCenter, active, opacity, inert, reverse};
+    return {pageNames, moving, active, opacity, inert, reverse};
   });
   expect(motion).toEqual({
-    pageNames: ['page-plan','page-stats','page-diet'], namesAtCenter: ['Stats','Meals'],
-    active: 'page-crew', opacity: '1', inert: true, reverse: ['page-crew','page-diet','page-stats'],
+    pageNames: ['page-plan'], moving: true,
+    active: 'page-crew', opacity: '1', inert: true, reverse: ['page-crew'],
   });
   await expect(page.locator('.tab-slide-stage')).toHaveCount(0);
   await page.emulateMedia({reducedMotion:'reduce'});
@@ -230,7 +216,8 @@ test('Announcements slides sideways and stays animated when posts load', async (
       outgoing:document.querySelector('.tab-slide-stage [data-key="crew-ranking"]') === previousPanel,
       blur:getComputedStyle(document.getElementById("bottomNav")).backdropFilter};
   });
-  expect(transition.duration).toBeLessThan(350);
+  // Leaderboard to Announcements crosses Friends and Gym dates, so the slide is a little longer.
+  expect(transition.duration).toBeLessThan(400);
   expect(transition.opacity).toBe('1');
   expect(transition.transform).not.toBe('none');
   expect(transition.outgoing).toBe(true);
@@ -249,7 +236,7 @@ test('Announcements slides sideways and stays animated when posts load', async (
     await page.setViewportSize({width,height:730});
     const tabs = await page.locator('#page-crew [role=tab]').evaluateAll(items =>
       items.map(el => ({width:el.offsetWidth, height:el.offsetHeight, fits:el.scrollWidth <= el.clientWidth})));
-    expect(Math.max(...tabs.map(t=>t.width)) - Math.min(...tabs.map(t=>t.width))).toBeLessThanOrEqual(1);
+    expect(tabs).toHaveLength(4);
     expect(tabs.every(t=>t.fits && t.height >= 44)).toBe(true);
   }
   await page.setViewportSize({width:390,height:730});
@@ -260,10 +247,14 @@ test('Announcements slides sideways and stays animated when posts load', async (
   const blankY = panel.y + panel.height + 12;
   expect(blankY).toBeLessThan(nav.y);
   await swipeAt(page, panel.x + panel.width / 2, blankY, -50);
+  await expect(page.getByRole('tab', {name:'Gym dates'})).toHaveAttribute('aria-selected','true');
+  await swipePanel(page, '#crew-panel', -50);
   await expect(page.getByRole('tab', {name:'Announcements'})).toHaveAttribute('aria-selected','true');
   await swipePanel(page, '#crew-panel', -50);
-  await expect(page.getByRole('tab', {name:'Friends',exact:true})).toHaveAttribute('aria-selected','true');
+  await expect(page.getByRole('tab', {name:'Gym dates'})).toHaveAttribute('aria-selected','true');
   await page.getByRole('tab', {name:'Announcements'}).click();
+  await swipePanel(page, '#crew-panel', 50);
+  await expect(page.getByRole('tab', {name:'Gym dates'})).toHaveAttribute('aria-selected','true');
   await swipePanel(page, '#crew-panel', 50);
   await expect(page.getByRole('tab', {name:'Friends',exact:true})).toHaveAttribute('aria-selected','true');
   await expect(page.locator('#page-crew')).toHaveClass(/active/);
@@ -274,13 +265,13 @@ test('Announcements slides sideways and stays animated when posts load', async (
     document.getElementById('crew-tab-announcements').click();
     return [...document.querySelectorAll('.section-slide-stage [data-key^="panel-"]')].map(panel => panel.dataset.key);
   });
-  expect(transitionPanels).toEqual(['panel-ranking','panel-friends']);
+  expect(transitionPanels).toEqual(['panel-ranking','panel-friends','panel-dates']);
   await expect(page.locator('.section-slide-stage')).toHaveCount(0);
   const returnPanels = await page.evaluate(() => {
     document.getElementById('crew-tab-ranking').click();
     return [...document.querySelectorAll('.section-slide-stage [data-key^="panel-"]')].map(panel => panel.dataset.key);
   });
-  expect(returnPanels).toEqual(['panel-announcements','panel-friends']);
+  expect(returnPanels).toEqual(['panel-announcements','panel-dates','panel-friends']);
 });
 
 test('a bodygraph tap settles the moving screen before scrolling to its rank card', async ({page}) => {

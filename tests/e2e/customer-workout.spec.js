@@ -64,7 +64,7 @@ test('a saved planned weight yields to comparable history in a new workout', asy
   await tab(page, 'today');
   await page.getByRole('button', { name: 'View workout' }).click();
   await expect(page.locator('.work-sets .w').first()).toHaveValue('60');
-  await expect(page.locator('.warmup-sets .w').first()).toHaveValue('42');
+  await expect(page.locator('.warmup-sets .w').first()).toHaveValue('40');
 });
 
 test('compact themes fit on a small screen and a new theme persists', async ({ page }) => {

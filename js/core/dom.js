@@ -283,6 +283,42 @@ function positionTopToast() {
     : document.querySelector('.page.active .editor-top') || $('updateBanner');
   const bottom = anchor?.getClientRects().length ? Math.max(0, anchor.getBoundingClientRect().bottom) : 0;
   el.style.setProperty('--toast-anchor-bottom', bottom + 'px');
+  // Never cover the control that was just pressed (e.g. Install latest update):
+  // when it sits where the toast would appear, the toast moves below it.
+  const box = el.getBoundingClientRect();
+  const pressed = [toastOrigin, document.activeElement, document.querySelector('.page.active [data-apply-update], .page.active [data-apply-android-update]')]
+    .find(c => c && c !== document.body && c.isConnected && !el.contains(c) && c.getClientRects().length && (() => {
+      const r = c.getBoundingClientRect();
+      return r.bottom > box.top - 4 && r.top < box.bottom + 4 && r.right > box.left && r.left < box.right;
+    })());
+  if (pressed) el.style.setProperty('--toast-anchor-bottom', Math.max(bottom, pressed.getBoundingClientRect().bottom) + 'px');
+}
+// Toasts stack: when a new one arrives while another is still showing, the older
+// one moves underneath (a copy, with its button still working) and finishes its
+// own time there instead of being replaced.
+function toastStack() {
+  let stack = $('toastStack');
+  if (!stack) { stack = document.createElement('div'); stack.id = 'toastStack'; stack.className = 'toast-stack'; stack.setAttribute('aria-hidden', 'true'); document.body.append(stack); }
+  return stack;
+}
+function placeToastStack() {
+  const stack = $('toastStack'), el = $('toast');
+  if (!stack || !el) return;
+  const box = el.classList.contains('show') ? el.getBoundingClientRect() : null;
+  stack.style.setProperty('--stack-top', (box ? box.bottom + 8 : parseFloat(getComputedStyle(el).top) || 12) + 'px');
+}
+function pushDownCurrent(el) {
+  if (!current || !el.classList.contains('show') || el.classList.contains('under-sheet')) return;
+  const left = (current.until || 0) - Date.now();
+  if (left < 400) return;
+  const stack = toastStack();
+  const ghost = el.cloneNode(true);
+  ghost.removeAttribute('id'); ghost.removeAttribute('aria-hidden'); ghost.className = 'toast toast-ghost';
+  const action = current.options?.action, button = ghost.querySelector('.toast-action');
+  if (button) { button.removeAttribute('aria-keyshortcuts'); button.onclick = () => { ghost.remove(); action?.onClick?.(); }; }
+  stack.prepend(ghost);
+  while (stack.children.length > 2) stack.lastElementChild.remove();
+  setTimeout(() => { ghost.classList.add('leaving'); setTimeout(() => ghost.remove(), 220); }, Math.min(left, 10000));
 }
 const nextWaiting = () => { const w = waiting.shift(); if (w) toast(w.message, { ...w.options, waited: true }); };
 /**
@@ -297,7 +333,7 @@ const nextWaiting = () => { const w = waiting.shift(); if (w) toast(w.message, {
 export function toast(message, options = {}) {
   // background: not caused by the user (e.g. a friend's gym date); such a
   // message never pushes aside an error the user still has to read.
-  const { tone = 'default', ms = 1300, action = null, since = null } = options;
+  const { tone = 'default', ms = 2000, action = null, since = null } = options;
   const background = !!options.background || (since != null && shown > since);
   const el = $('toast');
   if (!el) return;
@@ -318,6 +354,7 @@ export function toast(message, options = {}) {
   if (current?.waited && el.classList.contains('show') && Date.now() - current.at < 2000 && current.message !== message) {
     waiting.unshift({ message: current.message, options: current.options });
   }
+  if (current?.message !== message) pushDownCurrent(el);
   current = { message, options, waited: !!options.waited, at: Date.now() };
   if (!background && tone !== 'error') errorUntil = 0; // the user moved on: their new result replaces the error
   if (el.contains(document.activeElement)) returnFocus(el); // replacing a toast the user is on
@@ -354,9 +391,13 @@ export function toast(message, options = {}) {
     toastLayoutObserver ||= new ResizeObserver(positionTopToast);
     document.querySelectorAll('#updateBanner, #session .session-top').forEach(element => toastLayoutObserver.observe(element));
   }
+  // The update pill pops in from slightly higher; measure again once it has settled.
+  $('updateBanner')?.addEventListener('animationend', positionTopToast, { once: true });
   shown++;
   const duration = tone === 'error' ? Math.max(ms, 6000) : action ? Math.max(ms, 10000) : ms;
   if (tone === 'error') errorUntil = Date.now() + duration;
+  current.until = Date.now() + duration;
+  requestAnimationFrame(placeToastStack); setTimeout(placeToastStack, 400);
   if (el.classList.contains('under-sheet')) clearTimeout(toastTimer); // waits, hidden, until the dialog closes
   else scheduleHide(el, duration);
 }
@@ -464,6 +505,8 @@ function returnFocus(el) {
 }
 
 function hideToast(el) {
+  if (current) current.until = 0;
+  requestAnimationFrame(placeToastStack);
   toastLayoutObserver?.disconnect();
   clearTimeout(toastTimer);
   returnFocus(el);

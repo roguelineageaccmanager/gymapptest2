@@ -1,3 +1,4 @@
+import { updateAlertsOn, setUpdateAlerts, updateAlertsSupport } from '../update-push.js';
 import { foodBackupControls, bindFoodBackup } from './diet.js';
 // Settings: account, privacy, training options, rest-day image, backup, about.
 import { $, html, raw, render, on, toast, toastLater, busyAttr } from '../core/dom.js';
@@ -14,7 +15,7 @@ import { sessionKey, exerciseNames } from '../domain/logs.js';
 import { cloudConfigured } from '../cloud/client.js';
 import {
   account, signIn, signUp, resendConfirmation, resetPassword, verifyRecoveryCode, updatePassword, signOut, changeUsername, changeDisplayName, changeEmail,
-  deleteAccount, stopSyncs, signOutFinishing,
+  deleteAccount, stopSyncs, signOutFinishing, refreshCalendarData, setPublicProfile,
 } from '../cloud/sync.js';
 import { shareTheme } from '../cloud/themes.js';
 import { THEME_SETS, cleanAppearance, cleanThemePresets, applyAppearance } from '../domain/appearance.js';
@@ -27,6 +28,9 @@ import { applyTheme, currentTheme, fullVisualEffects, setVisualEffects, usesGlas
 import { androidUpdateLink, updateOffer, installLatestUpdate } from '../native.js';
 import { sharedThemesPanel, loadSharing } from './sharing.js';
 import { showPatchNotes } from './patch-notes.js';
+import { openTutorial } from './tutorial.js';
+import { isAppOwner, loadOwnerRole } from '../cloud/owner.js';
+import { openOwnerTools } from './owner-tools.js';
 
 const MIN_AGE = 14;
 
@@ -65,7 +69,7 @@ function openSettingsSection(section) {
     renderSettings();
     window.scrollTo(0, scroll);
     page.querySelector('[data-customize="' + section + '"]')?.focus({preventScroll:true});
-    animateViewArrival(page);
+    animateViewArrival(page, -1);
   });
   renderSettings();
   window.scrollTo(0, 0);
@@ -274,23 +278,25 @@ function appearanceCard() {
 
   return html`<section class="card" data-key="appearance">
     ${appearancePreview()}
-    <section class="theme-section"><h3>Themes and accent</h3>${themeLibrary()}
+    <section class="card theme-section"><h3>Themes and accent</h3>${themeLibrary()}
     <details class="accent-options"${accentOpen ? raw(' open') : ''}><summary>Accent color</summary><div class="field"><span id="colorLabel" class="sr-only">Accent colors</span>
       <div class="chips wrap" role="radiogroup" aria-labelledby="colorLabel">${PRESETS.map((p, i) => radio(t.preset === p.id, raw(` data-preset="${p.id}"`), p.name, html`<span class="swatch" data-swatch="${p.id}" aria-hidden="true"></span>`, t.preset === p.id || (t.preset === 'custom' && i === 0)))}</div>
-      <label class="color-pick"><input type="color" data-custom-color value="${t.preset === 'custom' ? t.color : t.accent}"> <span>Your own color${t.preset === 'custom' ? ' (chosen)' : ''}</span></label>
+      <label class="color-pick"><input type="color" data-custom-color value="${t.preset === 'custom' ? t.color : t.accent}"><span>Your own color${t.preset === 'custom' ? ' (chosen)' : ''}</span><code class="color-hex" aria-hidden="true">${String(t.preset === 'custom' ? t.color : t.accent).toUpperCase()}</code></label>
     </div>
     </details></section>
-    <section class="theme-section"><h3>Wallpaper</h3>
+    <section class="card theme-section"><h3>Wallpaper</h3>
     <label class="toggle"><input type="checkbox" data-wallpaper-toggle="wallpaperGlass"${(state.settings.wallpaperGlass ?? usesGlassSurfaces(state.settings)) ? raw(' checked') : ''}><span>Gradient wallpaper</span></label>
     <div class="wallpaper-palette">
-      <label class="color-pick"><input type="color" data-wallpaper-color="backgroundColor" value="${backgroundColor}">Start color</label>
-      <label class="color-pick"><input type="color" data-wallpaper-color="wallpaperMiddle" value="${state.settings.wallpaperMiddle || surfaceColor}">Second color</label>
-      <label class="toggle"><input type="checkbox" data-wallpaper-toggle="thirdWallpaperColor"${state.settings.thirdWallpaperColor ? raw(' checked') : ''}>Third color</label>
-      ${state.settings.thirdWallpaperColor ? html`<label class="color-pick"><input type="color" data-wallpaper-color="wallpaperEnd" value="${state.settings.wallpaperEnd || t.accent}">End color</label>` : ''}
+      <label class="color-pick"><input type="color" data-wallpaper-color="backgroundColor" value="${backgroundColor}"><span>Start color</span><code class="color-hex" aria-hidden="true">${backgroundColor.toUpperCase()}</code></label>
+      <label class="color-pick"><input type="color" data-wallpaper-color="wallpaperMiddle" value="${state.settings.wallpaperMiddle || surfaceColor}"><span>Second color</span><code class="color-hex" aria-hidden="true">${(state.settings.wallpaperMiddle || surfaceColor).toUpperCase()}</code></label>
+      <label class="toggle"><input type="checkbox" data-wallpaper-toggle="thirdWallpaperColor"${state.settings.thirdWallpaperColor ? raw(' checked') : ''}><span>Third color</span></label>
+      ${state.settings.thirdWallpaperColor ? html`<label class="color-pick"><input type="color" data-wallpaper-color="wallpaperEnd" value="${state.settings.wallpaperEnd || t.accent}"><span>End color</span><code class="color-hex" aria-hidden="true">${(state.settings.wallpaperEnd || t.accent).toUpperCase()}</code></label>` : ''}
     </div>
     </section>
-    <section class="theme-section"><h3>Glass and transparency</h3>
+    <section class="card theme-section"><h3>Glass and transparency</h3>
     <label class="toggle"><input type="checkbox" data-glass-surfaces${usesGlassSurfaces(state.settings) ? raw(' checked') : ''}><span>Glass surfaces</span></label>
+    <label class="toggle"><input type="checkbox" data-nav-glass${glass ? raw(' checked') : ''}><span>Glass bottom bar</span></label>
+    <label class="field nav-opacity-control"><span>Bottom bar opacity <output>${opacity}%</output></span><input type="range" min="${MIN_NAV_OPACITY}" max="100" step="1" value="${opacity}" data-nav-opacity aria-label="Bottom navigation opacity"${glass ? '' : raw(' disabled')}></label>
     <label class="toggle"><input type="checkbox" data-visual-effects${fullVisualEffects() ? raw(' checked') : ''}><span>Full visual effects on this device</span></label>
     <p class="hint">Show animations and allow glass effects even when your device reduces them.</p>
     <label class="toggle"><input type="checkbox" data-wallpaper-toggle="clearBackgrounds"${state.settings.clearBackgrounds ? raw(' checked') : ''}><span>Clear interface backgrounds</span></label>
@@ -298,17 +304,13 @@ function appearanceCard() {
     ${[['surfaceAlpha','Surface opacity',77],['outlineAlpha','Button glow',0]].map(([key,label,fallback]) => html`<label class="field nav-opacity-control"><span>${label} <output>${state.settings[key] ?? fallback}%</output></span><input type="range" min="0" max="100" data-alpha="${key}" value="${state.settings[key] ?? fallback}" aria-label="${label}"></label>`)}
 
     </section>
-    <div class="theme-section"><h3>Colors by element</h3>
+    <section class="card theme-section"><h3>Colors by element</h3>
 <div class="customize-colors" data-key="customize-colors">
       ${groups.map(([title, colors]) => html`<details class="color-group" data-color-group="${title}"${openColorGroups.has(title) ? raw(' open') : ''}><summary>${title}</summary>
-        ${title === 'Bottom navigation' ? html`<div class="nav-glass-settings">
-          <label class="toggle"><input type="checkbox" data-nav-glass${glass ? raw(' checked') : ''}><span>Glass effect</span></label>
-          <label class="field nav-opacity-control"><span>Opacity <output>${opacity}%</output></span><input type="range" min="${MIN_NAV_OPACITY}" max="100" step="1" value="${opacity}" data-nav-opacity aria-label="Bottom navigation opacity"${glass ? '' : raw(' disabled')}></label>
-        </div>` : ''}
-        <div class="background-color-controls">${colors.map(([attribute, key, label, fallback]) => html`<label class="color-pick"><input type="color"${raw(' data-' + attribute)} aria-label="${title === 'Bottom navigation' ? 'Bottom navigation ' + label.toLowerCase() : label === 'Input fields' ? 'Input fields and set controls' : label === 'Workout badges' ? 'Workout letter badges' : label}" value="${state.settings[key] || fallback}"><span>${label}</span></label>`)} </div></details>`)}
-      <button type="button" class="link-btn inline" data-reset-background>Reset custom colors</button>
+        <div class="background-color-controls">${colors.map(([attribute, key, label, fallback]) => html`<label class="color-pick"><input type="color"${raw(' data-' + attribute)} aria-label="${title === 'Bottom navigation' ? 'Bottom navigation ' + label.toLowerCase() : label === 'Input fields' ? 'Input fields and set controls' : label === 'Workout badges' ? 'Workout letter badges' : label}" value="${state.settings[key] || fallback}"><span>${label}</span><code class="color-hex" aria-hidden="true">${(state.settings[key] || fallback).toUpperCase()}</code></label>`)} </div></details>`)}
+      <button type="button" class="btn btn-soft btn-sm reset-colors" data-reset-background>Reset custom colors</button>
     </div>
-    </div>
+    </section>
   </section>`;
 }
 
@@ -335,6 +337,7 @@ function backupCard() {
   const switched = !!readText(KEYS.switchBackup);
   return html`<section class="card" data-key="backup">
     <h2>Backup</h2>
+    ${account.user && account.ready ? html`<button type="button" class="row row-btn" data-sync-schedule><span>${icons.calendar} Sync schedule &amp; calendar</span> ${icons.chevron}</button>` : ''}
     <div class="btn-row">
       <button type="button" class="btn btn-soft" data-backup-file>${icons.download} Save file</button>
       <button type="button" class="btn btn-soft" data-backup-copy>${icons.copy} Copy</button>
@@ -368,6 +371,8 @@ export function renderSettings() {
     <header class="top editor-top" data-view="settings"><button type="button" class="icon-btn" data-settings-back aria-label="Back">${icons.back}</button>
       <div class="grow"><h1 class="h1-sm">Settings</h1></div></header>
     <div data-key="account-${account.user ? 'in' : 'out'}">${accountCard()}</div>
+    ${account.user && isAppOwner() ? html`<section class="settings-destinations" aria-labelledby="owner-title" data-key="owner-tools"><h2 id="owner-title">Owner</h2>
+      <button type="button" class="row row-btn" data-owner-tools><span>${icons.users} Manage members</span> ${icons.chevron}</button></section>` : ''}
     <section class="settings-destinations" aria-labelledby="customization-title"><h2 id="customization-title">Customization</h2>
       <button type="button" class="row row-btn" data-customize="appearance"><span>${icons.settings} Customize appearance</span> ${icons.chevron}</button>
       <button type="button" class="row row-btn" data-customize="calendar"><span>${icons.calendar} Calendar &amp; this week</span> ${icons.chevron}</button>
@@ -375,9 +380,12 @@ export function renderSettings() {
     ${trainingCard()}
     ${account.user ? exerciseLeaderboardsCard() : ''}
     ${backupCard()}
+    ${account.user ? html`<section class="card share-meals-card update-alerts-card" data-key="update-alerts"><label class="toggle"><input type="checkbox" data-update-alerts${updateAlertsOn() ? raw(' checked') : ''}><span>Notifications</span></label><p class="muted small">${updateAlertsSupport().supported ? 'New versions of the app, and when friends plan to train.' : updateAlertsSupport().hint}</p></section>` : ''}
+    ${account.user ? html`<section class="card share-meals-card" data-key="public-profile"><label class="toggle"><input type="checkbox" data-public-profile${account.profile?.public_profile !== false ? raw(' checked') : ''}><span>Public profile</span></label><p class="muted small">${account.profile?.public_profile !== false ? 'Everyone in the app can see your stats, workouts, calendar and shared meals.' : 'Only your friends can see your stats, workouts, calendar and shared meals.'}</p></section>` : ''}
     ${foodBackupControls()}
     <div class="notice update-notice" data-key="update"><div class="update-row"><span class="update-version" aria-label="Current version ${APP_VERSION}">v${APP_VERSION}</span>${androidUpdateLink() ? html`<a class="btn btn-primary btn-sm" data-apply-android-update href="${androidUpdateLink().url}" target="_blank" rel="noopener">${androidUpdateLink().title}</a>` : html`<button type="button" class="btn btn-primary btn-sm" data-apply-update${busyAttr(applyingUpdate)}>${applyingUpdate ? 'Working…' : updateOffer()?.action || 'Install latest update'}</button>`}</div></div>
-    <button type="button" class="btn btn-soft btn-block" data-patch-notes data-key="patch-notes">Patch notes ${icons.chevron}</button>`);
+    <button type="button" class="btn btn-soft btn-block" data-patch-notes data-key="patch-notes">Patch notes ${icons.chevron}</button>
+    <button type="button" class="btn btn-ghost btn-block" data-show-tutorial data-key="tutorial">Show the app tour</button>`);
   // Color dots as they are shown in this theme (set through the CSS object model; inline styles are blocked).
   const shown = currentTheme().shown;
   $('page-settings').querySelectorAll('[data-swatch]').forEach((el) => { el.style.setProperty('background', themeColors({ preset: el.dataset.swatch }, shown).accent); });
@@ -544,6 +552,36 @@ export function initSettings() {
     applyTheme();
   });
   on(page, 'click', '[data-patch-notes]', showPatchNotes);
+  on(page, 'click', '[data-show-tutorial]', () => openTutorial());
+  on(page, 'change', '[data-update-alerts]', async (event, input) => {
+    const on = input.checked;
+    const pending = setUpdateAlerts(on); // starts the permission prompt straight from the tap
+    input.disabled = true;
+    const problem = await pending;
+    input.disabled = false;
+    if (problem) { input.checked = !on; toast(problem, { tone: 'error' }); return; }
+    toast(on ? 'Notifications are on.' : 'Notifications are off.');
+  });
+  on(page, 'change', '[data-public-profile]', async (event, input) => {
+    const on = input.checked;
+    input.disabled = true;
+    const problem = await setPublicProfile(on);
+    input.disabled = false;
+    if (problem) { input.checked = !on; toast(problem, { tone: 'error' }); return; }
+    toast(on ? 'Your profile is public.' : 'Only friends can see your profile now.');
+  });
+  // Tell each account once that profiles and meals became public (6 Dec 2026), with the way back.
+  // Accounts made after the change start public and never saw it any other way, so they skip this.
+  listen('gym:account', () => {
+    const uid = account.user?.id;
+    if (!uid || !account.ready || !account.profile || readText('publicProfileNotice:' + uid)) return;
+    if (!(Date.parse(account.user.created_at) < Date.parse('2026-12-06T12:00:00Z'))) return;
+    write('publicProfileNotice:' + uid, '1');
+    void openSheet({ title: 'Profiles are public now', body: html`<p>Everyone in the app can now see your stats, workouts, calendar and the meals you log. Friends still see your gym dates and online status.</p><p class="muted small">To keep it to friends only, turn off Public profile in Settings.</p>`,
+      actions: [{ label: 'Open Settings', tone: 'ghost', value: 'settings' }, { label: 'OK', tone: 'primary', value: true }] })
+      .then(choice => { if (choice === 'settings') openSettings(); });
+  });
+  on(page, 'click', '[data-owner-tools]', () => { void openOwnerTools(); });
   on(page, 'click', '[data-account-settings]', openAccountSettings);
   on(page, 'click', '[data-edit-names]', editNames);
   const useTheme = appearance => { if (applyAppearance(state.settings, appearance)) { saveSettings(); applyTheme(); renderSettings(); } };
@@ -712,7 +750,11 @@ export function initSettings() {
     applyTheme();
     renderSettings();
   };
-  on(page, 'input', 'input[type="color"]', (e, input) => previewColor(input));
+  on(page, 'input', 'input[type="color"]', (e, input) => {
+    previewColor(input);
+    const hex = input.closest('.color-pick')?.querySelector('.color-hex');
+    if (hex && /^#[0-9a-f]{6}$/i.test(input.value)) hex.textContent = input.value.toUpperCase();
+  });
   on(page, 'focusout', 'input[type="color"]', () => page.querySelector('.preview-screen')?.removeAttribute('style'));
   on(page, 'change', '[data-training-pref]', (_, input) => {
     state.settings[input.dataset.trainingPref] = input.checked;
@@ -817,6 +859,18 @@ export function initSettings() {
     toast(r || 'Your account was deleted.', { tone: r ? 'error' : 'default' });
   });
   // Busy while it works (a second tap must not start a second download).
+  // Retries the cloud sync of the weekly schedule and calendar (moved here from Plan).
+  on(page, 'click', '[data-sync-schedule]', async (event, button) => {
+    const owner = account.user?.id;
+    button.disabled = true;
+    try {
+      const synced = await refreshCalendarData({ force: true });
+      if (owner !== account.user?.id) return;
+      toast(synced ? 'Schedule and calendar synced.' : account.status || 'Could not sync. Try again.', { tone: synced ? undefined : 'error' });
+    } finally {
+      button.disabled = false;
+    }
+  });
   on(page, 'click', '[data-apply-update]', async () => {
     applyingUpdate = true;
     renderSettings();
@@ -843,6 +897,7 @@ export function initSettings() {
   });
 
   listen('gym:account', () => {
+    if (account.ready) void loadOwnerRole().then(() => { if (currentPage() === 'settings') renderSettings(); }).catch(() => {});
     if (currentPage() === 'settings' && account.ready) loadProfilePictures([]);
     if (currentPage() === 'settings' && account.ready) loadProfileBanners([]);
     if (currentPage() === 'settings') renderSettings();

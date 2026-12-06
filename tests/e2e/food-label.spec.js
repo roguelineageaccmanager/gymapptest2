@@ -52,12 +52,15 @@ test('retrying a barcode lookup after rate limiting preserves the manual draft',
   await page.getByRole('button',{name:'Barcode',exact:true}).click();
   const scanner=page.getByRole('dialog',{name:'Scan barcode',exact:true});
   await scanner.locator('[name=food]').fill('Private food');
+  await scanner.locator('[name=kcal]').fill('97');
   await scanner.locator('[data-food-query]').fill('036000291452');
   await scanner.locator('[data-barcode]').click();
   await expect(scanner.locator('[data-food-source]')).toContainText('Too many');
   await scanner.locator('[data-barcode]').click();
-  await expect(scanner.locator('[data-food-source]')).toContainText('Unknown product');
+  await expect(scanner.locator('[data-food-source]')).toContainText('isn’t in Open Food Facts yet');
   await expect(scanner.locator('[name=food]')).toHaveValue('Private food');
+  await expect(scanner.locator('[name=kcal]')).toHaveValue('97');
+  await expect(scanner.locator('[data-barcode-label]')).toHaveCount(1);
 });
 
 test('BLS and recipe portions survive a reload with their nutrient snapshots',async({page})=>{

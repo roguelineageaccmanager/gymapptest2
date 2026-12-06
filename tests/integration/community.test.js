@@ -40,6 +40,7 @@ it('signed-in strangers share public themes/chat without access to private train
     expect((await a.client.from('profile_pictures').insert({ user_id: a.id, image_data: 'data:image/jpeg;base64,YQ==' })).error).toBeNull();
     const members = await b.client.rpc('community_members', { member_ids: [a.id] });
     expect(members.error).toBeNull(); expect(members.data[0]).toMatchObject({ user_id: a.id, username: a.username, image_data: 'data:image/jpeg;base64,YQ==' });
+    expect((await a.client.from('profiles').update({ public_profile: false }).eq('id', a.id)).error).toBeNull();
     expect((await b.client.from('profile_pictures').select('*').eq('user_id', a.id)).data).toEqual([]);
     expect((await anonClient().rpc('community_chat_v4')).error).not.toBeNull();
     expect((await anonClient().rpc('community_members', { member_ids: [a.id] })).error).not.toBeNull();

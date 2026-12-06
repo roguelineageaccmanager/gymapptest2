@@ -151,8 +151,13 @@ test('flat page headers leave room for a pinned update banner', async ({ page })
   const banner = page.locator('#updateBanner');
   const editor = page.locator('.page.active .editor-top');
   await banner.evaluate(node => { node.hidden = false; });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(async () => {
+    const [pill, header] = await Promise.all([banner.boundingBox(), editor.boundingBox()]);
+    return header.y - (pill.y + pill.height);
+  }).toBeGreaterThanOrEqual(8);
   await page.evaluate(() => window.scrollTo(0, 240));
-  await expect(banner).toHaveCSS('position', 'sticky');
+  await expect(banner).toHaveCSS('position', 'fixed');
   await expect(editor).toHaveCSS('position', 'relative');
   await expect(editor).toHaveCSS('border-radius', '0px');
   await expect.poll(async () => (await editor.boundingBox()).y).toBeLessThan(0);
@@ -243,8 +248,9 @@ test('glass surfaces can be enabled and disabled independently of the bottom bar
   await open(page);
   await page.locator('#page-today [data-open-settings]').click();
   await page.getByRole('button', {name: 'Customize appearance'}).click();
-  const card = page.locator('[data-key="appearance"]');
-  const toggle = card.getByRole('checkbox', { name: 'Glass surfaces' });
+  // The sections sit straight on the page now, so the preview card shows the surface style.
+  const card = page.locator('[data-key="appearance"] .appearance-preview').first();
+  const toggle = page.locator('[data-key="appearance"]').getByRole('checkbox', { name: 'Glass surfaces' });
   await expect(toggle).not.toBeChecked();
   const solid = await card.evaluate(el => getComputedStyle(el).backgroundColor);
   await toggle.check();
@@ -257,7 +263,7 @@ test('glass surfaces can be enabled and disabled independently of the bottom bar
   await expect(toggle).toBeChecked();
   await toggle.uncheck();
   await expect(page.locator('html')).not.toHaveAttribute('data-glass-surfaces', '');
-  const clear = card.getByRole('checkbox', { name: 'Clear interface backgrounds' });
+  const clear = page.locator('[data-key="appearance"]').getByRole('checkbox', { name: 'Clear interface backgrounds' });
   await expect(clear).toBeChecked();
   await expect(card).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await clear.uncheck();

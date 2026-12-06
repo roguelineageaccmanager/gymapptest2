@@ -33,7 +33,21 @@ export async function installLatestUpdate() {
 // Found in the background it waits behind an Undo or an error; asked for, it answers at once.
 const announceOffer = () => {
   const banner = $('updateBanner');
-  if (banner) { banner.hidden = false; banner.onclick = () => emit('gym:open-update'); }
+  if (!banner) return;
+  banner.hidden = false;
+  // Tapping the pill installs the update right away; Settings still lists it.
+  banner.onclick = async () => {
+    if (banner.dataset.busy) return;
+    if (!offer) { emit('gym:open-update'); return; }
+    banner.dataset.busy = '1';
+    const text = banner.querySelector('.update-text');
+    const sub = banner.querySelector('.update-sub');
+    if (text) text.textContent = 'Updating…';
+    if (sub) sub.textContent = 'The app restarts when it’s ready';
+    try { await offer.apply(); }
+    catch { toast('Could not install the update. Try again from Settings.'); }
+    finally { setTimeout(() => { delete banner.dataset.busy; if (text) text.textContent = 'New update available'; if (sub) sub.textContent = 'Tap to install · takes a few seconds'; }, 8000); }
+  };
 };
 function offerUpdate(title, action, onTap, manual = false, show = toast) {
   const first = !offer;
@@ -72,7 +86,8 @@ async function applyWebUpdate() {
   const reg = await navigator.serviceWorker?.getRegistration().catch(() => null);
   if (!reg) { location.reload(); return; }
   await reg.update().catch(() => {});
-  const sw = reg.waiting || reg.installing;
+  // Prefer a newer copy still downloading over an older one already waiting.
+  const sw = reg.installing || reg.waiting;
   if (!sw) { location.reload(); return; }
   const activate = () => sw.postMessage('skip-waiting');
   if (sw.state === 'installed') activate();

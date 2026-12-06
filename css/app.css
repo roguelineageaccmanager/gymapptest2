@@ -508,7 +508,7 @@ textarea.input { resize: vertical; min-height: 64px; }
 .hero-meta { color: var(--muted) !important; margin: 0 0 12px !important; font-size: 15px; }
 .hero-card.done .eyebrow { color: var(--accent-text); }
 .hero-card.rest { padding: 0; overflow: hidden; background: var(--surface); border-color: var(--line); }
-.hero-card.rest .rest-img { display: block; width: 100%; height: clamp(160px, 48vw, 240px); object-fit: fill; }
+.hero-card.rest .rest-img { display: block; width: 100%; height: clamp(160px, 48vw, 240px); object-fit: cover; }
 .rest-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; }
 .hero-card.rest .rest-footer h2 { font-size: clamp(24px, 7vw, 32px); margin: 0; }
 .train-anyway { flex: none; min-height: 34px; padding: 0 11px; border-radius: 10px; font-size: 12px; background: var(--control-bg, var(--surface)); border-color: var(--line); color: var(--button-text, var(--control-ink, var(--text))); }
@@ -1814,7 +1814,7 @@ body.account-settings-open #activeBar { bottom: calc(12px + var(--safe-b)); }
     .card, .session-footer, .rest-bar, .toast,
     .segmented, .section-tabs, .progress-post, .ex-card, .ex-edit,
     .strength-lift-list, .muscle-rank-body, .release-notes, .body-explorer-region,
-    .appearance-preview, .announcement-empty, .active-btn, .install-banner,
+    .appearance-preview, .active-btn, .install-banner,
     .cal-cell:where(:not(.empty, .rest, .logged))
   ) {
     background-color: var(--glass-surface);
@@ -2451,3 +2451,768 @@ html:root .confirmation-sheet .sheet-actions .btn-primary { background: var(--se
 .keyboard-open :is(input,textarea,select):focus { font-size:max(16px,1em); }
 .keyboard-open .sheet-actions,.keyboard-open .session-dock,.keyboard-open .chat-compose { flex-shrink:0; }
 .keyboard-open .sheet-actions .btn { min-height:44px; }
+
+/* Customize appearance: each part is its own panel, and every color is a
+   full-width row (name left, code and swatch right) like the rest of Settings. */
+[data-key="appearance"] { display: grid; gap: 14px; --divider: color-mix(in srgb, var(--text) 12%, transparent); }
+/* The sections are ordinary cards (same background, border and theme rules as the rest
+   of the app); the outer wrapper no longer draws a card of its own. */
+.card[data-key="appearance"] { background: none; border: 0; padding: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+[data-key="appearance"] > .theme-section { gap: 10px; margin: 0; padding: 16px; }
+[data-key="appearance"] > .theme-section > h3 { font-size: 16px; letter-spacing: -.01em; }
+[data-key="appearance"] .toggle { justify-content: space-between; flex-direction: row-reverse; min-height: 44px; font-size: 14px; font-weight: 600; line-height: 1.3; }
+[data-key="appearance"] .toggle > span { flex: 1; }
+[data-key="appearance"] .theme-section > .hint { margin: -6px 0 0; font-size: 12px; }
+[data-key="appearance"] .wallpaper-palette,
+[data-key="appearance"] .background-color-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+[data-key="appearance"] .customize-colors { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+[data-key="appearance"] .color-pick {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  min-height: 52px; margin: 0; padding: 6px 0; font-size: 14px; font-weight: 600;
+  border-top: 1px solid var(--divider);
+}
+[data-key="appearance"] .wallpaper-palette > :first-child,
+[data-key="appearance"] .background-color-controls > .color-pick:first-child { border-top: 0; }
+[data-key="appearance"] .wallpaper-palette > .toggle { border-top: 1px solid var(--divider); }
+[data-key="appearance"] .color-pick > span { flex: 1; min-width: 0; order: 0; }
+[data-key="appearance"] .color-pick > .color-hex { order: 1; }
+[data-key="appearance"] .color-pick > input { order: 2; flex: none; }
+[data-key="appearance"] .color-pick input { width: 34px; height: 34px; padding: 0; border-radius: 10px; border: 1px solid var(--line-strong); box-shadow: inset 0 0 0 2px var(--surface); }
+[data-key="appearance"] .color-pick input::-webkit-color-swatch-wrapper,
+[data-key="appearance"] .color-pick input::-webkit-color-swatch,
+[data-key="appearance"] .color-pick input::-moz-color-swatch { border-radius: 9px; }
+[data-key="appearance"] .color-hex { color: var(--muted); font: 500 12px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .02em; }
+[data-key="appearance"] .color-pick:focus-within input { outline: 2px solid var(--accent); outline-offset: 2px; }
+[data-key="appearance"] .color-group { border-top: 1px solid var(--divider); }
+[data-key="appearance"] .customize-colors > .color-group:first-child { border-top: 0; }
+[data-key="appearance"] .color-group > summary { min-height: 50px; padding: 10px 0; font-size: 15px; }
+[data-key="appearance"] .color-group > .background-color-controls { padding: 0 0 8px 12px; border-left: 2px solid var(--divider); margin-bottom: 10px; }
+[data-key="appearance"] .reset-colors { justify-self: start; margin-top: 10px; color: var(--accent-text); }
+[data-key="appearance"] .accent-options { margin: 4px 0 0; border-top: 1px solid var(--divider); }
+[data-key="appearance"] .accent-options > summary { display: flex; justify-content: space-between; align-items: center; list-style: none; font-size: 15px; }
+[data-key="appearance"] .accent-options > summary::-webkit-details-marker { display: none; }
+[data-key="appearance"] .accent-options > summary::after { content: "+"; color: var(--muted); font-size: 20px; font-weight: 400; }
+[data-key="appearance"] .accent-options[open] > summary::after { content: "\2212"; }
+[data-key="appearance"] .nav-opacity-control { margin: 0; }
+
+/* Sub-page titles sit next to the Back button on the left, not pushed to the right edge. */
+.editor-top { justify-content: flex-start; }
+.editor-top h1 { flex: 1 1 auto; min-width: 0; text-align: left; }
+
+/* Exercise library: calmer list, pill actions, snapping favorites row. */
+.add-ex .library-head h2 { font-size: 18px; letter-spacing: -.01em; }
+.add-ex .library-results-head { justify-content: flex-end; padding: 0 2px 6px; }
+.add-ex .library-recent h3, .add-ex .library-all { margin: 14px 2px 8px; font-size: 12px; font-weight: 700; letter-spacing: .02em; color: var(--muted); }
+.add-ex .library-recent h3:first-child { margin-top: 4px; }
+.library-shortcuts { gap: 8px; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 0 2px 6px; }
+.library-shortcuts::-webkit-scrollbar { display: none; }
+.library-shortcuts .pick { flex: 0 0 min(72%, 240px); max-width: none; scroll-snap-align: start; }
+.add-ex .catalog-pick { margin-bottom: 6px; }
+.add-ex .pick { min-height: 58px; padding: 10px 10px 10px 14px; }
+.add-ex .pick .row-main { min-width: 0; }
+.add-ex .pick .row-main b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.add-ex .pick .row-main small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 3px; }
+.add-ex .pick-tag, .add-ex .catalog-pick .pick-tag {
+  flex: none; min-width: 0; padding: 7px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+  background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent-text);
+}
+.add-ex .pick.added .pick-tag { background: transparent; color: var(--muted); }
+
+/* Food sheet: even spacing between fields, and the favorite switch on its own row. */
+.food-sheet .sheet-body { display: grid; gap: 14px; align-content: start; }
+.food-sheet .sheet-body > * { margin-block: 0; }
+.food-sheet .sheet-body > .field { margin: 0; }
+.food-sheet .food-favorite-toggle { min-height: 44px; padding: 4px 2px; }
+.food-sheet .food-favorite-toggle span { font-size: 14px; font-weight: 600; color: var(--text); }
+.food-sheet .form-error:empty { display: none; }
+
+/* While typing in a sheet it keeps its normal size and distance from the edges
+   instead of shrinking to the space above the keyboard; the form scrolls instead. */
+/* Only the long food form does this; short dialogs move above the keyboard so their button stays visible. */
+.keyboard-open .sheet-backdrop:has(.food-sheet) { height: var(--full-height, 100dvh); padding-block: max(14px, var(--safe-t), var(--safe-b)); align-items: center; }
+.keyboard-open .sheet-backdrop .food-sheet { max-height: min(88dvh, calc(var(--full-height, 100dvh) - 28px)); }
+.keyboard-open .sheet-backdrop .food-sheet .sheet-body { padding-bottom: calc(var(--keyboard-height, 0px) + 12px); }
+
+/* Sliders: thick rounded track that fills with the selected color, and a large thumb. */
+input[type=range] {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 32px; margin: 0; background: transparent; cursor: pointer;
+  --track: color-mix(in srgb, var(--text) 14%, transparent);
+  --fill-color: var(--selected-bg, var(--accent));
+}
+input[type=range]:disabled { opacity: .45; cursor: default; }
+input[type=range]::-webkit-slider-runnable-track {
+  height: 10px; border-radius: 999px;
+  background: linear-gradient(to right, var(--fill-color) 0 var(--fill, 50%), var(--track) var(--fill, 50%) 100%);
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 26px; height: 26px; margin-top: -8px; border-radius: 50%;
+  background: var(--surface); border: 3px solid var(--fill-color); box-shadow: 0 2px 8px #0006;
+  transition: transform .12s var(--ease);
+}
+input[type=range]:active::-webkit-slider-thumb { transform: scale(1.12); }
+input[type=range]::-moz-range-track { height: 10px; border-radius: 999px; background: var(--track); }
+input[type=range]::-moz-range-progress { height: 10px; border-radius: 999px; background: var(--fill-color); }
+input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--surface); border: 3px solid var(--fill-color); box-shadow: 0 2px 8px #0006; }
+input[type=range]:focus-visible { outline: none; }
+input[type=range]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--accent); outline-offset: 3px; }
+.nav-opacity-control { display: grid; gap: 8px; }
+.nav-opacity-control > span { align-items: baseline; font-size: 14px; font-weight: 600; color: var(--text); }
+.nav-opacity-control output { font-size: 13px; font-weight: 700; color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.nav-opacity-control input { min-height: 32px; }
+
+/* Color picker popup */
+.color-picker-sheet .sheet-body { display: grid; gap: 14px; padding-bottom: 4px; }
+.cp-top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: end; }
+.cp-compare { display: flex; width: 96px; height: 52px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line-strong); }
+.cp-compare span { flex: 1; }
+.cp-hex { display: grid; gap: 6px; margin: 0; }
+.cp-hex > span { font-size: 12px; font-weight: 600; color: var(--muted); }
+.cp-hex .input { min-height: 52px; font: 600 16px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .04em; text-transform: uppercase; }
+.cp-area {
+  position: relative; height: min(52vw, 220px); border-radius: 16px; cursor: crosshair; touch-action: none;
+  background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, var(--cp-hue, red));
+  border: 1px solid var(--line-strong);
+}
+.cp-area:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.cp-area-dot { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px #0008, 0 3px 10px #0007; pointer-events: none; }
+.cp-hue-label { display: block; margin: 0; }
+input[type=range].cp-hue { --fill-color: transparent; }
+input[type=range].cp-hue::-webkit-slider-runnable-track { height: 14px; background: linear-gradient(to right, #f00, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00); }
+input[type=range].cp-hue::-moz-range-track { height: 14px; background: linear-gradient(to right, #f00, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00); }
+input[type=range].cp-hue::-moz-range-progress { background: transparent; }
+input[type=range].cp-hue::-webkit-slider-thumb { margin-top: -6px; border-color: #fff; background: transparent; box-shadow: 0 0 0 1px #0008, 0 2px 8px #0006; }
+.cp-title { margin: 0; font-size: 12px; font-weight: 700; color: var(--muted); }
+.cp-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 8px; }
+.cp-swatch { aspect-ratio: 1; min-height: 36px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--text) 20%, transparent); cursor: pointer; padding: 0; }
+.cp-swatch[aria-pressed="true"] { outline: 2px solid var(--text); outline-offset: 2px; }
+/* Nutrient boxes line up even when a label wraps onto two lines. */
+.food-sheet .diet-nutrients { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: end; }
+.food-sheet .diet-nutrients .field { margin: 0; display: grid; grid-template-rows: 1fr auto; align-items: end; gap: 6px; }
+.food-sheet .diet-food-fields { display: grid; gap: 12px; }
+.food-sheet .diet-food-fields > .field { margin: 0; }
+
+/* Owner tools */
+.owner-tools-sheet .sheet-body { display: grid; gap: 12px; align-content: start; }
+.owner-list { display: grid; gap: 8px; }
+.owner-member { display: grid; gap: 8px; padding: 12px; border-radius: var(--r-md); background: var(--control-bg, var(--surface-2)); }
+.owner-member .row-main b { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; }
+.owner-member .row-main small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
+.owner-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.owner-badge { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent-text); }
+.owner-badge.banned { background: color-mix(in srgb, #ef4444 22%, transparent); color: #f87171; }
+
+/* Compact Meals page: meals as tight cards with a row of small actions. */
+#diet-panel [data-meal] { padding: 12px 14px; margin-bottom: 8px; }
+#diet-panel [data-meal] .card-head { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 8px; }
+#diet-panel [data-meal] .card-head h2 { margin: 0; font-size: 16px; }
+#diet-panel [data-meal] .card-head small { font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+#diet-panel [data-meal] .row-btn { min-height: 44px; padding: 6px 2px; }
+#diet-panel [data-meal] .row-btn + .btn, #diet-panel [data-meal] .row-btn:last-of-type { margin-bottom: 6px; }
+#diet-panel [data-meal] > .btn { min-height: 36px; padding: 6px 12px; font-size: 13px; border-radius: 999px; margin: 0 6px 0 0; }
+#diet-panel .diet-energy { padding: 12px 14px; }
+
+/* Compact food sheet: smaller fields and tighter spacing so more fits above the keyboard. */
+.food-sheet .sheet-body { gap: 10px; }
+.food-sheet .diet-food-fields { gap: 10px; }
+.food-sheet .diet-food-fields > legend { margin-bottom: 0; }
+.food-sheet .field > span { font-size: 12px; }
+.food-sheet .input, .food-sheet .choice-trigger { min-height: 44px; height: 44px; padding-block: 8px; font-size: 16px; border-radius: 12px; }
+.food-sheet .diet-nutrients { gap: 10px; }
+.food-sheet .diet-nutrients .field { gap: 4px; }
+.food-sheet .food-favorite-toggle { min-height: 40px; padding: 0 2px; }
+.food-sheet .sheet-actions { padding-top: 10px; }
+.food-sheet .sheet-actions .btn { min-height: 46px; }
+.food-sheet .food-methods { gap: 8px; }
+.diet-nutrients-basis { grid-column: 1 / -1; margin: 2px 0 -4px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.food-sheet .sheet-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.food-sheet .diet-food-fields > legend { font-size: 12px; }
+
+/* Customize appearance blends into the page: faint panels, see-through tiles and
+   buttons, and no white divider lines (spacing separates the rows instead). */
+:root:not([data-no-backgrounds]):not([data-glass-surfaces]) [data-key="appearance"] > .theme-section {
+  background: color-mix(in srgb, var(--surface) 38%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text) 5%, transparent);
+  box-shadow: none;
+}
+[data-key="appearance"] :is(.theme-tile, [data-save-theme]) {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  border-color: transparent; box-shadow: none; color: var(--text);
+}
+[data-key="appearance"] .theme-tile[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent);
+}
+[data-key="appearance"] :is(.color-pick, .wallpaper-palette > .toggle, .color-group, .accent-options) { border-top: 0; }
+[data-key="appearance"] .color-group > .background-color-controls { border-left: 0; padding-left: 10px; }
+/* The empty part of every slider is a faint tint of its fill, not a white bar. */
+input[type=range] { --track: color-mix(in srgb, var(--fill-color) 22%, transparent); }
+
+/* Meals: the calorie dial is larger and sits against the left edge of the card. */
+#diet-panel .diet-energy { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 4px 12px; }
+#diet-panel .energy-total { justify-self: start; width: 100%; max-width: 215px; margin-left: -6px; }
+#diet-panel .energy-dial { max-width: none; margin: 0; }
+#diet-panel .energy-dial path { stroke-width: 9; }
+#diet-panel .dial-value strong { font-size: clamp(22px, 19cqw, 34px); }
+#diet-panel .dial-value small { font-size: 12px; }
+#diet-panel .energy-summary b { font-size: 14px; }
+/* Empty tracks are a faint tint of the accent instead of grey-white bars. */
+.diet-macros .macro-track, .water-log progress, .water-log progress::-webkit-progress-bar { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.dial-track { stroke: color-mix(in srgb, var(--accent) 18%, transparent); }
+
+/* Calendar: a trained day's edge shows the overall rank after that day, and a dot marks days with food logged. */
+.cal-food { position: absolute; bottom: 3px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--live, #34d399); }
+.cal-cell.ate .cal-tag { margin-bottom: 3px; }
+.legend .lg.ate { width: 7px; height: 7px; border-radius: 50%; background: var(--live, #34d399); border: 0; }
+.day-sheet .day-section-title { margin: 6px 0 2px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.day-rank { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+.day-rank i { width: 12px; height: 12px; border-radius: 4px; border: 2px solid var(--rank-color, var(--accent)); }
+.day-rank b { color: var(--rank-color, var(--text)); }
+.day-section { margin-top: 14px; }
+.day-section-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.day-section-head h3 { margin: 0; font-size: 13px; font-weight: 700; color: var(--muted); }
+.day-section-head small, .day-meal-head small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.day-meal { padding: 8px 0; }
+.day-meal + .day-meal { padding-top: 4px; }
+.day-meal-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; }
+.day-meal ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; }
+.day-meal li { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.day-meal li span { min-width: 0; overflow-wrap: anywhere; }
+.day-meal li small { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Update notice: a small floating pill like the toasts, centered under the top of the screen. */
+.update-banner {
+  width: max-content; max-width: min(420px, calc(100% - 2 * var(--float-gutter, 16px)));
+  min-height: 44px; margin: 0 auto 12px; padding: 6px 6px 6px 14px; gap: 10px;
+  border: 1px solid var(--line-strong); border-radius: 999px;
+  box-shadow: 0 8px 26px #0004; font-size: 14px; font-weight: 600;
+  animation: update-pop .32s var(--ease) both;
+}
+.update-banner .update-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.update-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent); }
+.update-chip { flex: none; padding: 7px 12px; border-radius: 999px; background: var(--accent); color: var(--accent-ink, #fff); font-size: 12px; font-weight: 700; }
+.update-banner:active { scale: .97; }
+@keyframes update-pop { from { opacity: 0; transform: translateY(-8px) scale(.96); } }
+@media (prefers-reduced-motion: reduce) { .update-banner { animation: none; } }
+/* Calendar rank: small emblem above the day number, "Gold 1" under it. */
+.rank-emblem.cal { width: 17px; height: 19px; margin-bottom: 1px; filter: none; }
+.rank-emblem.cal::after { display: none; }
+.cal-cell.ranked .cal-num { line-height: 1; }
+.day-rank { gap: 10px; margin-bottom: 10px; }
+.day-rank > span { display: grid; gap: 1px; font-size: 12px; }
+.day-rank > span b { font-size: 15px; }
+
+/* Today: richer workout card, weekly progress and quieter rest days. */
+.hero-card.workout-ready { display: grid; gap: 12px; padding: 18px; }
+.workout-ready .ready-head { min-width: 0; }
+.workout-ready .hero-title { font-size: clamp(26px, 7.5vw, 34px); margin: 4px 0 2px; }
+.workout-ready .ready-facts { margin: 0; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ready-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; border-radius: var(--r-md); background: color-mix(in srgb, var(--text) 4%, transparent); padding: 4px 12px; }
+.ready-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 8px 0; font-size: 14px; font-weight: 600; }
+.ready-list li + li { border-top: 1px solid color-mix(in srgb, var(--text) 6%, transparent); }
+.ready-list li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ready-list li small { flex: none; color: var(--muted); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ready-list .ready-more { color: var(--muted); font-size: 12px; justify-content: flex-start; }
+.workout-ready .ready-last { margin: -2px 0 0; font-size: 12px; color: var(--muted); }
+.workout-ready #startToday { min-height: 50px; font-size: 16px; gap: 6px; }
+.workout-ready #startToday .icon { width: 18px; height: 18px; }
+.up-row.rest { min-height: 40px; padding-block: 6px; opacity: .7; }
+.up-row.rest .up-name { font-size: 14px; }
+.up-row.rest .up-day b { font-size: 13px; }
+.fuel-card { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: -4px 0 16px; }
+.fuel-item { display: grid; gap: 4px; padding: 10px 12px; border: 0; border-radius: var(--r-md); background: var(--surface); color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+.fuel-label { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.fuel-value { font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fuel-value b { font-size: 17px; }
+.fuel-value small { font-size: 11px; color: var(--muted); }
+.fuel-item progress { appearance: none; -webkit-appearance: none; width: 100%; height: 4px; border: 0; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.fuel-item progress::-webkit-progress-bar { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.fuel-item progress::-webkit-progress-value { background: var(--accent); border-radius: 99px; }
+.fuel-item progress::-moz-progress-bar { background: var(--accent); border-radius: 99px; }
+.fuel-item:active { scale: .98; }
+/* Plan: rest days in the weekly schedule are quieter than workout days. */
+.plan-week .row-main b.muted { color: var(--dim, var(--muted)); font-weight: 600; }
+
+/* First-run tour */
+.tutorial-sheet .sheet-body { display: grid; gap: 16px; }
+.tour-track { min-height: 200px; touch-action: pan-y; }
+.tour-step { display: grid; justify-items: start; gap: 10px; }
+.tour-step[hidden] { display: none; }
+.tour-icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 18px; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent-text, var(--accent)); }
+.tour-icon .icon { width: 28px; height: 28px; }
+.tour-step h3 { margin: 4px 0 0; font-size: 22px; letter-spacing: -.01em; }
+.tour-step p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.45; }
+.tour-dots { display: flex; gap: 6px; }
+.tour-dots i { width: 7px; height: 7px; border-radius: 99px; background: color-mix(in srgb, var(--text) 18%, transparent); transition: width .2s var(--ease), background .2s; }
+.tour-dots i.on { width: 20px; background: var(--accent); }
+.tour-actions { display: grid; grid-template-columns: auto 1fr; gap: 10px; }
+.tour-actions .btn { min-height: 48px; }
+
+/* Today: evening check-in for water and checklist items. */
+.evening-card { margin: 0 0 14px; padding: 12px 14px; border-radius: var(--r-md); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); }
+.evening-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+.evening-head b { font-size: 14px; }
+.evening-head .link-btn { font-size: 12px; font-variant-numeric: tabular-nums; }
+.evening-card ul { list-style: none; margin: 0; padding: 0; }
+.evening-card li button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding: 4px 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.evening-card li + li { border-top: 1px solid color-mix(in srgb, var(--text) 8%, transparent); }
+.evening-card li .icon { width: 16px; height: 16px; color: var(--muted); flex: none; }
+
+/* Before a workout starts, "Start workout" is a filled accent button so it stands out from the exercises behind it. */
+#session .session-footer:has(#sessionCancel[hidden]) { background: color-mix(in srgb, var(--surface) 88%, transparent); box-shadow: 0 8px 26px #0005; }
+#session .session-footer:has(#sessionCancel[hidden]) #sessionMain { background: var(--selected-bg, var(--accent)); color: var(--selected-ink, var(--accent-ink, #fff)); }
+#page-today .hero-card.done .hero-rank { grid-column: 1; display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 700; color: var(--rank-color, var(--text)); }
+#page-today .hero-rank .rank-emblem.cal { width: 18px; height: 20px; margin: 0; }
+
+/* Calendar: rank emblem centered on the day's top edge, rank name under it, then the number and workout letters. */
+.cal-cell.ranked { overflow: visible; padding-top: 0; }
+.cal-cell.ranked .rank-emblem.cal { position: absolute; top: 0; left: 50%; width: 16px; height: 18px; margin: 0; transform: translate(-50%, -50%); z-index: 2; }
+.cal-grid:has(.ranked) { row-gap: 10px; }
+.cal-rank { font-size: 8px; font-weight: 800; line-height: 1; letter-spacing: 0; text-transform: uppercase; max-width: 100%; padding: 0 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--rank-color, inherit); }
+.cal-cell.ranked .cal-num { line-height: 1.05; }
+.cal-cell.logged .cal-workout-badge { line-height: 1.1; }
+
+/* Today: the week row and the Coming up list sit on cards like the rest of the screen. */
+#page-today .week:not(.week-boxes) { padding: 10px 6px; margin: 0 0 14px; border: 0; border-radius: var(--r-lg); background: var(--surface); }
+#page-today .up-weeks { margin-top: 4px; padding: 4px 12px; border-radius: var(--r-lg); background: var(--surface); }
+#page-today .up-weeks > section + section { border-top-color: color-mix(in srgb, var(--text) 8%, transparent); }
+#page-today > [data-more] { margin-top: 8px; }
+:root[data-no-backgrounds] #page-today :is(.week:not(.week-boxes), .up-weeks) { background: transparent; }
+
+/* "Glass bottom bar" gives the bar the full glass look (sheen and light edge) even without glass surfaces. */
+@media not (prefers-reduced-transparency: reduce) {
+  :root:not([data-nav-solid]) .bottom-nav, :root:not([data-nav-solid]) .preview-nav {
+    background-image: linear-gradient(135deg, color-mix(in srgb, var(--text) 14%, transparent), transparent 55%);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 18%, transparent), 0 8px 24px #0004;
+  }
+}
+/* Calendar emblem glows in its rank color. */
+.cal-cell.ranked .rank-emblem.cal { filter: drop-shadow(0 0 3px var(--rank-color)) drop-shadow(0 0 6px color-mix(in srgb, var(--rank-color) 60%, transparent)); }
+/* Rows in the food sheet keep their own height when the form is taller than the sheet
+   (a scroll box such as the search results would otherwise shrink to nothing). */
+.food-sheet .sheet-body { grid-auto-rows: max-content; align-content: start; }
+
+/* Profiles: the avatar stands off the banner with a ring, the name is larger,
+   and the numbers sit on small tiles instead of floating text. */
+.profile-hero-banner { box-shadow: inset 0 -40px 40px -24px color-mix(in srgb, var(--surface) 70%, transparent); }
+.profile-identity { margin: -26px 12px 16px; }
+.profile-identity .avatar { width: 72px; height: 72px; box-shadow: 0 0 0 4px var(--surface), 0 6px 18px #0005; }
+.profile-identity h3 { margin: 28px 0 0; font-size: 22px; letter-spacing: -.01em; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.member-profile .profile-stats { gap: 8px; margin-top: 12px; }
+.member-profile .profile-stats dd { margin-top: 4px; font-size: 18px; font-variant-numeric: tabular-nums; }
+.profile-overall-rank { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: var(--r-md); background: color-mix(in srgb, var(--rank-color, var(--accent)) 12%, transparent); }
+
+/* Calendar rank: name sits right under the emblem; the glow grows from division 4
+   (soft) to division 1 (bright), and tiers without divisions glow fully. */
+.cal-cell.ranked { justify-content: flex-start; padding-top: 10px; gap: 0; }
+.cal-cell.ranked .rank-emblem.cal { transform: translate(-50%, -55%); }
+.cal-cell.ranked .cal-rank { margin: 0 0 2px; }
+.cal-cell.ranked[data-rank-step="4"] .rank-emblem.cal { filter: drop-shadow(0 0 2px color-mix(in srgb, var(--rank-color) 40%, transparent)); }
+.cal-cell.ranked[data-rank-step="3"] .rank-emblem.cal { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--rank-color) 60%, transparent)); }
+.cal-cell.ranked[data-rank-step="2"] .rank-emblem.cal { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--rank-color) 80%, transparent)) drop-shadow(0 0 6px color-mix(in srgb, var(--rank-color) 35%, transparent)); }
+.cal-cell.ranked:is([data-rank-step="1"], [data-rank-step="0"]) .rank-emblem.cal { filter: drop-shadow(0 0 3px var(--rank-color)) drop-shadow(0 0 8px color-mix(in srgb, var(--rank-color) 70%, transparent)); }
+.cal-cell.ranked[data-rank-step="4"] { background: color-mix(in srgb, var(--rank-color) 6%, var(--surface)); }
+.cal-cell.ranked[data-rank-step="3"] { background: color-mix(in srgb, var(--rank-color) 10%, var(--surface)); }
+.cal-cell.ranked[data-rank-step="2"] { background: color-mix(in srgb, var(--rank-color) 15%, var(--surface)); }
+.cal-cell.ranked:is([data-rank-step="1"], [data-rank-step="0"]) { background: color-mix(in srgb, var(--rank-color) 21%, var(--surface)); }
+.seg-tabs > .segmented { margin: 4px 0 12px; }
+.cal-cell.ranked[data-rank-step] { color: var(--text); border-color: color-mix(in srgb, var(--rank-color) 30%, var(--line)); }
+.cal-time { font-size: 8.5px; font-weight: 700; line-height: 1; opacity: .75; font-variant-numeric: tabular-nums; }
+.friend-meals-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.friend-meals-nav .btn { min-width: 44px; font-size: 18px; }
+.share-meals-card p { margin: 6px 0 0; }
+.day-macros { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 2px 0 10px; font-size: 12px; color: var(--muted); }
+.day-macros b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* Plan: a small "!" dot next to anything that still needs a choice, and a dot on the Plan tab. */
+.attn-pop { flex: none; align-self: center; display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: 6px; border-radius: 50%;
+  background: var(--accent); color: var(--accent-ink, #fff); font-size: 11px; font-weight: 900; line-height: 1;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); animation: attn-pop .5s var(--ease) both; }
+@keyframes attn-pop { 0% { opacity: 0; transform: scale(.4); } 60% { transform: scale(1.15); } 100% { opacity: 1; transform: none; } }
+.attn-pop + .chev { margin-left: 8px; }
+.week-slot.unset b.muted { color: var(--accent-text, var(--accent)); opacity: 1; }
+.nav-btn.needs-attention { position: relative; }
+.nav-btn.needs-attention::after { content: ''; position: absolute; top: 5px; left: calc(50% + 7px); width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.nav-btn.needs-attention.active::after { background: var(--accent-ink, #fff); }
+@media (prefers-reduced-motion: reduce) { .attn-pop { animation: none; } }
+
+/* Exercise editor: the sets stepper is one even control (no darker middle block),
+   and "Track left/right" and "Warm-up" are matching full-size switches. */
+.plan-exercise-detail .stepper { background: var(--field-bg, var(--surface-2)); }
+.plan-exercise-detail .stepper button { background: transparent; color: var(--text); }
+.plan-exercise-detail .stepper button:active { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.plan-exercise-detail .stepper output { flex: 1; align-self: stretch; display: grid; place-items: center; font-size: 17px;
+  border-inline: 1px solid color-mix(in srgb, var(--text) 10%, transparent); background: transparent; }
+.plan-exercise-detail .exercise-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.plan-exercise-detail .exercise-options > :is(.side-toggle, .warmup-toggle) { box-sizing: border-box; display: flex; align-items: center; gap: 10px; height: 46px; min-height: 46px; margin: 0;
+  padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--field-bg, var(--surface-2)); box-shadow: none; }
+.plan-exercise-detail .exercise-options > :is(.side-toggle, .warmup-toggle) span { font-size: 14px !important; font-weight: 650; color: var(--text); }
+.plan-exercise-detail .exercise-options > :is(.side-toggle, .warmup-toggle) input { width: 38px; height: 22px; flex: none; }
+.plan-exercise-detail .exercise-options > :is(.side-toggle, .warmup-toggle) input::after { width: 16px; height: 16px; }
+.plan-exercise-detail .exercise-options > :is(.side-toggle, .warmup-toggle) input:checked::after { transform: translateX(16px); }
+.plan-exercise-detail .exercise-options > .exercise-execution { align-self: center; }
+
+/* All toasts share one design: the same rounded pill, height, icon and padding.
+   A toast with an action (Undo) only adds a small accent chip at the end. */
+html:root #toast { border-radius: 999px; min-height: 48px; padding: 6px 14px 6px 8px; gap: 10px; }
+#toast .toast-symbol { flex: 0 0 30px; height: 30px; border-radius: 50%; }
+#toast.has-action { padding-right: 6px; }
+#toast .toast-action { position: relative; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px;
+  background: var(--accent); color: var(--accent-ink, #fff); font-size: 13px; font-weight: 800; }
+#toast .toast-action::before { content: ''; position: absolute; inset: -4px -2px; } /* keeps a 44px tap area */
+
+/* With a mouse, the Favorites and recent row shows a thin scrollbar (and the wheel scrolls it). */
+@media (hover: hover) and (pointer: fine) {
+  .library-shortcuts { scroll-snap-type: none; padding-bottom: 10px; }
+  .library-shortcuts::-webkit-scrollbar { display: block; height: 6px; }
+  .library-shortcuts::-webkit-scrollbar-thumb { border-radius: 999px; background: color-mix(in srgb, var(--accent) 60%, transparent); }
+}
+
+/* Daily checklist: each item is a soft tile with a large round check that fills
+   with the accent color; done items are crossed out and the delete button is quieter. */
+.meal-check-row { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 4px 4px 4px 12px; border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--text) 5%, transparent); transition: background .2s; }
+.meal-check-row:has(input:checked) { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.meal-check-row label { flex: 1; display: flex; align-items: center; gap: 12px; min-height: 48px; cursor: pointer; }
+.meal-check-row input[type=checkbox] { appearance: none; -webkit-appearance: none; flex: none; width: 26px; height: 26px; margin: 0; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--text) 35%, transparent); background: transparent; display: grid; place-items: center; cursor: pointer;
+  transition: background .18s, border-color .18s, transform .18s var(--ease); }
+.meal-check-row input[type=checkbox]::after { content: ''; width: 7px; height: 12px; margin-top: -3px; border: solid var(--accent-ink, #fff); border-width: 0 3px 3px 0;
+  transform: rotate(45deg) scale(0); transition: transform .18s var(--ease); }
+.meal-check-row input[type=checkbox]:checked { background: var(--accent); border-color: var(--accent); }
+.meal-check-row input[type=checkbox]:checked::after { transform: rotate(45deg) scale(1); }
+.meal-check-row input[type=checkbox]:active { transform: scale(.9); }
+.meal-check-row input[type=checkbox]:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 2px; }
+.meal-check-row label span { font-size: 15px; font-weight: 600; transition: color .2s; }
+.meal-check-row input:checked + span { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--accent) 70%, transparent); }
+.meal-check-row .icon-btn { width: 40px; height: 40px; background: transparent; color: var(--muted); border: 0; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .meal-check-row input[type=checkbox], .meal-check-row input[type=checkbox]::after { transition: none; } }
+
+/* Guided first-run tour: dims the app, spotlights the real control, and shows a small coach card. */
+.coach { position: fixed; inset: 0; z-index: 200; opacity: 0; transition: opacity .2s ease; }
+.coach.open { opacity: 1; }
+.coach.closing { opacity: 0; }
+.coach-hole { position: fixed; left: var(--x, 50%); top: var(--y, 50%); width: var(--w, 0); height: var(--h, 0); border-radius: 18px;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, .72), 0 0 0 3px var(--accent), 0 0 24px 6px color-mix(in srgb, var(--accent) 45%, transparent);
+  transition: left .3s var(--ease), top .3s var(--ease), width .3s var(--ease), height .3s var(--ease); pointer-events: auto; animation: coach-pulse 1.8s ease-in-out infinite; }
+.coach.no-target .coach-hole { left: 50%; top: 50%; width: 0; height: 0; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .72); animation: none; }
+@keyframes coach-pulse { 50% { box-shadow: 0 0 0 9999px rgba(0, 0, 0, .72), 0 0 0 5px var(--accent), 0 0 34px 10px color-mix(in srgb, var(--accent) 55%, transparent); } }
+.coach-card { position: fixed; left: 50%; top: var(--top, 40%); width: min(340px, calc(100vw - 28px)); transform: translateX(-50%); padding: 16px 16px 12px;
+  border-radius: 22px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); box-shadow: 0 18px 50px #000a;
+  transition: top .3s var(--ease); }
+.coach.moving .coach-card { opacity: .0; }
+.coach-card::before { content: ''; position: absolute; left: calc(var(--arrow, 50vw) - 50vw + min(340px, 100vw - 28px) / 2 - 7px); width: 14px; height: 14px; background: inherit; border: inherit; transform: rotate(45deg); }
+.coach-card[data-side="below"]::before { top: -8px; border-right: 0; border-bottom: 0; }
+.coach-card[data-side="above"]::before { bottom: -8px; border-left: 0; border-top: 0; }
+.coach-card[data-side="center"]::before { display: none; }
+.coach-count { display: block; margin-bottom: 4px; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text, var(--accent)); }
+.coach-title { margin: 0 0 6px; font-size: 19px; }
+.coach-text { margin: 0 0 12px; font-size: 14px; line-height: 1.45; color: color-mix(in srgb, var(--text) 85%, transparent); }
+.coach-dots { display: flex; gap: 5px; margin-bottom: 12px; }
+.coach-dots i { width: 6px; height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--text) 25%, transparent); transition: width .25s var(--ease), background .25s; }
+.coach-dots i.on { width: 18px; background: var(--accent); }
+.coach-actions { display: flex; align-items: center; gap: 8px; }
+.coach-actions .btn-ghost { margin-right: auto; color: var(--muted); }
+.coach-actions .btn { min-height: 40px; }
+@media (prefers-reduced-motion: reduce) { .coach-hole { animation: none; transition: none; } .coach-card { transition: none; } }
+
+/* Toasts: one design. Every toast wears the same check badge (errors the same
+   badge in red) on a slightly frosted pill with a gentle pop-in. */
+html:root #toast { min-height: 56px; padding: 8px 18px 8px 10px; gap: 12px; font-size: 15px;
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--line-strong));
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  box-shadow: 0 10px 28px #0005; transform: translate(-50%, -8px) scale(.97); }
+html:root #toast.has-action { padding-right: 8px; }
+html:root #toast.show { transform: translate(-50%, 0) scale(1); transition: opacity .16s ease, transform .26s cubic-bezier(.2, 1.2, .4, 1); }
+#toast .toast-symbol, #toast[data-tone] .toast-symbol { flex: 0 0 34px; height: 34px; border-radius: 50%; font-size: 16px; font-weight: 900;
+  background: var(--accent); color: var(--accent-ink, #fff); box-shadow: none; }
+#toast .toast-symbol::before, #toast[data-tone] .toast-symbol::before { content: "◆"; }
+#toast[data-tone="error"] .toast-symbol { background: var(--danger); color: #fff; }
+#toast[data-tone="error"] .toast-symbol::before { content: "!"; }
+html:root #toast[data-tone="error"] { border-color: color-mix(in srgb, var(--danger) 35%, var(--line-strong)); background: color-mix(in srgb, var(--danger) 6%, var(--surface)); }
+#toast .toast-action { min-height: 40px; padding: 0 16px; font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { html:root #toast, html:root #toast.show { transform: translate(-50%, 0); } }
+/* Compact checklist: one grouped list with thin dividers instead of separate tiles. */
+.check-list { margin: 0 0 10px; border-radius: var(--r-md); overflow: hidden; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.check-list .meal-check-row { margin: 0; padding: 0 2px 0 10px; border-radius: 0; background: transparent; }
+.check-list .meal-check-row + .meal-check-row { border-top: 1px solid color-mix(in srgb, var(--text) 8%, transparent); }
+.check-list .meal-check-row:has(input:checked) { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.check-list .meal-check-row label { min-height: 44px; gap: 10px; }
+.check-list .meal-check-row input[type=checkbox] { width: 22px; height: 22px; }
+.check-list .meal-check-row input[type=checkbox]::after { width: 6px; height: 10px; border-width: 0 2.5px 2.5px 0; margin-top: -2px; }
+.check-list .meal-check-row label span { font-size: 14px; }
+.check-list .meal-check-row .icon-btn { width: 36px; height: 36px; opacity: .7; }
+.check-list .meal-check-row .icon-btn svg { width: 16px; height: 16px; }
+
+/* Auto warm-up in the workout: plain heading with Skip beside it and one quiet
+   line saying what to load. */
+.session-warmups .warmup-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 2px; }
+.session-warmups .warmup-head h4 { margin: 0; }
+.session-warmups .warmup-head .link-btn { min-height: 32px; padding: 0 4px; font-size: 12px; }
+.warmup-load { margin: 0 0 6px; color: var(--muted); font-size: 12px; line-height: 1.35; }
+.warmup-load[hidden] { display: none; }
+
+/* Favorites and recent: a thin mouse scrollbar instead of the big one. */
+@media (hover: hover) and (pointer: fine) {
+  .library-shortcuts { padding-bottom: 4px; }
+  .library-shortcuts::-webkit-scrollbar { height: 3px; }
+}
+
+/* The exercise name list gets a slim scrollbar instead of the wide default one. */
+@supports not selector(::-webkit-scrollbar) { .picks { scrollbar-width: thin; } }
+.picks::-webkit-scrollbar { width: 4px; }
+.picks::-webkit-scrollbar-thumb { border-radius: 999px; background: color-mix(in srgb, var(--text) 30%, transparent); }
+.picks::-webkit-scrollbar-track { background: transparent; }
+
+/* Exercise editor: no divider bars in the sets stepper. Switches keep a
+   visible track on glass and clear themes, where the field color is nearly the page color. */
+html:root .plan-exercise-detail .stepper output { border-inline: 0; }
+:root:is([data-glass-surfaces],[data-no-backgrounds]) .toggle input:not(:checked) {
+  background: color-mix(in srgb, var(--text) 22%, transparent); border-color: color-mix(in srgb, var(--text) 28%, transparent); }
+:root:is([data-glass-surfaces],[data-no-backgrounds]) .toggle input:not(:checked)::after { background: #fff; box-shadow: 0 1px 3px #0004; }
+.plan-exercise-detail :is(.side-toggle, .warmup-toggle) input { width: 40px; height: 24px; }
+.plan-exercise-detail :is(.side-toggle, .warmup-toggle) input::after { width: 18px; height: 18px; top: 2px; left: 2px; }
+.plan-exercise-detail :is(.side-toggle, .warmup-toggle) input:checked::after { transform: translateX(16px); }
+
+/* Today's workout: three exercises show, the rest scroll inside the list. */
+.ready-list.scrolls { max-height: calc(3 * 37px + 8px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 18px), transparent); mask-image: linear-gradient(#000 calc(100% - 18px), transparent); }
+.ready-list.scrolls::-webkit-scrollbar { display: none; }
+.ready-list.scrolls li { min-height: 37px; box-sizing: border-box; align-items: center; padding: 0; }
+
+/* No-backgrounds mode: the toast still floats on its own solid pill with a
+   filled Undo chip, the checklist drops its fill (lines only), and tab bars keep
+   a faint outline so the selected pill sits inside them instead of at the edge. */
+html:root[data-no-backgrounds] #toast { background: color-mix(in srgb, var(--accent) 6%, var(--surface)) !important;
+  box-shadow: 0 10px 28px #0005 !important; }
+html:root[data-no-backgrounds] #toast .toast-action { background: var(--selected-bg, var(--accent)) !important; color: var(--selected-ink, var(--accent-ink, #fff)) !important; }
+:root[data-no-backgrounds] .check-list { background: transparent; border-block: 1px solid color-mix(in srgb, var(--text) 10%, transparent); border-radius: 0; }
+:root[data-no-backgrounds] .check-list .meal-check-row:has(input:checked) { background: transparent; }
+:root[data-no-backgrounds] :is(.segmented, .section-tabs) { border-color: color-mix(in srgb, var(--text) 14%, transparent) !important; }
+
+/* Saved workout card: the View or edit button is centred against all four lines
+   (label, name, rank, time) now that the rank sits under the name. */
+#page-today .hero-card.done .btn-row { grid-row: 1 / span 4; align-self: center; justify-self: end; }
+
+/* Tour: a hidden button really disappears (Back on the first step). */
+.coach-actions [hidden] { display: none !important; }
+.coach-text { max-height: 40vh; overflow-y: auto; }
+
+/* Appearance settings sit straight on the sheet: no second panel behind them. */
+html:root [data-key="appearance"] > .theme-section { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 4px 0; }
+
+/* Reserve a row above the header when the floating update pill is present. */
+#app:has(> #updateBanner:not([hidden]))::before { content: ''; display: block; height: 74px; }
+html:root .update-banner { position: fixed; top: calc(var(--view-top, 0px) + var(--safe-t, 0px) + 12px); left: 50%; translate: -50% 0; z-index: 95;
+  width: max-content; max-width: min(440px, calc(100% - 2 * var(--float-gutter, 16px))); min-height: 58px; margin: 0;
+  padding: 8px 8px 8px 18px; gap: 12px; border-radius: 999px; font-size: 15px;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 10px 28px #0005; }
+html:root .update-banner .update-chip { display: grid; place-items: center; min-height: 42px; padding: 0 16px; font-size: 14px; }
+html:root .update-banner[hidden] { display: none; }
+
+/* No divider lines in the checklist, and no outline around the tab bar in no-backgrounds mode. */
+html:root .check-list, html:root[data-no-backgrounds] .check-list { border: 0; }
+html:root .check-list .meal-check-row + .meal-check-row { border-top: 0; }
+html:root[data-no-backgrounds] :is(.segmented, .section-tabs) { border-color: transparent !important; }
+
+/* Update pill, redesigned: an accent arrow badge, a two-line message and a
+   clear Update button, on the same frosted pill as the toasts. */
+html:root .update-banner { min-height: 62px; padding: 8px 8px 8px 10px; gap: 12px; text-align: left;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line-strong));
+  background: color-mix(in srgb, var(--accent) 8%, var(--update-bg, var(--control-bg, var(--surface)))); }
+.update-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+  background: var(--accent); color: var(--accent-ink, #fff); animation: update-nudge 2.4s ease-in-out infinite; }
+@keyframes update-nudge { 0%, 70%, 100% { transform: translateY(0); } 80% { transform: translateY(-3px); } 90% { transform: translateY(1px); } }
+.update-copy { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
+html:root .update-banner .update-text { font-size: 15px; font-weight: 800; line-height: 1.2; }
+.update-sub { color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html:root .update-banner .update-chip { min-height: 44px; padding: 0 18px; font-size: 14px; font-weight: 800; }
+.update-banner[data-busy] .update-icon { animation: update-spin 1s linear infinite; }
+@keyframes update-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .update-icon, .update-banner[data-busy] .update-icon { animation: none; } }
+
+/* Announcements: News / Updates tabs, unread dots, and the latest update card. */
+.ann-tabs { display: flex; gap: 4px; padding: 4px; margin: 0 0 14px; border-radius: 999px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.ann-tabs button { flex: 1; min-height: 40px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 14px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.ann-tabs button[aria-selected="true"] { background: var(--selected-bg, var(--surface)); color: var(--selected-ink, var(--text)); }
+.ann-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
+[data-crew-tab] .ann-dot { display: inline-block; margin-left: 6px; vertical-align: middle; }
+.nav-btn[data-page="crew"] { position: relative; }
+.nav-btn[data-page="crew"].has-news::after { content: ''; position: absolute; top: 6px; right: calc(50% - 16px); width: 8px; height: 8px; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 0 0 2px var(--nav-bg, var(--surface)); }
+.ann-version { padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-text, var(--text)); font-size: 12px; font-weight: 800; }
+.ann-latest { padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--accent-ink, #fff); font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.announcement-post.is-latest { border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); }
+.ann-status { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 14px 0 0; padding-top: 12px;
+  color: var(--muted); font-size: 13px; font-weight: 600; }
+.ann-status .btn { min-height: 40px; }
+.ann-kind { display: flex; gap: 8px; border: 0; padding: 0; margin: 0; }
+.ann-kind legend { margin-bottom: 6px; font-size: 13px; font-weight: 700; }
+.ann-kind-option { flex: 1; }
+.ann-kind-option input { position: absolute; opacity: 0; }
+.ann-kind-option span { display: grid; place-items: center; min-height: 44px; border-radius: 14px; border: 1px solid var(--line); font-weight: 700; cursor: pointer; }
+.ann-kind-option input:checked + span { background: var(--selected-bg, var(--accent)); color: var(--selected-ink, var(--accent-ink)); border-color: transparent; }
+.ann-kind-option input:focus-visible + span { outline: 3px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 2px; }
+.announcement-editor:has(input[name=kind][value=news]:checked) .ann-version-field { display: none; }
+
+/* Smoother tour: the card fades and sinks while the app moves, the spotlight
+   glides with a soft ease, and the card rises back in with the new text. */
+.coach-card { transition: top .38s cubic-bezier(.22, 1, .36, 1), opacity .22s ease, transform .3s cubic-bezier(.22, 1, .36, 1); }
+.coach.moving .coach-card { opacity: 0; transform: translateX(-50%) translateY(10px) scale(.97); }
+.coach-hole { transition: left .45s cubic-bezier(.22, 1, .36, 1), top .45s cubic-bezier(.22, 1, .36, 1), width .45s cubic-bezier(.22, 1, .36, 1), height .45s cubic-bezier(.22, 1, .36, 1), border-radius .45s ease; }
+.coach.moving .coach-hole { animation: none; }
+.coach-text, .coach-title { transition: opacity .2s ease; }
+@media (prefers-reduced-motion: reduce) { .coach-card, .coach-hole { transition: opacity .15s ease; } .coach.moving .coach-card { transform: translateX(-50%); } }
+.coach-hole { border-radius: var(--r, 18px); }
+/* While hidden the card jumps to its new place (no slide across the screen);
+   it only fades and rises when it comes back. */
+.coach.moving .coach-card { transition: opacity .18s ease, transform .2s ease; }
+.coach-card { transition: opacity .24s ease, transform .32s cubic-bezier(.22, 1, .36, 1); }
+
+/* Tour changing tabs: a soft dark blur hides the page sliding underneath. */
+.coach::before { content: ''; position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0;
+  background: rgba(0, 0, 0, .45); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: opacity .22s ease; }
+.coach.switching::before { opacity: 1; }
+.coach-card { z-index: 2; }
+@media (prefers-reduced-motion: reduce) { .coach::before { transition: none; } }
+
+/* Stacked toasts: older ones sit under the newest and finish their own time. */
+.toast-stack { position: fixed; left: 50%; top: var(--stack-top, 70px); z-index: 89; display: grid; justify-items: center; gap: 8px;
+  width: min(480px, calc(100% - 2 * var(--float-gutter, 16px))); transform: translateX(-50%); pointer-events: none; transition: top .25s var(--ease); }
+.toast-stack .toast-ghost { position: static; display: flex; align-items: center; gap: 12px; width: max-content; max-width: 100%; min-height: 56px;
+  padding: 8px 18px 8px 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--line-strong));
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface)); color: var(--button-text, var(--control-ink, var(--text)));
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 10px 28px #0005; font-size: 15px; font-weight: 600;
+  opacity: 1; transform: none; pointer-events: auto; animation: toast-down .26s cubic-bezier(.2, 1.2, .4, 1); transition: opacity .2s ease, transform .2s ease; }
+.toast-stack .toast-ghost.has-action { padding-right: 8px; }
+.toast-stack .toast-ghost.leaving { opacity: 0; transform: translateY(-6px) scale(.97); }
+.toast-stack .toast-ghost .toast-symbol { flex: 0 0 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; font-weight: 900; background: var(--accent); color: var(--accent-ink, #fff); }
+.toast-stack .toast-ghost .toast-symbol::before { content: "◆"; }
+.toast-stack .toast-ghost[data-tone="error"] .toast-symbol { background: var(--danger); color: #fff; }
+.toast-stack .toast-ghost[data-tone="error"] .toast-symbol::before { content: "!"; }
+.toast-stack .toast-ghost .toast-action { min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--selected-bg, var(--accent)); color: var(--selected-ink, var(--accent-ink, #fff)); font: inherit; font-size: 14px; font-weight: 800; }
+@keyframes toast-down { from { opacity: 0; transform: translateY(-14px); } }
+@media (prefers-reduced-motion: reduce) { .toast-stack .toast-ghost { animation: none; } }
+
+/* Warm-up rows: one header for the whole table (the working sets' header hides),
+   the warm-up rows are tinted with a small W pill, the plates to load sit under
+   the weight, and a small × in the corner skips them. No extra text. */
+.session-warmups, .session-warmups.is-auto { position: relative; margin: 4px 0 0; padding: 0; border: 0; background: none; }
+.session-warmups + .work-sets thead, .session-warmups ~ .work-set-heading { display: none; }
+.warmup-sets tbody td { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.warmup-sets tbody td:first-child { border-radius: 14px 0 0 14px; }
+.warmup-sets tbody td:last-child { border-radius: 0 14px 14px 0; }
+.warmup-sets tbody tr + tr td { border-top: 2px solid transparent; background-clip: padding-box; }
+.warmup-sets .set-label { display: inline-grid; place-items: center; min-width: 30px; padding: 3px 8px; border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent-text, var(--text)); font-size: 11px; font-weight: 800; letter-spacing: .02em; }
+.warmup-sets .w { margin-bottom: 0; }
+.wu-load { display: block; margin-top: -4px; padding-bottom: 4px; color: var(--muted); font-size: 11px; font-weight: 700; text-align: center; white-space: nowrap; }
+.wu-load[hidden] { display: none; }
+.wu-skip { position: absolute; top: 30px; right: -6px; z-index: 1; display: grid; place-items: center; width: 22px; height: 22px; padding: 0;
+  border-radius: 50%; border: 1px solid var(--line-strong); background: var(--surface); color: var(--muted); }
+.wu-skip::before { content: ''; position: absolute; inset: -11px; }
+.wu-skip svg { width: 12px; height: 12px; }
+.session-warmups + .work-sets { margin-top: 6px; }
+
+/* Friends badge: a clear red count with a ring, sitting on the icon's corner. */
+.nav-btn .badge { top: 3px; left: calc(50% + 4px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+  background: var(--danger, #e5484d); color: #fff; font-size: 11px; line-height: 18px; box-shadow: 0 0 0 2px var(--nav-bg, var(--surface)); }
+.nav-btn[data-page="crew"]:has(.badge:not([hidden])).has-news::after { display: none; }
+
+/* Gym dates */
+.gd-actions { display: grid; grid-template-columns: 1fr 1.3fr; gap: 8px; margin-bottom: 14px; }
+.gd-actions .btn { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.gd-actions .icon { width: 18px; height: 18px; }
+.gd-card { padding: 14px 16px; margin-bottom: 10px; border-radius: 20px; }
+.gd-card.is-live { border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
+.gd-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.gd-when { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.gd-when b { font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
+.gd-live { padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--accent-ink, #fff); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; animation: gd-pulse 2s ease-in-out infinite; }
+@keyframes gd-pulse { 50% { opacity: .6; } }
+.gd-answers { display: grid; gap: 8px; margin-top: 10px; }
+.gd-answer-label { display: block; color: var(--muted); font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+.gd-answer[data-status="going"] .gd-answer-label { color: var(--accent); }
+.gd-names { display: flex; flex-wrap: wrap; gap: 6px; }
+.gd-name { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px; background: var(--control-bg, var(--surface-2)); color: var(--button-text, var(--control-ink, var(--text))); font-size: 13px; font-weight: 600; }
+.gd-name.muted { padding: 3px 10px; color: var(--muted); }
+.gd-there .icon { width: 14px; height: 14px; color: var(--accent); }
+.gd-host { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+.gd-host b { color: var(--text); }
+.gd-card .avatar-sm, .gd-card .avatar-xs, .gd-picks .avatar-xs { display: inline-grid; place-items: center; border-radius: 50%; overflow: hidden; font-weight: 800; flex: none; }
+.gd-card .avatar-sm { width: 26px; height: 26px; font-size: 12px; }
+.gd-card .avatar-xs, .gd-picks .avatar-xs { width: 24px; height: 24px; font-size: 11px; }
+.gd-card .avatar img, .gd-picks .avatar img { width: 100%; height: 100%; object-fit: cover; }
+.gd-note { margin: 8px 0 0; padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, var(--text) 5%, transparent); font-size: 13px; }
+.gd-checkin { margin-top: 12px; min-height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.gd-here { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; color: var(--accent-text, var(--text)); font-size: 13px; font-weight: 700; }
+.gd-here .icon { width: 16px; height: 16px; }
+.gd-reply { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 12px; padding: 4px; border-radius: 999px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.gd-reply button { min-height: 40px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 14px; font-weight: 700; }
+.gd-reply button[aria-pressed="true"] { background: var(--selected-bg, var(--accent)); color: var(--selected-ink, var(--accent-ink, #fff)); }
+.gd-empty { text-align: center; padding: 24px 18px; }
+.gd-empty h2 { margin: 8px 0 12px; }
+.gd-steps { margin: 0; padding: 0; list-style: none; counter-reset: gd; display: grid; gap: 10px; text-align: left; }
+.gd-steps li { counter-increment: gd; position: relative; padding-left: 34px; font-size: 14px; line-height: 1.4; color: var(--muted); }
+.gd-steps li b { color: var(--text); }
+.gd-steps li::before { content: counter(gd); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent-text, var(--text)); font-size: 12px; font-weight: 800; }
+.date-sheet .chips { margin-bottom: 8px; }
+.date-sheet .chip { min-height: 40px; }
+.gd-picks { display: grid; gap: 6px; margin-top: 8px; max-height: 40vh; overflow: auto; }
+.gd-pick { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px; border-radius: 12px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.gd-who { border: 0; padding: 0; margin: 0; }
+.gd-who legend { margin-bottom: 6px; font-size: 13px; font-weight: 700; }
+/* Roles: owner and admin badges, no fill */
+.role-badge.is-owner, .role-badge.is-admin, .announcements-toolbar .role-badge { background: transparent; }
+.role-badge.is-owner { color: var(--accent-text, var(--accent)); border-color: color-mix(in srgb, var(--accent) 55%, transparent); font-weight: 800; letter-spacing: .02em; }
+.row-main b .role-badge, .profile-identity h3 .role-badge { min-height: 20px; padding: 1px 7px; font-size: 10px; margin-left: 6px; }
+/* Announcements: author line, no trays behind tabs or the empty state */
+.announcement-post .ann-author { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ann-author .avatar-sm { width: 34px; height: 34px; border-radius: 50%; display: inline-grid; place-items: center; overflow: hidden; font-weight: 800; font-size: 13px; flex: none; }
+.ann-author-text { display: grid; gap: 2px; min-width: 0; }
+.ann-author-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ann-author-name b { font-size: 14px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.announcement-post .ann-author-name .role-badge { min-height: 20px; padding: 1px 7px; font-size: 10px; }
+.ann-author-text small { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+.ann-tabs { background: transparent; padding: 0; }
+.announcement-empty { background: none; box-shadow: none; border: 0; padding: 36px 20px; }
+.announcement-empty > .icon { background: transparent; }
+.announcements-toolbar { justify-content: space-between; align-items: center; }
+/* Gym date picker: day strip, time stepper, time chips */
+.gd-days { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; margin: 0 -2px; padding: 2px; }
+.gd-days::-webkit-scrollbar { display: none; }
+.gd-day { flex: none; width: 58px; padding: 8px 0 7px; display: grid; justify-items: center; gap: 1px; border-radius: 16px; border: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; scroll-snap-align: start; transition: background .15s, border-color .15s, transform .1s; }
+.gd-day small { font-size: 11px; font-weight: 600; color: var(--muted); line-height: 1.2; }
+.gd-day b { font-size: 20px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.gd-day.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.gd-day.on small { color: color-mix(in srgb, var(--accent-ink) 75%, transparent); }
+.gd-day:active, .gd-tchip:active { transform: scale(.96); }
+.gd-time { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px; border-radius: 18px; border: 1px solid var(--line); }
+.gd-time .icon-btn { width: 48px; height: 48px; border-radius: 14px; flex: none; }
+.gd-time .icon-btn:disabled { opacity: .35; }
+.gd-time-value { font-size: 34px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--text); }
+.gd-times { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+.gd-tchip { display: grid; justify-items: center; gap: 1px; padding: 7px 2px; border-radius: 14px; border: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; min-height: 48px; }
+.gd-tchip small { font-size: 10.5px; color: var(--muted); font-weight: 600; white-space: nowrap; }
+.gd-tchip b { font-size: 14px; font-variant-numeric: tabular-nums; }
+.gd-tchip.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.gd-tchip:disabled { opacity: .35; }
+.gd-summary { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--text); font-weight: 700; font-size: 14px; }
+.gd-summary .icon { width: 18px; height: 18px; color: var(--accent-text, var(--accent)); flex: none; }
+#page-crew .app-section-tabs { gap: 0; max-width: 100%; }
+#page-crew .app-section-tabs button { flex: 1 1 auto; min-width: 0; padding-inline: 4px; font-size: clamp(11px, 3.1vw, 14px); }
+.announcement-post .role-badge.is-owner { border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); color: var(--accent-text, var(--accent)); background: transparent; }
+/* News / Updates: plain text tabs with a thin line under the chosen one */
+.ann-tabs { gap: 18px; border-bottom: 1px solid color-mix(in srgb, var(--text) 10%, transparent); border-radius: 0; }
+.ann-tabs button { flex: none; min-height: 40px; border-radius: 0; padding: 0 2px; position: relative; }
+.ann-tabs button[aria-selected="true"] { background: transparent; color: var(--text); }
+.ann-tabs button[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); }
+/* Meals: AI scan box, estimate notes, question */
+.diet-ai { display: grid; gap: 10px; margin: 6px 0 10px; }
+.diet-ai-extras { display: flex; gap: 8px; flex-wrap: wrap; }
+.diet-ai-extras .chip { min-height: 38px; }
+.diet-ai-note { margin: -2px 0 6px; color: var(--muted); }
+.diet-ai-ask { display: grid; gap: 8px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.diet-ai-ask p { margin: 0; font-weight: 700; color: var(--text); }
+.diet-missing-actions { margin: 0 0 10px; }

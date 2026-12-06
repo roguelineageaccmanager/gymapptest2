@@ -1,9 +1,9 @@
 // Offline support for the web version: the app shell is cached per version.
 // A new version installs in the background and takes over when the user taps
 // "Install update" in Settings (the page sends 'skip-waiting').
-const VERSION = '5.0.3';
+const VERSION = '5.1.0';
 // Hash of the cached files (tools/sw-hash.mjs), so every change re-caches.
-const BUILD = '4afba0ed8ced';
+const BUILD = 'd8eb6fa01056';
 const CACHE = 'tracker-' + VERSION + '-' + BUILD;
 // Chat push delivery is retired in this client.
 
@@ -22,8 +22,12 @@ const FILES = [
   'js/workout-notification.js',
   'js/chat-retirement.js',
   'js/cloud/announcements.js',
+  'js/cloud/food-vision.js',
+  'js/cloud/roles.js',
   'js/ui/announcements.js',
   'js/web-push.js',
+  'js/update-push.js',
+  'js/ui/gym-dates.js',
   'js/domain/web-push.js',
   'js/firebase-config.js',
   'firebase-messaging-sw.js',
@@ -110,6 +114,15 @@ const FILES = [
   'js/ui/settings.js',
   'js/ui/patch-notes.js',
   'js/ui/keyboard.js',
+  'js/ui/sliders.js',
+  'js/ui/color-picker.js',
+  'js/ui/tutorial.js',
+  'js/ui/seg-tabs.js',
+  'js/ui/plan-attention.js',
+  'js/ui/friend-meals.js',
+  'js/cloud/shared-meals.js',
+  'js/ui/owner-tools.js',
+  'js/cloud/owner.js',
   'js/ui/sheet.js',
   'js/ui/stats.js',
   'js/ui/diet.js',

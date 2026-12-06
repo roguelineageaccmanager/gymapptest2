@@ -1,3 +1,5 @@
+import { macroLine } from './friend-meals.js';
+import { segTabs, resetSegTabs } from './seg-tabs.js';
 import {setupText} from '../domain/set-setup.js';
 import { supabase } from '../cloud/client.js';
 import { exerciseDisplayName } from '../domain/exercises.js';
@@ -16,14 +18,30 @@ import { openSession } from './session.js';
 import { openSheet, confirmDialog, promptDialog } from './sheet.js';
 import { icons } from './icons.js';
 import { chooseOption } from './choice.js';
+import { rankBadge } from './strength.js';
+import { foodOn, foodDays, foodKcal } from './diet.js';
+import { strengthStats, rankFromScore } from '../domain/ranks.js';
 
 const MONTHS_AHEAD = 6;
 
 const chosenDay = {}; // month (YYYY-MM) -> the day last visited there
 const chosenYearDay = {};
-let shownYears = 10, calendarOwner;
+let shownYears = 10, calendarOwner, rankCache;
 
-function monthGrid(y, m, today, chosen) {
+/** Overall rank on each day that was trained: the strength rank as it stood after that day. */
+function dayRanks() {
+  const key = [state.logs, state.workouts, state.schedule, state.settings.hiddenStatsExercises];
+  if (!rankCache || !key.every((value, i) => value === rankCache.key[i])) {
+    const ranks = new Map();
+    try {
+      for (const point of strengthStats(state.logs, [], state.workouts, ymd(), state.schedule, state.settings.hiddenStatsExercises || []).history) ranks.set(point.date, rankFromScore(point.w));
+    } catch { /* ranks are a bonus; the calendar still works without them */ }
+    rankCache = { key, ranks };
+  }
+  return rankCache.ranks;
+}
+
+function monthGrid(y, m, today, chosen, ranks = new Map(), ate = new Set()) {
   const days = new Date(y, m + 1, 0).getDate(), first = mondayIndex(new Date(y, m, 1).getDay());
   let count = 0, seconds = 0;
   const cells = [];
@@ -36,21 +54,27 @@ function monthGrid(y, m, today, chosen) {
     const logged = logs.length > 0, bypass = !logged && !!state.bypass[ds];
     const names = [...new Set(logs.map(session => session.day))];
     const badges = [...new Set(names.map(name => workoutBadge(name, state.settings)))].join(' · ');
+    // A trained day shows its workout letters under the number (no time); other days keep their tag.
+    const tag = logged ? (badges ? '' : short(logs[0].day)) : bypass ? 'Bypass' : planned ? short(planned) : '';
     const secs = logs.reduce((n, s) => n + (s.duration || 0), 0);
-    const tag = logged ? (logs.length > 1 ? logs.length + '× ' : '') + (secs ? shortTime(secs) : short(logs[0].day)) : bypass ? 'Bypass' : planned ? short(planned) : '';
-    const cls = ['cal-cell', planned ? 'planned' : 'rest', logged ? 'logged' : '', bypass ? 'bypass' : '', ds === today ? 'today' : '', ds > today ? 'future' : ''].filter(Boolean).join(' ');
-    const label = fmtLong(ds) + ': ' + (logged ? 'trained ' + names.join(', ') : bypass ? 'bypass day' : planned || 'rest day');
+    const rank = logged ? ranks.get(ds) : null, food = ate.has(ds);
+    const cls = ['cal-cell', planned ? 'planned' : 'rest', logged ? 'logged' : '', rank ? 'ranked' : '', food ? 'ate' : '', bypass ? 'bypass' : '', ds === today ? 'today' : '', ds > today ? 'future' : ''].filter(Boolean).join(' ');
+    const label = fmtLong(ds) + ': ' + (logged ? 'trained ' + names.join(', ') + (rank ? ', rank ' + rank.name : '') : bypass ? 'bypass day' : planned || 'rest day') + (food ? ', food logged' : '');
     // One tab stop per month (today, else the 1st); arrow keys move between days.
     // A day the user moved to keeps the month's tab stop across re-renders.
     const month = ds.slice(0, 7);
     const stop = chosen[month] ? ds === chosen[month] : ds === today || (d === 1 && !today.startsWith(month));
-    cells.push(html`<button type="button" class="${cls}" data-day="${ds}" data-key="day-${ds}" tabindex="${stop ? '0' : '-1'}"><span class="sr-only">${label}</span>${badges ? html`<span class="cal-workout-badge" aria-hidden="true">${badges}</span>` : ''}<span class="cal-num" aria-hidden="true">${d}</span><span class="cal-tag" aria-hidden="true">${tag}</span></button>`);
+    cells.push(html`<button type="button" class="${cls}" data-day="${ds}" data-key="day-${ds}"${rank ? html` data-rank-color="${rank.color}" data-rank-step="${rank.division || 0}"` : ''} tabindex="${stop ? '0' : '-1'}"><span class="sr-only">${label}</span>${rank ? html`${rankBadge(rank, 'cal')}<span class="cal-rank" aria-hidden="true">${rankShort(rank)}</span>` : ''}<span class="cal-num" aria-hidden="true">${d}</span>${badges ? html`<span class="cal-workout-badge" aria-hidden="true">${badges}</span>` : ''}${tag ? html`<span class="cal-tag" aria-hidden="true">${tag}</span>` : ''}${logged && secs ? html`<span class="cal-time" aria-hidden="true">${shortTime(secs)}</span>` : ''}</button>`);
   }
   return html`<section class="cal-month" data-month="${y}-${m}" data-key="month-${y}-${m}">
     <header class="cal-month-head"><h2>${MONTHS[m]} ${y}</h2><small>${count ? count + (count === 1 ? ' workout · ' : ' workouts · ') + fmtDuration(seconds) : ''}</small></header>
     <div class="cal-dow" aria-hidden="true">${DOW_LETTER.map((l) => html`<span>${l}</span>`)}</div>
     <div class="cal-grid" data-grid role="group" aria-label="${MONTHS[m]} ${y}, use the arrow keys to move between days">${cells}</div></section>`;
 }
+
+// Short rank names that fit a day cell: "Plat 3", "GM", "Gold 1".
+const RANK_SHORT = { platinum: 'Plat', emerald: 'Emrld', diamond: 'Dia', master: 'Master', grandmaster: 'GM', challenger: 'Chall' };
+const rankShort = rank => (RANK_SHORT[rank.id] || rank.tierName || rank.name) + (rank.division ? ' ' + rank.division : '');
 
 function shortTime(sec) {
   const m = Math.round(sec / 60);
@@ -68,8 +92,8 @@ function monthlyCalendar(now, today) {
   let m = firstLog ? +firstLog.slice(5, 7) - 1 : now.getMonth();
   if (y * 12 + m > now.getFullYear() * 12 + now.getMonth()) { y = now.getFullYear(); m = now.getMonth(); }
   const end = now.getFullYear() * 12 + now.getMonth() + MONTHS_AHEAD;
-  const months = [];
-  while (y * 12 + m <= end) { months.push(monthGrid(y, m, today, chosen)); m++; if (m > 11) { m = 0; y++; } }
+  const months = [], ranks = dayRanks(), ate = foodDays();
+  while (y * 12 + m <= end) { months.push(monthGrid(y, m, today, chosen, ranks, ate)); m++; if (m > 11) { m = 0; y++; } }
   return html`<div class="legend" aria-hidden="true"><span class="lg logged"></span>Trained <span class="lg planned"></span>Planned <span class="lg bypass"></span>Bypass</div>${months}`;
 }
 
@@ -100,6 +124,7 @@ export function calendarPanel() {
 }
 
 export function paintCalendar(root) {
+  root.querySelectorAll('[data-calendar-panel] [data-rank-color]').forEach(cell => cell.style.setProperty('--rank-color', cell.dataset.rankColor));
   root.querySelectorAll('[data-year-weeks]').forEach(row => {
     const columns = Number(row.dataset.yearWeeks);
     row.style.setProperty('--year-weeks', columns);
@@ -137,15 +162,44 @@ function historySets(exercise, sets) {
   })}</ol>`;
 }
 
+const MEALS = ['Breakfast', 'Lunch', 'Dinner', 'Snacks'];
+const portionText = row => row.gramsPerServing ? Math.round(row.portions * row.gramsPerServing) + ' g' : row.mlPerServing ? Math.round(row.portions * row.mlPerServing) + ' ml' : row.portions + (row.portions === 1 ? ' serving' : ' servings');
+
+/** "Meals eaten" for a day: each meal with its foods and calories. */
+// A day with food shows two buttons: the workout (done or planned) and the meals.
+function dayTabs(food, workout) {
+  if (!food.length) return workout;
+  resetSegTabs('day');
+  return segTabs('day', [{ label: 'Workout', body: workout }, { label: 'Meals', body: mealsEaten(food) }]);
+}
+
+function mealsEaten(food) {
+  if (!food.length) return '';
+  return html`<section class="day-section day-meals"><header class="day-section-head"><h3>Meals eaten</h3><small>${foodKcal(food).toLocaleString()} kcal</small></header>${macroLine(food)}
+    ${MEALS.filter(meal => food.some(row => row.meal === meal)).map(meal => { const rows = food.filter(row => row.meal === meal); return html`<div class="day-meal"><div class="day-meal-head"><b>${meal}</b><small>${foodKcal(rows).toLocaleString()} kcal</small></div>
+      <ul>${rows.map(row => html`<li><span>${row.name}</span><small>${portionText(row)} · ${Math.round(row.kcal * row.portions)} kcal</small></li>`)}</ul></div>`; })}</section>`;
+}
+
+/** Overall rank after a trained day, or null. */
+export const rankOn = ds => dayRanks().get(ds) || null;
+
+function rankLine(ds) {
+  const rank = dayRanks().get(ds);
+  return rank ? html`<p class="day-rank" data-rank-color="${rank.color}">${rankBadge(rank, 'mini')}<span>Rank after this day<b>${rank.name}</b></span></p>` : '';
+}
+const paintDayRank = sheet => sheet.querySelectorAll('[data-rank-color]').forEach(node => node.style.setProperty('--rank-color', node.dataset.rankColor));
+
 export async function openDay(ds) {
   const planned = scheduleOn(state.schedule, state.scheduleHistory, ds)[mondayIndex(parseYmd(ds).getDay())];
   const logs = state.logs[ds] || [];
   const today = ymd();
+  const food = foodOn(ds);
   if (logs.length) {
     const action = await openSheet({
       title: fmtLong(ds),
-      subtitle: logs.length === 1 ? '1 workout logged' : logs.length + ' workouts logged',
-      body: html`${logs.map((s) => html`
+      subtitle: (logs.length === 1 ? '1 workout logged' : logs.length + ' workouts logged') + (food.length ? ' · ' + foodKcal(food).toLocaleString() + ' kcal eaten' : ''),
+      className: 'day-sheet',
+      body: dayTabs(food, html`${rankLine(ds)}<h3 class="day-section-title">Exercises done</h3>${logs.map((s) => html`
         <section class="log-session">
           <header class="log-head"><h3>${s.day}</h3><small>${s.duration ? fmtClock(s.duration) : ''}</small></header>
 
@@ -156,9 +210,10 @@ export async function openDay(ds) {
             <button type="button" class="btn btn-soft btn-sm" data-edit="${sessionKey(ds, s)}" data-name="${s.day}">${icons.edit} Edit</button>
             <button type="button" class="btn btn-ghost btn-sm danger" data-del="${sessionKey(ds, s)}" data-name="${s.day}">${icons.trash} Delete</button>
           </div>
-        </section>`)}`,
+        </section>`)}`),
       actions: ds <= today ? [{ label: 'Log another workout', tone: 'secondary', value: { add: true } }] : [],
       onMount: (sheet, close) => {
+        paintDayRank(sheet);
         sheet.querySelectorAll('[data-edit]').forEach((b) => { b.onclick = () => close({ edit: b.dataset.edit, name: b.dataset.name }); });
         sheet.querySelectorAll('[data-del]').forEach((b) => { b.onclick = () => close({ del: b.dataset.del, name: b.dataset.name }); });
 
@@ -175,6 +230,12 @@ export async function openDay(ds) {
   }
   if (!planned) {
     if (ds > today) { toast('Rest day'); return; }
+    if (food.length) {
+      const action = await openSheet({ title: fmtLong(ds), subtitle: 'Rest day · ' + foodKcal(food).toLocaleString() + ' kcal eaten', className: 'day-sheet',
+        body: dayTabs(food, html`<p class="muted small">No exercises done.</p>`),
+        actions: [{ label: 'Log workout', tone: 'secondary', value: 'log' }] });
+      if (action !== 'log') return;
+    }
     const n = await pickWorkout(ds);
     if (n) openSession(n, ds);
     return;
@@ -183,8 +244,9 @@ export async function openDay(ds) {
   const isBypass = !!state.bypass[ds];
   const action = await openSheet({
     title: fmtLong(ds),
-    subtitle: planned + (isBypass ? ' · bypass day' : ''),
-    body: html`<div class="list">${list.map((e) => html`<div class="row"><div class="row-main"><b>${exerciseDisplayName(e.name)}${e.attachment && e.attachment!=='none' ? ' · '+attachmentLabel(e) : ''}${gripLabel(e) ? ' · '+gripLabel(e) : ''}</b><small>${categoryLabel(e.cat)}</small></div><span class="row-end muted">${displaySets(e)} sets${e.unilateral ? ' · L/R' : ''}</span></div>`)}</div>`,
+    subtitle: planned + (isBypass ? ' · bypass day' : '') + (food.length ? ' · ' + foodKcal(food).toLocaleString() + ' kcal eaten' : ''),
+    className: 'day-sheet',
+    body: dayTabs(food, html`${food.length ? html`<h3 class="day-section-title">Planned exercises</h3>` : ''}<div class="list">${list.map((e) => html`<div class="row"><div class="row-main"><b>${exerciseDisplayName(e.name)}${e.attachment && e.attachment!=='none' ? ' · '+attachmentLabel(e) : ''}${gripLabel(e) ? ' · '+gripLabel(e) : ''}</b><small>${categoryLabel(e.cat)}</small></div><span class="row-end muted">${displaySets(e)} sets${e.unilateral ? ' · L/R' : ''}</span></div>`)}</div>`),
     actions: [
       ...(ds <= today ? [{ label: list.length ? 'Log ' + planned : 'Log workout', tone: 'primary', value: 'start' }] : []),
       { label: isBypass ? 'Remove bypass' : 'Mark as bypass day', tone: 'ghost', value: 'bypass' },
@@ -247,7 +309,8 @@ export function friendCalendar(member, viewer) {
       const date = new Date(year, m, day), key = ymd(date);
       const count = Number(result?.counts?.get(key)) || 0;
       const planned = schedule.get(mondayIndex(date.getDay()));
-      const tag = count ? (count === 1 ? 'Trained' : count + ' workouts') : planned || '';
+      const names = [...new Set(result?.names?.get(key) || [])];
+      const tag = count ? (names.length === 1 && count === 1 ? names[0] : names.length ? names.join(' + ') : count === 1 ? 'Trained' : count + ' workouts') : planned || '';
       return html`<span class="cal-cell ${count ? 'logged' : planned ? 'planned' : 'rest'}${key === today ? ' today' : ''}" title="${fmtLong(key)}${tag ? ' · ' + tag : ''}"><span class="cal-num">${day}</span><span class="cal-tag">${tag}</span></span>`;
     });
     return html`<section class="friend-month" data-key="friend-month-${key}"${key === ymd(month) ? html` data-current-month` : ''} aria-label="${title}">
@@ -265,9 +328,14 @@ export function friendCalendar(member, viewer) {
     if (loaded.has(key)) return;
     loaded.set(key, {});
     try {
-      const {data, error} = await supabase.rpc('member_calendar', {member, month_start: key});
+      // Newer database: workout names per day; older one: counts only.
+      let {data, error} = await supabase.rpc('member_calendar_days', {member, month_start: key});
+      if (error) ({data, error} = await supabase.rpc('member_calendar', {member, month_start: key}));
       if (error) throw error;
-      loaded.set(key, {counts: new Map((data || []).map(row => [row.workout_date, row.workouts]))});
+      loaded.set(key, {
+        counts: new Map((data || []).map(row => [row.workout_date, row.workouts])),
+        names: new Map((data || []).map(row => [row.workout_date, (Array.isArray(row.names) ? row.names : []).filter(Boolean)])),
+      });
     } catch {
       loaded.set(key, {error: true});
     }
