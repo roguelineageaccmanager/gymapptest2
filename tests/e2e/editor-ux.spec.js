@@ -65,7 +65,12 @@ test('the first exercise keeps an empty routine picker and its scrolled results 
   await pick.evaluate(el => el.scrollIntoView({ block: 'center' })); await settle(page);
   const name = await pick.getAttribute('data-add');
   const before = await pick.evaluate(el => ({ top: el.getBoundingClientRect().top, inner: el.closest('.picks').scrollTop }));
-  await pick.tap();
+  // Tap the measured row directly. Locator.tap may scroll both containers
+  // again before dispatching the touch, invalidating the saved coordinates.
+  const box = await pick.boundingBox();
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  expect(await pick.evaluate((button, [x, y]) => button.contains(document.elementFromPoint(x, y)), [x, y])).toBe(true);
+  await page.touchscreen.tap(x, y);
   await finishExercisePick(page,name);
   await expect(page.locator(`[data-ex="${name}"]`)).toHaveCount(1); await settle(page);
   const after = await page.locator(`[data-add="${name}"]`).evaluate(el => ({ top: el.getBoundingClientRect().top, inner: el.closest('.picks').scrollTop }));
