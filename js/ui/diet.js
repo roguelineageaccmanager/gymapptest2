@@ -237,6 +237,15 @@ async function chooseFoodMethod(meal) {
   if(method && owner===key())await editFood(meal,null,method==='photo',null,method);
 }
 
+// Photos go to the AI only after the person agrees; asked once per account on this phone.
+async function aiConsent(what) {
+  const store='foodVisionConsent:'+key();
+  if (localStorage.getItem(store)==='yes') return true;
+  const ok=await confirmDialog(what+' Google’s Gemini AI reads it and may use it to improve its AI. Gym Tracker doesn’t store it, and nothing is logged until you confirm. You’re asked once on this phone.',{title:'Use AI for food photos?',ok:'Use AI'});
+  if (ok) localStorage.setItem(store,'yes');
+  return ok;
+}
+
 async function editFood(meal, existing, scan=false, initialPhoto, mode='manual') {
   const accountKey=key(), date=selected || ymd(), recent=[...new Set(diary().slice().reverse().map(row=>row.name))].slice(0,8);
   const picking=mode==='search' || mode==='saved';
@@ -248,13 +257,13 @@ async function editFood(meal, existing, scan=false, initialPhoto, mode='manual')
     ${scan ? html`<div class="btn-row"><button type="button" class="btn btn-soft" data-take-meal-photo>${icons.camera} Take photo</button>
       <button type="button" class="btn btn-soft" data-choose-meal-photo>${icons.image} Choose photo</button></div>
       <input type="file" accept="image/*" name="photo" hidden>
-      <img hidden alt="Selected meal" class="diet-photo"><p class="muted small">${foodVisionReady()?'Take a photo of your plate. You check every food before it’s logged.':'Choose a photo of one food. The scan runs on this device.'}</p><p data-scan-status role="status" class="muted small"></p>
-      <div class="diet-ai" data-ai-box hidden><button type="button" class="btn btn-primary btn-block" data-ai-meal>Estimate every food with AI</button>
+      <img hidden alt="Selected meal" class="diet-photo"><p class="muted small">${foodVisionReady()?'Take a photo of your plate. The AI lists each food; you check them before logging.':'Choose a photo of one food. The scan runs on this device.'}</p><p data-scan-status role="status" class="muted small"></p>
+      <div class="diet-ai" data-ai-box hidden><button type="button" class="btn btn-primary btn-block" data-ai-meal>Estimate again</button>
         <div data-ai-question></div><p class="muted small" data-ai-status role="status"></p>
         <div class="diet-ai-extras" data-ai-extras hidden><button type="button" class="chip" data-add-oil>+ Oil, 1 tbsp</button><button type="button" class="chip" data-add-sauce>+ Sauce</button></div></div>` : ''}
     ${mode==='barcode'||mode==='label' ? html`<div class="btn-row"><button type="button" class="btn btn-soft" data-package-camera>Take photo</button><button type="button" class="btn btn-soft" data-package-choose>Choose photo</button></div><input hidden type="file" accept="image/*" data-package-file>
       <div data-package-preview hidden><canvas class="package-crop-photo" aria-label="Selected package photo"></canvas><div class="btn-row"><button class="link-btn" type="button" data-rotate-package>Rotate</button><button class="link-btn" type="button" data-crop-package>Crop</button></div><p data-crop-hint hidden></p>
-      <button type="button" class="btn btn-primary" data-read-package>${mode==='barcode'?'Read barcode':'Scan label'}</button>${mode==='label'&&foodVisionReady()?html`<button type="button" class="btn btn-soft" data-ai-label>Read with AI</button>`:''}</div><p role="status" data-package-status></p>${mode==='label' ? html`<details data-label-transcript hidden><summary>Detected label text</summary><pre></pre></details>` : ''}` : ''}
+      <button type="button" class="btn btn-primary" data-read-package>${mode==='barcode'?'Read barcode':'Scan label'}</button>${mode==='label'&&foodVisionReady()?html`<button type="button" class="btn btn-soft" data-read-local>Read on this device</button>`:''}</div><p role="status" data-package-status></p>${mode==='label' ? html`<details data-label-transcript hidden><summary>Detected label text</summary><pre></pre></details>` : ''}` : ''}
     ${mode==='search' || mode==='barcode' ? libraryFields(mode==='barcode') : ''}
     ${mode==='saved' && favorites().length ? choiceField({label:'Favorites',value:'Choose food',field:'diet-favorite'}) : ''}
     ${mode==='saved' && recipes().length ? choiceField({label:'Saved meals',value:'Choose recipe',field:'diet-recipe'}) : ''}
@@ -313,7 +322,7 @@ async function editFood(meal, existing, scan=false, initialPhoto, mode='manual')
           await showPreview();
           if(file!==packageFile||lifetime.signal.aborted)return;
           sheet.querySelector('[data-package-choose]').textContent='Replace';
-          if(mode==='barcode')await reviewPackage(preview.querySelector('[data-read-package]'));
+          if(mode==='barcode'||mode==='label'&&foodVisionReady())await reviewPackage(preview.querySelector('[data-read-package]'));
         }catch(error){status.textContent=error.message;}
       }
       on(sheet,'click','[data-package-choose]',()=>sheet.querySelector('[data-package-file]').click());
@@ -338,12 +347,19 @@ async function editFood(meal, existing, scan=false, initialPhoto, mode='manual')
         crop={x:Math.min(x,firstCorner.x),y:Math.min(y,firstCorner.y),w,h};
         cropping=false;preview.querySelector('[data-crop-hint]').hidden=true;status.textContent='';await showPreview();
       });
-      async function reviewPackage(trigger,kind=mode){
+      async function reviewPackage(trigger,kind=mode,local=false){
         if(!packageFile)return;
+        // Labels: the AI reads them far better than on-device text recognition; it falls back here on failure.
+        let fellBack=false;
+        if(kind==='label'&&!local&&foodVisionReady()&&await aiConsent('The label photo is sent to read the values.')){
+          const outcome=await aiLabel(trigger);
+          if(outcome!=='fallback')return;
+          fellBack=true;
+        }
         recognition?.abort();recognition=new AbortController();
         const request=++scanNumber;
         const active=()=>request===scanNumber && !lifetime.signal.aborted && sheet.isConnected && key()===accountKey;
-        status.textContent='Reading photo on this device…';
+        status.textContent=fellBack?'The AI didn’t answer, so this phone is reading the label. This can take a while…':'Reading photo on this device…';
         try{
           const result=await scanPackage(packageFile,kind,recognition.signal,crop,turns);
           if(!active())return;
@@ -371,24 +387,28 @@ async function editFood(meal, existing, scan=false, initialPhoto, mode='manual')
         }catch(error){if(active())status.textContent=error.message;}
       }
       on(sheet,'click','[data-read-package]',(_,btn)=>reviewPackage(btn));
-      on(sheet,'click','[data-ai-label]',async(_,btn)=>{
-        if(!packageFile||!await confirmDialog('The label photo goes to Google’s Gemini AI to read the values. Google may use it to improve its AI. Gym Tracker doesn’t store it. You check everything before logging.',{title:'Send this photo to the AI?',ok:'Send photo'}))return;
+      on(sheet,'click','[data-read-local]',(_,btn)=>reviewPackage(btn,'label',true));
+      // Returns 'done', 'stale' (another scan started) or 'fallback' (use the on-device reader).
+      async function aiLabel(btn){
         recognition?.abort();recognition=new AbortController();
         const request=++scanNumber, file=packageFile;
         const active=()=>request===scanNumber && file===packageFile && sheet.isConnected && key()===accountKey;
         btn.disabled=true;status.textContent='Reading the label…';
         try{
           const r=await analyzeFood(file,'label','',recognition.signal);
-          if(!active())return;
-          if(!r.readable||r.kcal==null){status.textContent='The AI couldn’t read a nutrition table here. Crop closer or enter the values.';return;}
+          if(!active())return 'stale';
+          if(!r.readable||r.kcal==null){status.textContent='The AI couldn’t find a nutrition table here. Crop closer, or enter the values.';return 'done';}
           const keep=list.querySelector('fieldset')?.foodSnapshot||{};
           const basis=r.basis==='100ml'?{mlPerServing:100}:r.basis==='100g'?{gramsPerServing:100}:{};
           selectFood({...keep,name:field('food')?.value||keep.name||r.name||'',kcal:r.kcal,protein:r.protein,carbs:r.carbs,fat:r.fat,sugar:r.sugar??undefined,portions:1,gramsPerServing:undefined,mlPerServing:undefined,...basis,
             ...(r.basis==='serving'&&r.serving_amount?{servingAmount:r.serving_amount}:{}),source:keep.gtin?'Own entry':'AI label read'});
           status.textContent='Read by AI'+(r.basis==='serving'?' (per serving)':'')+'. Check each value against the pack.';
-        }catch(error){if(error?.name!=='AbortError'&&active())status.textContent=error.message;}
-        finally{btn.disabled=false;}
-      });
+          return 'done';
+        }catch(error){
+          if(error?.name==='AbortError'||!active())return 'stale';
+          return 'fallback';
+        }finally{btn.disabled=false;}
+      }
       on(sheet,'click','[data-barcode-label]',async(_,btn)=>{
         if(!packageFile){const file=await takeFoodPhoto('label');if(!file||key()!==accountKey)return;packageFile=file;crop=null;turns=0;await showPreview();}
         btn.closest('.diet-missing-actions')?.remove();
@@ -429,7 +449,12 @@ async function editFood(meal, existing, scan=false, initialPhoto, mode='manual')
           const img=sheet.querySelector('img'), status=sheet.querySelector('[data-scan-status]');
           const current = () => sheet.isConnected && photoUrl === url && key() === accountKey;
           img.src=url; img.hidden=false;
-          status.textContent='Scanning…';
+          if (foodVisionReady() && await aiConsent('The meal photo is sent to estimate each food and amount.')) {
+            if (!current()) return;
+            if (await runMealAI('',true)) return;
+          }
+          if (!current()) return;
+          status.textContent='Scanning on this device…';
           try {
             await img.decode();
             if (!current()) return;
@@ -467,16 +492,17 @@ async function editFood(meal, existing, scan=false, initialPhoto, mode='manual')
           if(caption){const note=document.createElement('p');note.className='muted small diet-ai-note';note.textContent=caption;group.querySelector('legend').after(note);}
         };
         const round=(value,step=1)=>value==null||!Number.isFinite(value)?null:Math.round(value/step)*step;
+        // True when the AI answered (even with no foods); false when it failed and the on-device scan should run.
         async function runMealAI(note='',asked=false){
-          if(!mealFile)return;
-          if(!asked&&!await confirmDialog('The photo goes to Google’s Gemini AI to estimate the foods and amounts. Google may use it to improve its AI. Gym Tracker doesn’t store it. Nothing is logged until you confirm.',{title:'Send this photo to the AI?',ok:'Send photo'}))return;
+          if(!mealFile)return false;
+          if(!asked&&!await aiConsent('The meal photo is sent to estimate each food and amount.'))return false;
           aiRun?.abort();aiRun=new AbortController();
           const file=mealFile, button=sheet.querySelector('[data-ai-meal]');
           const current=()=>file===mealFile&&sheet.isConnected&&key()===accountKey;
           button.disabled=true;aiStatus.textContent='Looking at your meal…';aiQuestion.replaceChildren();
           try{
             const r=await analyzeFood(file,'meal',note,aiRun.signal);
-            if(!current())return;
+            if(!current())return true;
             replaceContent(list,html``);
             for(const item of r.items||[]){
               const range=item.grams_low&&item.grams_high&&item.grams_high>item.grams_low?'Estimate '+round(item.grams_low)+'–'+round(item.grams_high)+' g':'Estimate';
@@ -494,7 +520,12 @@ async function editFood(meal, existing, scan=false, initialPhoto, mode='manual')
             }
             const count=(r.items||[]).length;
             aiStatus.textContent=count?count+(count===1?' food':' foods')+' found. These are estimates: check each amount, then log.':(r.note||'No food found in this photo.');
-          }catch(error){if(error?.name!=='AbortError'&&current())aiStatus.textContent=error.message+' You can still add the food yourself.';}
+            return true;
+          }catch(error){
+            if(error?.name==='AbortError'||!current())return true;
+            aiStatus.textContent=error.message+' Using the on-device scan instead.';
+            return false;
+          }
           finally{button.disabled=false;}
         }
         on(sheet,'click','[data-ai-meal]',()=>runMealAI());

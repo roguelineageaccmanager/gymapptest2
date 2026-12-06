@@ -1,4 +1,4 @@
-// Food photo analysis for Meals (not deployed until the owner approves it).
+// Food photo analysis for Meals (deployed 6 Dec 2026, verify_jwt off: it checks the session itself).
 // A signed-in person sends one photo they agreed to upload; Google's Gemini
 // returns either the foods on a plate (one row each, with a portion estimate)
 // or the values on a nutrition label. Nothing is saved here: the app shows the
@@ -10,7 +10,7 @@
 const env = name => Deno.env.get(name) || '';
 // The free tier's limits are shared by everyone using the app, so keep each person's share small.
 const DAILY_LIMIT = 25;
-// Tried in order; the next one is used only if a model id is unknown.
+// Tried in order; the next one is used when a model is unknown, busy or out of free quota.
 const MODELS = [env('GEMINI_MODEL'), 'gemini-4-hydrogen', 'gemini-3.5-flash-lite'].filter(Boolean);
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -106,7 +106,7 @@ Deno.serve(async request => {
     let result = null;
     for (const model of MODELS) {
       result = await ask(model, mode, media, image, note);
-      if (result.status !== 404) break;
+      if (![404, 429, 500, 503].includes(result.status)) break;
     }
     const { status, body: answer } = result;
     if (status === 429) return reply({ error: 'busy' }, 503);
