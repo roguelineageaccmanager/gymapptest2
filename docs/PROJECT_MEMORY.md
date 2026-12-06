@@ -1192,3 +1192,13 @@ Last updated: 2026-10-27 (Europe/Vienna).
 - Routine starts now list missing cable attachments and open the affected routine in Plan. Stats groups setups under the highest ranked row while retaining the local timeline. Wrist flexion and extension receive 20% less uncapped score than the previous preview. Ultra White and Ultra White Glass are available in Appearance.
 - Global strength leaderboard RPC deployed to the live database. It pages signed-in accounts through usernames and shared rank scores, filters blocks in either direction and denies anonymous access. Friend-only details continue through friend_summaries. Preview moved food backup to Settings, added back navigation on full pages, compacted the leaderboard and removed repeated last-set buttons.
 - The 5.0.3 Android release candidate packages the reviewed Meals, Plan, appearance and global rank updates. Hosted meal-photo analysis stays in the draft. The release checks verify that the global rank endpoint exposes aggregate scores with sharing and block controls, and exercise the compact theme grid and centered dialogs at mobile widths.
+
+### Unreleased fixes on branch claude/easy-fixes (6 Dec 2026)
+
+- Toast never covers the control just pressed: when the pressed button (or Install latest update) sits where the toast would appear, the toast moves below it.
+- Favorites, Saved meals and Recent foods choice lists are sorted A–Z (case and accents ignored). Catalogue search keeps relevance order.
+- Sync schedule moved from Plan into Settings → Backup as "Sync schedule & calendar" (signed-in only).
+- Rear muscle map: gluteal regions enlarged (wider and taller), checked to stay clear of lower back, hamstrings and adductors.
+- Customize appearance: each part is its own panel; every color is a full-width row with name, hex code and swatch; switches sit on the right with consistent text; Accent color and color groups use matching +/− rows.
+- Still to do from the interrupted ChatGPT session: calendar daily rank + Exercises done/Meals eaten (Codex finished these locally but never pushed), new-user tutorial, evening water/checklist reminders, friend-request push notifications (needs a live Supabase change; owner approval pending).
+- Validation so far: visual check in a phone-sized browser; sw.js BUILD updated. Lint/unit/e2e not yet run locally (Node not installed on this PC).

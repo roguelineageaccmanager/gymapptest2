@@ -329,18 +329,18 @@ async function editFood(meal, existing, scan=false, initialPhoto, mode='manual')
       on(sheet,'click','[data-package-camera]',async()=>{const file=await takeFoodPhoto(mode);if(file && key()===accountKey)await selectPackage(file);});
       on(sheet,'change','[data-package-file]',(_,input)=>{const file=input.files[0];input.value='';void selectPackage(file);});
       on(sheet,'click','[data-choice=diet-favorite]',async (_,trigger)=>{
-        const foods=favorites(), id=await chooseOption({trigger,title:'Favorite foods',options:foods.map(r=>({value:r.id,label:r.name}))});
+        const foods=favorites(), id=await chooseOption({trigger,title:'Favorite foods',options:foods.map(r=>({value:r.id,label:r.name})).sort(byLabel)});
         const found=foods.find(r=>r.id===id);
         if(found && key()===accountKey && sheet.isConnected)selectFood(found);
       });
       on(sheet,'click','[data-choice=diet-recipe]',async (_,trigger)=>{
         const versions=recipes().filter((r,i,all)=>all.findLastIndex(v=>v.name===r.name)===i);
-        const id=await chooseOption({trigger,title:'Saved meals',options:versions.map(r=>({value:r.id,label:r.name}))});
+        const id=await chooseOption({trigger,title:'Saved meals',options:versions.map(r=>({value:r.id,label:r.name})).sort(byLabel)});
         const found=versions.find(r=>r.id===id);
         if(found && key()===accountKey && sheet.isConnected) selectFood({...found.food,recipeVersion:id});
       });
       on(sheet,'click','[data-choice=diet-recent]',async (_,trigger)=>{
-        const value = await chooseOption({trigger,title:'Recent foods',options:recent.map(name=>({value:name,label:name}))});
+        const value = await chooseOption({trigger,title:'Recent foods',options:recent.map(name=>({value:name,label:name})).sort(byLabel)});
         if (!value || accountKey !== key() || !sheet.isConnected) return;
         const row = diary().slice().reverse().find(item=>item.name===value);
         if (!row) return;
@@ -435,6 +435,8 @@ async function editFood(meal, existing, scan=false, initialPhoto, mode='manual')
   renderDiet();
 }
 
+// Choice lists of foods read A to Z (accents and case ignored, numbers in order).
+const byLabel = (a,b) => a.label.localeCompare(b.label, undefined, {sensitivity:'base', numeric:true});
 const favorites = () => read(key()+':favorites',[]);
 const recipes = () => read(key()+':recipes',[]);
 async function saveRecipe(meal,date) {

@@ -18,7 +18,7 @@ import { restSound } from '../domain/rest-sounds.js';
 import { editRestDay } from './rest-day-editor.js';
 import { capitalizedWorkoutName, sanitizeWorkout, workoutBadge, displaySets, renameInSchedule, MAX_SETS, DEFAULT_TARGET } from '../domain/plan.js';
 import { catalogueRegionLabels, CATALOG, GROUP_FILTERS, EQUIPMENT_FILTERS } from '../domain/catalog.js';
-import { account, refreshCalendarData } from '../cloud/sync.js';
+import { account } from '../cloud/sync.js';
 import { shareWorkout } from '../cloud/social.js';
 import { confirmDialog, promptDialog } from './sheet.js';
 import { renameRunningWorkout } from './session.js';
@@ -48,7 +48,6 @@ function weekView() {
       ${DOW.map((day,i)=>html`<button type="button" class="row row-btn week-slot${i===today?' is-today':''}" aria-haspopup="dialog" data-day="${i}" data-key="wd-${i}" aria-label="${day}: ${state.schedule[i]||'Rest'}" aria-current="${i===today?'date':'false'}">
         <span class="row-day">${day.slice(0,3)}</span><span class="row-main"><b class="${state.schedule[i]?'':'muted'}">${state.schedule[i]||'Rest'}</b></span><span class="chev">${icons.chevron}</span></button>`)}
     </section>
-    ${account.user && account.ready ? html`<button type="button" class="link-btn" data-sync-schedule data-key="sync-schedule">Sync schedule</button>` : ''}
     ${account.statusTone === 'error' && account.status ? html`<p class="hint" role="status" data-key="schedule-sync-error">${account.status}</p>` : ''}
     <div class="plan-routines-heading"><h2 class="section-title" data-key="mine">My workouts</h2>
       <button type="button" class="btn btn-primary btn-block" data-new data-key="new">${icons.plus} New workout</button></div>
@@ -417,17 +416,6 @@ export function initPlan() {
     renderPlan();
   });
   on(page, 'click', '[data-day]', (e, b) => chooseForDay(+b.dataset.day, b));
-  on(page, 'click', '[data-sync-schedule]', async (event, button) => {
-    const owner = account.user?.id;
-    button.disabled = true;
-    try {
-      const synced = await refreshCalendarData({ force: true });
-      if (owner !== account.user?.id) return;
-      toast(synced ? 'Schedule and calendar synced.' : account.status || 'Could not sync. Try again.', { tone: synced ? undefined : 'error' });
-    } finally {
-      button.disabled = false;
-    }
-  });
   on(page, 'click', '[data-open-exercise]', (_, button) => openExerciseEditor(button.closest('[data-ex]').dataset.ex));
   on(page,'click','[data-routine-back]',()=>history.back());
   on(page, 'click', '[data-close-exercise]', () => closeExerciseEditor());

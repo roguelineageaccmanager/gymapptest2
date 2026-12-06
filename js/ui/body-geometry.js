@@ -1,6 +1,7 @@
 // Anatomical polygons adapted from react-body-highlighter (MIT), GV79.
 // Source commit d03fcd8740033721a51f5a2682de02ec31df92ba. See vendor/body-highlighter-LICENSE.txt.
 // Original limb contours retained; distinct mid-back and lateral forearm regions.
+// Gluteal regions enlarged (wider hips, taller) while staying clear of the lower back and hamstrings.
 export const BACK_ANCHORS = [[0,0],[200,241],[370,370],[750,700],[1100,1010],[1260,1240],[1664,1570],[2000,1850],[2200,1950]];
 export const BODY_GEOMETRY = {
   "front": [
@@ -166,8 +167,8 @@ export const BODY_GEOMETRY = {
     {
       "muscle": "gluteal",
       "points": [
-        "485 1035 456 1010 405 1030 352 1062 322 1100 313 1150 318 1198 339 1230 378 1238 426 1222 466 1191 483 1150",
-        "515 1035 544 1010 595 1030 648 1062 678 1100 687 1150 682 1198 661 1230 622 1238 574 1222 534 1191 517 1150"
+        "489 1030 458 992 400 998 340 1028 302 1078 287 1140 291 1196 312 1232 345 1246 385 1244 428 1229 468 1198 486 1152",
+        "511 1030 542 992 600 998 660 1028 698 1078 713 1140 709 1196 688 1232 655 1246 615 1244 572 1229 532 1198 514 1152"
       ]
     },
     {

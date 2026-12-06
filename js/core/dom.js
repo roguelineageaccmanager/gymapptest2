@@ -283,6 +283,15 @@ function positionTopToast() {
     : document.querySelector('.page.active .editor-top') || $('updateBanner');
   const bottom = anchor?.getClientRects().length ? Math.max(0, anchor.getBoundingClientRect().bottom) : 0;
   el.style.setProperty('--toast-anchor-bottom', bottom + 'px');
+  // Never cover the control that was just pressed (e.g. Install latest update):
+  // when it sits where the toast would appear, the toast moves below it.
+  const box = el.getBoundingClientRect();
+  const pressed = [toastOrigin, document.activeElement, document.querySelector('.page.active [data-apply-update], .page.active [data-apply-android-update]')]
+    .find(c => c && c !== document.body && c.isConnected && !el.contains(c) && c.getClientRects().length && (() => {
+      const r = c.getBoundingClientRect();
+      return r.bottom > box.top - 4 && r.top < box.bottom + 4 && r.right > box.left && r.left < box.right;
+    })());
+  if (pressed) el.style.setProperty('--toast-anchor-bottom', Math.max(bottom, pressed.getBoundingClientRect().bottom) + 'px');
 }
 const nextWaiting = () => { const w = waiting.shift(); if (w) toast(w.message, { ...w.options, waited: true }); };
 /**

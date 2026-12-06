@@ -2451,3 +2451,46 @@ html:root .confirmation-sheet .sheet-actions .btn-primary { background: var(--se
 .keyboard-open :is(input,textarea,select):focus { font-size:max(16px,1em); }
 .keyboard-open .sheet-actions,.keyboard-open .session-dock,.keyboard-open .chat-compose { flex-shrink:0; }
 .keyboard-open .sheet-actions .btn { min-height:44px; }
+
+/* Customize appearance: each part is its own panel, and every color is a
+   full-width row (name left, code and swatch right) like the rest of Settings. */
+[data-key="appearance"] { display: grid; gap: 14px; --divider: color-mix(in srgb, var(--text) 12%, transparent); }
+[data-key="appearance"] > .theme-section {
+  gap: 10px; padding: 14px; border: 1px solid var(--divider); border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+}
+[data-key="appearance"] > .theme-section > h3 { font-size: 16px; letter-spacing: -.01em; }
+[data-key="appearance"] .toggle { justify-content: space-between; flex-direction: row-reverse; min-height: 44px; font-size: 14px; font-weight: 600; line-height: 1.3; }
+[data-key="appearance"] .toggle > span { flex: 1; }
+[data-key="appearance"] .theme-section > .hint { margin: -6px 0 0; font-size: 12px; }
+[data-key="appearance"] .wallpaper-palette,
+[data-key="appearance"] .background-color-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+[data-key="appearance"] .customize-colors { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+[data-key="appearance"] .color-pick {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  min-height: 52px; margin: 0; padding: 6px 0; font-size: 14px; font-weight: 600;
+  border-top: 1px solid var(--divider);
+}
+[data-key="appearance"] .wallpaper-palette > :first-child,
+[data-key="appearance"] .background-color-controls > .color-pick:first-child { border-top: 0; }
+[data-key="appearance"] .wallpaper-palette > .toggle { border-top: 1px solid var(--divider); }
+[data-key="appearance"] .color-pick > span { flex: 1; min-width: 0; order: 0; }
+[data-key="appearance"] .color-pick > .color-hex { order: 1; }
+[data-key="appearance"] .color-pick > input { order: 2; flex: none; }
+[data-key="appearance"] .color-pick input { width: 34px; height: 34px; padding: 0; border-radius: 10px; border: 1px solid var(--line-strong); box-shadow: inset 0 0 0 2px var(--surface); }
+[data-key="appearance"] .color-pick input::-webkit-color-swatch-wrapper,
+[data-key="appearance"] .color-pick input::-webkit-color-swatch,
+[data-key="appearance"] .color-pick input::-moz-color-swatch { border-radius: 9px; }
+[data-key="appearance"] .color-hex { color: var(--muted); font: 500 12px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .02em; }
+[data-key="appearance"] .color-pick:focus-within input { outline: 2px solid var(--accent); outline-offset: 2px; }
+[data-key="appearance"] .color-group { border-top: 1px solid var(--divider); }
+[data-key="appearance"] .customize-colors > .color-group:first-child { border-top: 0; }
+[data-key="appearance"] .color-group > summary { min-height: 50px; padding: 10px 0; font-size: 15px; }
+[data-key="appearance"] .color-group > .background-color-controls { padding: 0 0 8px 12px; border-left: 2px solid var(--divider); margin-bottom: 10px; }
+[data-key="appearance"] .reset-colors { justify-self: start; margin-top: 10px; }
+[data-key="appearance"] .accent-options { margin: 4px 0 0; border-top: 1px solid var(--divider); }
+[data-key="appearance"] .accent-options > summary { display: flex; justify-content: space-between; align-items: center; list-style: none; font-size: 15px; }
+[data-key="appearance"] .accent-options > summary::-webkit-details-marker { display: none; }
+[data-key="appearance"] .accent-options > summary::after { content: "+"; color: var(--muted); font-size: 20px; font-weight: 400; }
+[data-key="appearance"] .accent-options[open] > summary::after { content: "\2212"; }
+[data-key="appearance"] .nav-opacity-control { margin: 0; }

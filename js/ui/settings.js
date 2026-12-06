@@ -14,7 +14,7 @@ import { sessionKey, exerciseNames } from '../domain/logs.js';
 import { cloudConfigured } from '../cloud/client.js';
 import {
   account, signIn, signUp, resendConfirmation, resetPassword, verifyRecoveryCode, updatePassword, signOut, changeUsername, changeDisplayName, changeEmail,
-  deleteAccount, stopSyncs, signOutFinishing,
+  deleteAccount, stopSyncs, signOutFinishing, refreshCalendarData,
 } from '../cloud/sync.js';
 import { shareTheme } from '../cloud/themes.js';
 import { THEME_SETS, cleanAppearance, cleanThemePresets, applyAppearance } from '../domain/appearance.js';
@@ -277,16 +277,16 @@ function appearanceCard() {
     <section class="theme-section"><h3>Themes and accent</h3>${themeLibrary()}
     <details class="accent-options"${accentOpen ? raw(' open') : ''}><summary>Accent color</summary><div class="field"><span id="colorLabel" class="sr-only">Accent colors</span>
       <div class="chips wrap" role="radiogroup" aria-labelledby="colorLabel">${PRESETS.map((p, i) => radio(t.preset === p.id, raw(` data-preset="${p.id}"`), p.name, html`<span class="swatch" data-swatch="${p.id}" aria-hidden="true"></span>`, t.preset === p.id || (t.preset === 'custom' && i === 0)))}</div>
-      <label class="color-pick"><input type="color" data-custom-color value="${t.preset === 'custom' ? t.color : t.accent}"> <span>Your own color${t.preset === 'custom' ? ' (chosen)' : ''}</span></label>
+      <label class="color-pick"><input type="color" data-custom-color value="${t.preset === 'custom' ? t.color : t.accent}"><span>Your own color${t.preset === 'custom' ? ' (chosen)' : ''}</span><code class="color-hex" aria-hidden="true">${String(t.preset === 'custom' ? t.color : t.accent).toUpperCase()}</code></label>
     </div>
     </details></section>
     <section class="theme-section"><h3>Wallpaper</h3>
     <label class="toggle"><input type="checkbox" data-wallpaper-toggle="wallpaperGlass"${(state.settings.wallpaperGlass ?? usesGlassSurfaces(state.settings)) ? raw(' checked') : ''}><span>Gradient wallpaper</span></label>
     <div class="wallpaper-palette">
-      <label class="color-pick"><input type="color" data-wallpaper-color="backgroundColor" value="${backgroundColor}">Start color</label>
-      <label class="color-pick"><input type="color" data-wallpaper-color="wallpaperMiddle" value="${state.settings.wallpaperMiddle || surfaceColor}">Second color</label>
-      <label class="toggle"><input type="checkbox" data-wallpaper-toggle="thirdWallpaperColor"${state.settings.thirdWallpaperColor ? raw(' checked') : ''}>Third color</label>
-      ${state.settings.thirdWallpaperColor ? html`<label class="color-pick"><input type="color" data-wallpaper-color="wallpaperEnd" value="${state.settings.wallpaperEnd || t.accent}">End color</label>` : ''}
+      <label class="color-pick"><input type="color" data-wallpaper-color="backgroundColor" value="${backgroundColor}"><span>Start color</span><code class="color-hex" aria-hidden="true">${backgroundColor.toUpperCase()}</code></label>
+      <label class="color-pick"><input type="color" data-wallpaper-color="wallpaperMiddle" value="${state.settings.wallpaperMiddle || surfaceColor}"><span>Second color</span><code class="color-hex" aria-hidden="true">${(state.settings.wallpaperMiddle || surfaceColor).toUpperCase()}</code></label>
+      <label class="toggle"><input type="checkbox" data-wallpaper-toggle="thirdWallpaperColor"${state.settings.thirdWallpaperColor ? raw(' checked') : ''}><span>Third color</span></label>
+      ${state.settings.thirdWallpaperColor ? html`<label class="color-pick"><input type="color" data-wallpaper-color="wallpaperEnd" value="${state.settings.wallpaperEnd || t.accent}"><span>End color</span><code class="color-hex" aria-hidden="true">${(state.settings.wallpaperEnd || t.accent).toUpperCase()}</code></label>` : ''}
     </div>
     </section>
     <section class="theme-section"><h3>Glass and transparency</h3>
@@ -298,17 +298,17 @@ function appearanceCard() {
     ${[['surfaceAlpha','Surface opacity',77],['outlineAlpha','Button glow',0]].map(([key,label,fallback]) => html`<label class="field nav-opacity-control"><span>${label} <output>${state.settings[key] ?? fallback}%</output></span><input type="range" min="0" max="100" data-alpha="${key}" value="${state.settings[key] ?? fallback}" aria-label="${label}"></label>`)}
 
     </section>
-    <div class="theme-section"><h3>Colors by element</h3>
+    <section class="theme-section"><h3>Colors by element</h3>
 <div class="customize-colors" data-key="customize-colors">
       ${groups.map(([title, colors]) => html`<details class="color-group" data-color-group="${title}"${openColorGroups.has(title) ? raw(' open') : ''}><summary>${title}</summary>
         ${title === 'Bottom navigation' ? html`<div class="nav-glass-settings">
           <label class="toggle"><input type="checkbox" data-nav-glass${glass ? raw(' checked') : ''}><span>Glass effect</span></label>
           <label class="field nav-opacity-control"><span>Opacity <output>${opacity}%</output></span><input type="range" min="${MIN_NAV_OPACITY}" max="100" step="1" value="${opacity}" data-nav-opacity aria-label="Bottom navigation opacity"${glass ? '' : raw(' disabled')}></label>
         </div>` : ''}
-        <div class="background-color-controls">${colors.map(([attribute, key, label, fallback]) => html`<label class="color-pick"><input type="color"${raw(' data-' + attribute)} aria-label="${title === 'Bottom navigation' ? 'Bottom navigation ' + label.toLowerCase() : label === 'Input fields' ? 'Input fields and set controls' : label === 'Workout badges' ? 'Workout letter badges' : label}" value="${state.settings[key] || fallback}"><span>${label}</span></label>`)} </div></details>`)}
-      <button type="button" class="link-btn inline" data-reset-background>Reset custom colors</button>
+        <div class="background-color-controls">${colors.map(([attribute, key, label, fallback]) => html`<label class="color-pick"><input type="color"${raw(' data-' + attribute)} aria-label="${title === 'Bottom navigation' ? 'Bottom navigation ' + label.toLowerCase() : label === 'Input fields' ? 'Input fields and set controls' : label === 'Workout badges' ? 'Workout letter badges' : label}" value="${state.settings[key] || fallback}"><span>${label}</span><code class="color-hex" aria-hidden="true">${(state.settings[key] || fallback).toUpperCase()}</code></label>`)} </div></details>`)}
+      <button type="button" class="btn btn-soft btn-sm reset-colors" data-reset-background>Reset custom colors</button>
     </div>
-    </div>
+    </section>
   </section>`;
 }
 
@@ -335,6 +335,7 @@ function backupCard() {
   const switched = !!readText(KEYS.switchBackup);
   return html`<section class="card" data-key="backup">
     <h2>Backup</h2>
+    ${account.user && account.ready ? html`<button type="button" class="row row-btn" data-sync-schedule><span>${icons.calendar} Sync schedule &amp; calendar</span> ${icons.chevron}</button>` : ''}
     <div class="btn-row">
       <button type="button" class="btn btn-soft" data-backup-file>${icons.download} Save file</button>
       <button type="button" class="btn btn-soft" data-backup-copy>${icons.copy} Copy</button>
@@ -712,7 +713,11 @@ export function initSettings() {
     applyTheme();
     renderSettings();
   };
-  on(page, 'input', 'input[type="color"]', (e, input) => previewColor(input));
+  on(page, 'input', 'input[type="color"]', (e, input) => {
+    previewColor(input);
+    const hex = input.closest('.color-pick')?.querySelector('.color-hex');
+    if (hex && /^#[0-9a-f]{6}$/i.test(input.value)) hex.textContent = input.value.toUpperCase();
+  });
   on(page, 'focusout', 'input[type="color"]', () => page.querySelector('.preview-screen')?.removeAttribute('style'));
   on(page, 'change', '[data-training-pref]', (_, input) => {
     state.settings[input.dataset.trainingPref] = input.checked;
@@ -817,6 +822,18 @@ export function initSettings() {
     toast(r || 'Your account was deleted.', { tone: r ? 'error' : 'default' });
   });
   // Busy while it works (a second tap must not start a second download).
+  // Retries the cloud sync of the weekly schedule and calendar (moved here from Plan).
+  on(page, 'click', '[data-sync-schedule]', async (event, button) => {
+    const owner = account.user?.id;
+    button.disabled = true;
+    try {
+      const synced = await refreshCalendarData({ force: true });
+      if (owner !== account.user?.id) return;
+      toast(synced ? 'Schedule and calendar synced.' : account.status || 'Could not sync. Try again.', { tone: synced ? undefined : 'error' });
+    } finally {
+      button.disabled = false;
+    }
+  });
   on(page, 'click', '[data-apply-update]', async () => {
     applyingUpdate = true;
     renderSettings();
