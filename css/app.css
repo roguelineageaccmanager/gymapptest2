@@ -508,7 +508,7 @@ textarea.input { resize: vertical; min-height: 64px; }
 .hero-meta { color: var(--muted) !important; margin: 0 0 12px !important; font-size: 15px; }
 .hero-card.done .eyebrow { color: var(--accent-text); }
 .hero-card.rest { padding: 0; overflow: hidden; background: var(--surface); border-color: var(--line); }
-.hero-card.rest .rest-img { display: block; width: 100%; height: clamp(160px, 48vw, 240px); object-fit: fill; }
+.hero-card.rest .rest-img { display: block; width: 100%; height: clamp(160px, 48vw, 240px); object-fit: cover; }
 .rest-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; }
 .hero-card.rest .rest-footer h2 { font-size: clamp(24px, 7vw, 32px); margin: 0; }
 .train-anyway { flex: none; min-height: 34px; padding: 0 11px; border-radius: 10px; font-size: 12px; background: var(--control-bg, var(--surface)); border-color: var(--line); color: var(--button-text, var(--control-ink, var(--text))); }
@@ -2693,3 +2693,46 @@ input[type=range] { --track: color-mix(in srgb, var(--fill-color) 22%, transpare
 .update-banner:active { scale: .97; }
 @keyframes update-pop { from { opacity: 0; transform: translateY(-8px) scale(.96); } }
 @media (prefers-reduced-motion: reduce) { .update-banner { animation: none; } }
+/* Calendar rank: small emblem above the day number, "Gold 1" under it. */
+.rank-emblem.cal { width: 17px; height: 19px; margin-bottom: 1px; filter: none; }
+.rank-emblem.cal::after { display: none; }
+.cal-cell.ranked .cal-num { line-height: 1; }
+.cal-rank { text-transform: none; letter-spacing: 0; font-size: 9px; }
+.day-rank { gap: 10px; margin-bottom: 10px; }
+.day-rank > span { display: grid; gap: 1px; font-size: 12px; }
+.day-rank > span b { font-size: 15px; }
+
+/* Today: richer workout card, weekly progress and quieter rest days. */
+.hero-card.workout-ready { display: grid; gap: 12px; padding: 18px; }
+.workout-ready .ready-head { min-width: 0; }
+.workout-ready .hero-title { font-size: clamp(26px, 7.5vw, 34px); margin: 4px 0 2px; }
+.workout-ready .ready-facts { margin: 0; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ready-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; border-radius: var(--r-md); background: color-mix(in srgb, var(--text) 4%, transparent); padding: 4px 12px; }
+.ready-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 8px 0; font-size: 14px; font-weight: 600; }
+.ready-list li + li { border-top: 1px solid color-mix(in srgb, var(--text) 6%, transparent); }
+.ready-list li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ready-list li small { flex: none; color: var(--muted); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ready-list .ready-more { color: var(--muted); font-size: 12px; justify-content: flex-start; }
+.workout-ready .ready-last { margin: -2px 0 0; font-size: 12px; color: var(--muted); }
+.workout-ready #startToday { min-height: 50px; font-size: 16px; gap: 6px; }
+.workout-ready #startToday .icon { width: 18px; height: 18px; }
+.week-progress { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; margin: -6px 0 10px; font-size: 13px; color: var(--muted); }
+.week-progress b { color: var(--text); font-size: 15px; }
+.week-progress progress { appearance: none; -webkit-appearance: none; width: 100%; height: 6px; border: 0; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.week-progress progress::-webkit-progress-bar { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.week-progress progress::-webkit-progress-value { background: var(--selected-bg, var(--accent)); border-radius: 99px; }
+.week-progress progress::-moz-progress-bar { background: var(--selected-bg, var(--accent)); border-radius: 99px; }
+.up-row.rest { min-height: 40px; padding-block: 6px; opacity: .7; }
+.up-row.rest .up-name { font-size: 14px; }
+.up-row.rest .up-day b { font-size: 13px; }
+.fuel-card { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: -4px 0 16px; }
+.fuel-item { display: grid; gap: 4px; padding: 10px 12px; border: 0; border-radius: var(--r-md); background: var(--surface); color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+.fuel-label { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.fuel-value { font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fuel-value b { font-size: 17px; }
+.fuel-value small { font-size: 11px; color: var(--muted); }
+.fuel-item progress { appearance: none; -webkit-appearance: none; width: 100%; height: 4px; border: 0; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.fuel-item progress::-webkit-progress-bar { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.fuel-item progress::-webkit-progress-value { background: var(--accent); border-radius: 99px; }
+.fuel-item progress::-moz-progress-bar { background: var(--accent); border-radius: 99px; }
+.fuel-item:active { scale: .98; }

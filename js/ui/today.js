@@ -4,13 +4,15 @@ import { $, html, render, on, busyAttr } from '../core/dom.js';
 import { ymd, fmtLong, fmtShort, mondayIndex, addDays, startOfWeek, DOW, MONTHS, fmtClock } from '../core/dates.js';
 import { go, refresh } from '../core/router.js';
 import { state, restImage } from '../state.js';
-import { workoutSummary, workoutBadge, scheduleOn } from '../domain/plan.js';
+import { workoutSummary, workoutBadge, scheduleOn, displaySets, estimateMinutes } from '../domain/plan.js';
+import { exerciseDisplayName } from '../domain/exercises.js';
 import { openSession, getActive } from './session.js';
 import { pickWorkout, openDay } from './calendar.js';
 import { icons } from './icons.js';
 import { sessionKey, workingSetProgress } from '../domain/logs.js';
 import { refreshCalendarData } from '../cloud/sync.js';
 import { listen } from '../core/store.js';
+import { todayFuel, showDietSection } from './diet.js';
 
 let upcomingDays = 14;
 
@@ -79,9 +81,50 @@ function hero() {
       <div class="btn-row"><button type="button" class="btn train-anyway" aria-haspopup="dialog" data-log-any>Train anyway</button></div></div></section>`;
   }
   const list = state.workouts[name] || [];
+  const sets = list.reduce((n, e) => n + displaySets(e), 0), minutes = estimateMinutes(list);
+  const last = lastDone(name, today);
+  const facts = [list.length + (list.length === 1 ? ' exercise' : ' exercises'), sets + (sets === 1 ? ' set' : ' sets'), Number.isFinite(minutes) ? '≈ ' + minutes + ' min' : '', last ? 'last ' + fmtShort(last) : 'first time'].filter(Boolean);
+  const shown = list.slice(0, list.length > 4 ? 3 : 4);
   return html`<section class="card hero-card workout-ready" data-key="hero">
-    <div><p class="eyebrow">Today’s workout</p><h2 class="hero-title">${name}</h2></div>
-    <button type="button" class="btn btn-primary btn-sm" data-start="${name}" data-key="hero-action" id="startToday"${busyAttr(!list.length)}>View workout</button></section>`;
+    <div class="ready-head"><p class="eyebrow">Today’s workout</p><h2 class="hero-title">${name}</h2>
+      <p class="ready-facts">${facts.join(' · ')}</p></div>
+    ${shown.length ? html`<ol class="ready-list">${shown.map(e => html`<li><span>${exerciseDisplayName(e.name)}</span><small>${displaySets(e)} × ${e.target || '—'}</small></li>`)}${list.length > shown.length ? html`<li class="ready-more">+${list.length - shown.length} more</li>` : ''}</ol>` : ''}
+    <button type="button" class="btn btn-primary btn-block" data-start="${name}" data-key="hero-action" id="startToday"${busyAttr(!list.length)}>View workout ${icons.chevron}</button></section>`;
+}
+
+/** Calories and water so far today; each opens its Meals section. */
+function fuel() {
+  const f = todayFuel();
+  if (!f.kcal && !f.water && !f.kcalGoal) return ''; // hidden for people who don't track food
+  const meter = (section, label, value, goal, unit) => {
+    const pct = goal ? Math.min(100, Math.round(value / goal * 100)) : 0;
+    return html`<button type="button" class="fuel-item" data-fuel="${section}" aria-label="${label}: ${value.toLocaleString()} ${goal ? 'of ' + goal.toLocaleString() + ' ' : ''}${unit}. Open ${section}">
+      <span class="fuel-label">${label}</span><span class="fuel-value"><b>${value.toLocaleString()}</b>${goal ? html`<small> / ${goal.toLocaleString()} ${unit}</small>` : html`<small> ${unit}</small>`}</span>
+      <progress max="100" value="${pct}" aria-hidden="true"></progress></button>`;
+  };
+  return html`<section class="fuel-card" data-key="fuel" aria-label="Food and water today">
+    ${meter('Overview', 'Eaten', f.kcal, f.kcalGoal, 'kcal')}${meter('Water', 'Water', f.water, f.waterGoal, 'ml')}</section>`;
+}
+
+/** The most recent day before `today` on which this workout was logged. */
+function lastDone(name, today) {
+  return Object.keys(state.logs).filter(date => date < today && (state.logs[date] || []).some(s => s.day === name)).sort().at(-1) || null;
+}
+
+/** "3 of 5 workouts done" for the current week (logged days vs. planned days). */
+function weekProgress() {
+  const start = startOfWeek();
+  let planned = 0, done = 0;
+  for (let i = 0; i < 7; i++) {
+    const date = ymd(addDays(start, i));
+    const plan = scheduleOn(state.schedule, state.scheduleHistory, date)[i];
+    if (plan && !state.bypass[date]) planned++;
+    if (loggedOn(date)) done++;
+  }
+  if (!planned && !done) return '';
+  const goal = Math.max(planned, done), pct = Math.round(done / goal * 100);
+  return html`<div class="week-progress" data-key="week-progress"><span><b>${done}</b> of ${goal} workouts this week</span>
+    <progress max="100" value="${pct}" aria-label="Week progress">${pct}%</progress></div>`;
 }
 
 function upcoming() {
@@ -97,7 +140,7 @@ function upcoming() {
     // Rows are keyed by date; a rest day has nothing to open, so it is not a button.
     rows.push(w
       ? html`<li data-key="up-${ds}"><button type="button" class="up-row${done ? ' done' : ''}" data-preview="${ds}">${inner}<span class="chev">${icons.chevron}</span></button></li>`
-      : html`<li data-key="up-${ds}"><div class="up-row rest">${inner}<img class="up-thumb" src="${restImage()}" alt="" loading="lazy" decoding="async"></div></li>`);
+      : html`<li data-key="up-${ds}"><div class="up-row rest">${inner}</div></li>`);
   }
   return html`<div class="up-weeks" data-key="up-weeks">${[...weeks].map(([monday, rows]) => {
       const sunday = ymd(addDays(new Date(monday + 'T12:00:00'), 6));
@@ -115,8 +158,10 @@ export function renderToday() {
     <header class="top" data-key="top"><div><h1>Today</h1><p class="today-date">${fmtLong(today)}</p></div>
       <div class="top-actions">${streakBadge()}
       <button type="button" class="icon-btn" data-open-settings aria-label="Settings">${icons.settings}</button></div></header>
+    ${weekProgress()}
     ${weekStrip()}
     ${hero()}
+    ${fuel()}
     ${Object.keys(state.workouts).length ? html`<h2 class="sr-only" data-key="up-title">Coming up</h2>${upcoming()}` : ''}`);
 }
 
@@ -139,6 +184,7 @@ export function initToday() {
     else openDay(date);
   });
   on(page, 'click', '[data-go]', (e, b) => go(b.dataset.go));
+  on(page, 'click', '[data-fuel]', (e, b) => { showDietSection(b.dataset.fuel); go('diet'); });
   on(page, 'click', '[data-go-crew]', () => go('crew'));
   on(page, 'click', '[data-more]', () => {
     const first = ymd(addDays(new Date(), upcomingDays + 1));

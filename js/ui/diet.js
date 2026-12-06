@@ -173,6 +173,15 @@ export function foodBackupControls() {
     <div class="btn-row">${button('json','Export JSON')} ${button('csv','Export CSV')} ${button('import','Import diary')}</div>
     <input type="file" accept=".json,.csv,application/json,text/csv" data-diet-import hidden></details>`;
 }
+/** Today's calories and water against their goals, for the Today screen. */
+export function todayFuel() {
+  const date = ymd(), rows = diary().filter(row => row.date === date);
+  const water = waterEntries().filter(entry => entry.date === date).reduce((sum, entry) => sum + entry.ml, 0);
+  return { kcal: Math.round(total(rows, 'kcal')), kcalGoal: (read(goalKey(), {}) || {}).kcal || 0, water, waterGoal: waterGoal() };
+}
+/** Opens Meals on today's date at the given section the next time it renders. */
+export function showDietSection(name) { if (sections.includes(name)) { owner = key(); section = name; selected = null; } }
+
 export function renderDiet() {
   if (owner !== key()) { owner=key();selected=null;section='Overview'; }
   if(read(key()+':schema',0)!==2){
