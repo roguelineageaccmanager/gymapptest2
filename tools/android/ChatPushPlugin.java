@@ -23,6 +23,9 @@ public class ChatPushPlugin extends Plugin {
             NotificationChannel channel = new NotificationChannel("gym_app_updates", "App updates", NotificationManager.IMPORTANCE_DEFAULT);
             channel.setDescription("Tells you when a new version of the app is out");
             getContext().getSystemService(NotificationManager.class).createNotificationChannel(channel);
+            NotificationChannel dates = new NotificationChannel("gym_dates", "Gym dates", NotificationManager.IMPORTANCE_DEFAULT);
+            dates.setDescription("Tells you when a friend is going to the gym");
+            getContext().getSystemService(NotificationManager.class).createNotificationChannel(dates);
         }
         FirebaseMessaging messaging = FirebaseMessaging.getInstance(); messaging.setAutoInitEnabled(true);
         messaging.getToken().addOnCompleteListener(task -> {
