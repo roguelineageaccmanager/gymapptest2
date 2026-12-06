@@ -155,5 +155,6 @@ test('rename and delete a workout keep the schedule consistent', async ({ page }
   await page.locator('[data-edit="Upper A"]').click();
   await page.locator('[data-delete]').click();
   await sheetAction(page, 'Delete');
-  await expect(page.locator(`[data-day="${dow}"] b`)).toHaveText('Rest');
+  // A day whose workout was deleted is unplanned again ("None"), not silently Rest.
+  await expect(page.locator(`[data-day="${dow}"] b`)).toHaveText('None');
 });
