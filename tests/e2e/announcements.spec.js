@@ -21,7 +21,7 @@ async function setup(page,isAdmin){
   account.user={id,user_metadata:{role:'admin'}};account.profile={username:'rat'};account.ready=true;
   supabase.auth.getSession=async()=>({data:{session:{user:{id:account.user.id},access_token:'announcement-test'}}});
  },uid);
- await tab(page,'crew');await expect(page.locator('[data-crew-tab]')).toHaveText(['Leaderboard','Friends','Announcements']);await page.locator('[data-crew-tab=announcements]').click();
+ await tab(page,'crew');await expect(page.locator('[data-crew-tab]')).toHaveText(['Leaderboard','Friends','Gym dates','Announcements']);await page.locator('[data-crew-tab=announcements]').click();
  await expect(page.locator('.announcements-panel')).toContainText('No announcements yet.');
  return {writes:()=>writes,setFail:value=>{fail=value;},posts:()=>posts};
 }

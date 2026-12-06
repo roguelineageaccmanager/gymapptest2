@@ -23,7 +23,7 @@ test('full emoji search and photo comments preserve failed drafts, paging, keybo
  await page.setViewportSize({width:320,height:400});await page.locator('#photoCommentInput').focus();await expect.poll(()=>page.locator('[data-post-comment]').evaluate(el=>el.getBoundingClientRect().bottom<=400)).toBe(true);await page.screenshot({path:test.info().outputPath('photo-comments-keyboard.png'),animations:'disabled'});
  await page.evaluate(async id=>{(await import('/js/cloud/sync.js')).account.user={id};window.dispatchEvent(new CustomEvent('gym:account'));},friend);await expect(page.locator('.photo-comments-sheet')).toHaveCount(0);
 });
-test('first-use screens match the current theme, weekly plan edits keep their data and legacy gym dates stay hidden',async({page})=>{
+test('first-use screens match the current theme, weekly plan edits keep their data and gym dates stay out of the signed-out screens',async({page})=>{
  await mock(page);const dateCalls=[];page.on('request',r=>{if(/rest\/v1\/(gym_dates|gym_date_rsvps|gym_date_invites|rpc\/gym_date_counts)/.test(r.url()))dateCalls.push(r.url());});
  await page.addInitScript(()=>{localStorage.setItem('gymSettings',JSON.stringify({buttonColor:'#173247',surfaceColor:'#102332',textColor:'#e8f2ff'}));});
  await open(page);
@@ -36,5 +36,5 @@ test('first-use screens match the current theme, weekly plan edits keep their da
  await page.evaluate(async()=>{const {state}=await import('/js/state.js');state.workouts={Push:[{name:'T-Bar Row',cat:'back',sets:2,target:'8–12',rest:180,note:''}]};state.schedule={0:'Push',2:'Push'};});
  await tab(page,'plan');await expect(page.locator('.week-slot')).toHaveCount(7);await expect(page.locator('.plan-week h2')).toHaveCount(0);await page.screenshot({path:test.info().outputPath('weekly-plan.png'),animations:'disabled'});
  await page.locator('[data-edit=Push]').click();await openPlanExercise(page,'T-Bar Row');await page.getByRole('checkbox',{name:'Warm-up sets for T-Bar Row',exact:true}).check();await expect(page.locator('.ex-edit-fields .stepper output')).toHaveText('2');await page.screenshot({path:test.info().outputPath('exercise-editor.png'),animations:'disabled'});
- await sign(page);await tab(page,'crew');expect(dateCalls).toEqual([]);
+ await sign(page);await tab(page,'crew');
 });

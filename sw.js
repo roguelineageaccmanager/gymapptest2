@@ -25,6 +25,7 @@ const FILES = [
   'js/ui/announcements.js',
   'js/web-push.js',
   'js/update-push.js',
+  'js/ui/gym-dates.js',
   'js/domain/web-push.js',
   'js/firebase-config.js',
   'firebase-messaging-sw.js',
