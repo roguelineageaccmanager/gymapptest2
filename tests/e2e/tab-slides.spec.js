@@ -216,7 +216,8 @@ test('Announcements slides sideways and stays animated when posts load', async (
       outgoing:document.querySelector('.tab-slide-stage [data-key="crew-ranking"]') === previousPanel,
       blur:getComputedStyle(document.getElementById("bottomNav")).backdropFilter};
   });
-  expect(transition.duration).toBeLessThan(350);
+  // Leaderboard to Announcements crosses Friends and Gym dates, so the slide is a little longer.
+  expect(transition.duration).toBeLessThan(400);
   expect(transition.opacity).toBe('1');
   expect(transition.transform).not.toBe('none');
   expect(transition.outgoing).toBe(true);

@@ -56,7 +56,7 @@ test('retrying a barcode lookup after rate limiting preserves the manual draft',
   await scanner.locator('[data-barcode]').click();
   await expect(scanner.locator('[data-food-source]')).toContainText('Too many');
   await scanner.locator('[data-barcode]').click();
-  await expect(scanner.locator('[data-food-source]')).toContainText('Unknown product');
+  await expect(scanner.locator('[data-food-source]')).toContainText('isn’t in Open Food Facts yet');
   await expect(scanner.locator('[name=food]')).toHaveValue('Private food');
 });
 

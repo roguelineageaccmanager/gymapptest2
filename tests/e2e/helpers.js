@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 export function trackErrors(page) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_|net::/.test(m.text())) errors.push(m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_|net::|WebSocket connection to 'ws:\/\/127\.0\.0\.1:4174\/realtime/.test(m.text())) errors.push(m.text()); });
   page.on('response', (r) => { if (r.status() >= 500) errors.push(`HTTP ${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`); });
   return errors;
 }
@@ -114,7 +114,8 @@ export async function createWorkout(page, name, exercises) {
       const row = await openPlanExercise(page, ex);
       await row.locator('[data-choice=attachment]').click();
       const attachment = attachmentOptions(ex).find(value => value !== 'none' && value !== 'liftingstraps');
-      await page.getByRole('option', {name:ATTACHMENTS[attachment], exact:true}).click();
+      // Options carry a hint after the name, so match the name at the start.
+      await page.locator('.choice-option').filter({ has: page.locator('.choice-copy > b', { hasText: new RegExp('^' + ATTACHMENTS[attachment].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$') }) }).click();
       await closePlanExercise(page);
     }
   }

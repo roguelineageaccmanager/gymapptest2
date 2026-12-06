@@ -105,7 +105,8 @@ test('setup controls align on a narrow phone and Smith machine is named as equip
  ]);
  expect(Math.abs(equipment.y-attachment.y)).toBeLessThanOrEqual(1);expect(Math.abs(equipment.width-attachment.width)).toBeLessThanOrEqual(1);
  expect(tracking.y).toBeGreaterThan(equipment.y+equipment.height);
- expect(Math.abs(warmup.y-tracking.y)).toBeLessThanOrEqual(1);expect(Math.abs(warmup.height-tracking.height)).toBeLessThanOrEqual(1);
+ // Warm-up sits on its own line under Version, lined up with it.
+ expect(warmup.y).toBeGreaterThanOrEqual(tracking.y+tracking.height);expect(Math.abs(warmup.x-tracking.x)).toBeLessThanOrEqual(1);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await closePlanExercise(page);
  await page.locator('#exSearch').fill('smith machine shoulder press');

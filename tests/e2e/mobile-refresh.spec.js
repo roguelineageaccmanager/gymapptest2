@@ -243,7 +243,7 @@ test('friend rows show next workout and day instead of a remove icon', async ({ 
   await expect(page.locator('[data-key="friends-list"]')).toContainText('blake');
   await expect(page.locator('.friend-profile-link .member-next-workout')).toHaveText('Today: Pull');
   await expect(page.locator('[data-unfriend], .next-workouts')).toHaveCount(0);
-  await expect(page.locator('[data-crew-tab]')).toHaveCount(3);
+  await expect(page.locator('[data-crew-tab]')).toHaveCount(4);
   await page.screenshot({ path: test.info().outputPath('v401-friends.png'), animations: 'disabled' });
 });
 
@@ -447,7 +447,8 @@ test('update notice and install controls use the saved button background', async
     const [message, update] = await Promise.all([toast.boundingBox(), notice.boundingBox()]);
     return message.y - update.y - update.height;
   }).toBeGreaterThanOrEqual(8);
-  await expect(notice).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  // The floating pill blends the saved black with a little of the page, so it stays near-black.
+  expect(await notice.evaluate(el => getComputedStyle(el).backgroundColor)).toMatch(/^rgb\(0, 0, 0\)$|^color\(srgb 0\.0\d* 0\.0\d* 0\.0\d*/);
   await expect(notice).toHaveCSS('color', 'rgb(255, 255, 255)');
   // Tapping the pill installs at once; Settings lists the same update with its own button.
   await page.locator('.page.active [data-open-settings]').click();

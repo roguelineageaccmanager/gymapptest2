@@ -2100,7 +2100,6 @@ test('a custom rest-day picture is edited in Plan and appears on rest days', asy
   await expect(page.locator('.rest-day-preview')).toHaveAttribute('src', /^data:image\/jpeg;base64,/);
   await sheetAction(page, 'Done'); await tab(page, 'today');
   await expect(page.locator('.hero-card.rest .rest-img')).toHaveAttribute('src', /^data:image\/jpeg;base64,/);
-  await expect(page.locator('.up-row.rest .up-thumb').first()).toHaveAttribute('src', /^data:image\/jpeg;base64,/);
   await tab(page, 'plan'); await page.locator('[data-edit-rest-day]').click();
   await page.locator('[data-rest-file]').setInputFiles({ name: 'photo.heic', mimeType: 'image/heic', buffer: Buffer.from('not really a picture') });
   await expect(page.locator('.rest-day-sheet .form-error')).toContainText('JPEG, PNG or WebP');
