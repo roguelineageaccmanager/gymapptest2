@@ -81,7 +81,7 @@ test('profile banners save images and colors and profiles open from leaderboard 
   await page.locator('#crew-tab-friends').click(); await page.locator('.friend-profile-link').click();
   await expect(page.locator('.member-profile-sheet .profile-identity')).toContainText('blake');
   await expect(page.locator('.member-profile-sheet .presence-dot')).toHaveAttribute('aria-label', 'In workout · Full Body');
-  await page.getByRole('tab', { name: 'Training plan' }).click();
+  await page.getByRole('tab', { name: 'Plan', exact: true }).click();
   await page.locator('[data-routine-preview]').click();
   await expect(page.locator('.shared-workout-preview')).toContainText('2 sets · 8–12');
   await page.goBack();

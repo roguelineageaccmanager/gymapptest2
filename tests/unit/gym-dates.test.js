@@ -33,7 +33,8 @@ describe('validateDraft', () => {
   const ok = { gym: 'McFit', startsAt: new Date(now.getTime() + 3600e3), duration: 90 };
   it('accepts a valid plan and explains invalid ones', () => {
     expect(validateDraft(ok, now)).toBe('');
-    expect(validateDraft({ ...ok, gym: '  ' }, now)).toMatch(/gym/);
+    expect(validateDraft({ ...ok, gym: '' }, now)).toBe('');
+    expect(validateDraft({ ...ok, gym: 'x'.repeat(61) }, now)).toMatch(/gym/);
     expect(validateDraft({ ...ok, startsAt: new Date(now.getTime() - 3600e3) }, now)).toMatch(/passed/);
     expect(validateDraft({ ...ok, startsAt: new Date(now.getTime() + 61 * 86400e3) }, now)).toMatch(/60 days/);
     expect(validateDraft({ ...ok, startsAt: new Date('x') }, now)).toMatch(/start time/);
