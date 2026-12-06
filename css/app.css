@@ -2762,8 +2762,12 @@ input[type=range] { --track: color-mix(in srgb, var(--fill-color) 22%, transpare
 #page-today .hero-card.done .hero-rank { grid-column: 1; display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 700; color: var(--rank-color, var(--text)); }
 #page-today .hero-rank .rank-emblem.cal { width: 18px; height: 20px; margin: 0; }
 
-/* Calendar: rank emblem on top, then the day number, then the workout letters. */
-.cal-cell.ranked .rank-emblem.cal { flex: none; width: 16px; height: 18px; margin: 0 0 1px; }
+/* Calendar: rank emblem centered on the day's top edge, rank name under it, then the number and workout letters. */
+.cal-cell.ranked { overflow: visible; padding-top: 6px; }
+.cal-cell.ranked .rank-emblem.cal { position: absolute; top: 0; left: 50%; width: 16px; height: 18px; margin: 0; transform: translate(-50%, -50%); z-index: 2; }
+.cal-grid:has(.ranked) { row-gap: 10px; }
+.cal-rank { font-size: 8.5px; font-weight: 800; line-height: 1; letter-spacing: .02em; max-width: 100%; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--rank-color, inherit); text-shadow: 0 1px 2px #000a; }
+.cal-cell.ranked .cal-num { line-height: 1.05; }
 .cal-cell.logged .cal-workout-badge { line-height: 1.1; }
 
 /* Today: the week row and the Coming up list sit on cards like the rest of the screen. */

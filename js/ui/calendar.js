@@ -61,13 +61,17 @@ function monthGrid(y, m, today, chosen, ranks = new Map(), ate = new Set()) {
     // A day the user moved to keeps the month's tab stop across re-renders.
     const month = ds.slice(0, 7);
     const stop = chosen[month] ? ds === chosen[month] : ds === today || (d === 1 && !today.startsWith(month));
-    cells.push(html`<button type="button" class="${cls}" data-day="${ds}" data-key="day-${ds}"${rank ? html` data-rank-color="${rank.color}"` : ''} tabindex="${stop ? '0' : '-1'}"><span class="sr-only">${label}</span>${rank ? rankBadge(rank, 'cal') : ''}<span class="cal-num" aria-hidden="true">${d}</span>${badges ? html`<span class="cal-workout-badge" aria-hidden="true">${badges}</span>` : ''}${tag ? html`<span class="cal-tag" aria-hidden="true">${tag}</span>` : ''}${food ? html`<i class="cal-food" aria-hidden="true"></i>` : ''}</button>`);
+    cells.push(html`<button type="button" class="${cls}" data-day="${ds}" data-key="day-${ds}"${rank ? html` data-rank-color="${rank.color}"` : ''} tabindex="${stop ? '0' : '-1'}"><span class="sr-only">${label}</span>${rank ? html`${rankBadge(rank, 'cal')}<span class="cal-rank" aria-hidden="true">${rankShort(rank)}</span>` : ''}<span class="cal-num" aria-hidden="true">${d}</span>${badges ? html`<span class="cal-workout-badge" aria-hidden="true">${badges}</span>` : ''}${tag ? html`<span class="cal-tag" aria-hidden="true">${tag}</span>` : ''}${food ? html`<i class="cal-food" aria-hidden="true"></i>` : ''}</button>`);
   }
   return html`<section class="cal-month" data-month="${y}-${m}" data-key="month-${y}-${m}">
     <header class="cal-month-head"><h2>${MONTHS[m]} ${y}</h2><small>${count ? count + (count === 1 ? ' workout · ' : ' workouts · ') + fmtDuration(seconds) : ''}</small></header>
     <div class="cal-dow" aria-hidden="true">${DOW_LETTER.map((l) => html`<span>${l}</span>`)}</div>
     <div class="cal-grid" data-grid role="group" aria-label="${MONTHS[m]} ${y}, use the arrow keys to move between days">${cells}</div></section>`;
 }
+
+// Short rank names that fit a day cell: "Plat 3", "GM", "Gold 1".
+const RANK_SHORT = { platinum: 'Plat', emerald: 'Emrld', diamond: 'Dia', master: 'Master', grandmaster: 'GM', challenger: 'Chall' };
+const rankShort = rank => (RANK_SHORT[rank.id] || rank.tierName || rank.name) + (rank.division ? ' ' + rank.division : '');
 
 function short(name) {
   return name === 'Full Body' ? 'Full' : String(name).slice(0, 6);
