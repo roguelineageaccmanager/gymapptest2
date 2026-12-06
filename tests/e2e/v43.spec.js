@@ -1,6 +1,7 @@
 import { test, expect, open, tab, sheetAction, startTodayWorkout, openPlanExercise } from './helpers.js';
 
 test('optional warm-ups persist separately, resume as drafts and never enter working-set totals',async({page})=>{
+  await page.clock.setFixedTime(new Date('2026-12-05T12:00:00Z'));
   await page.route('**/cloud-config.js',r=>r.fulfill({contentType:'text/javascript',body:'window.GYM_CLOUD_CONFIG={url:"",anonKey:""};'}));
   await page.addInitScript(()=>{
     if(localStorage.getItem('v43-seeded'))return;localStorage.setItem('v43-seeded','1');

@@ -50,7 +50,7 @@ function profileBody(row, ranks, activity, split, calendar) {
     ${row.workouts_count == null && !ranks && !row.rank_details_failed ? html`<p class="muted small profile-sharing-note">Scores not shared.</p>` : ''}
     ${ranks ? html`<section class="profile-shared-ranks" aria-label="Shared strength ranks">
       ${ranks.overall ? html`<div class="profile-overall-rank" data-rank-color="${ranks.overall.color}">${rankBadge(ranks.overall)}<b>${rankText(ranks.overall.score)}</b></div>` : html`<p class="muted small">No qualifying ranked sets yet.</p>`}
-      <div class="profile-rank-graph">${bodygraphPanel(ranks)}</div>
+      <div class="profile-rank-graph">${bodygraphPanel(ranks,{groupSetups:false})}</div>
     </section>` : row.rank_details_failed ? html`<p class="muted small">Could not load the body graph. <button type="button" class="link-btn inline" data-retry-profile>Try again</button></p>`
       : row.workouts_count != null ? html`<p class="muted small">No shared body graph yet. It appears after your friend syncs from an updated app.</p>` : ''}
     ${calendar}

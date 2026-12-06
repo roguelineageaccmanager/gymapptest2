@@ -1027,7 +1027,7 @@ test('a saving prompt is sent once, can\'t be closed while saving, says so, and 
   await expect(sheet.locator('.form-status')).toHaveText('Saving…');
   expect(await field.evaluate((f) => f.readOnly)).toBe(true);
   await expect(sheet.getByRole('button', { name: 'Cancel' })).toHaveAttribute('aria-disabled', 'true');
-  await expect(sheet.locator('[data-sheet-close]')).toHaveCount(0);
+  await expect(sheet.locator('[data-sheet-close]')).toBeHidden();
   // None of the ways to close works while saving.
   await page.keyboard.press('Escape');
   await sheet.getByRole('button', { name: 'Cancel' }).dispatchEvent('click');
@@ -1272,6 +1272,8 @@ test('an exercise can be dragged by its grip to a new place', async ({ page }) =
   expect(await page.locator('[data-ex]').evaluateAll((els) => els.map((e) => e.dataset.ex))).toEqual(['Plank', 'Pull-up', 'Dips']);
   await expect(page.locator('#toast')).toContainText('Plank moved to position 1');
   await expect(page.locator('[data-ex="Plank"] [data-drag]')).toBeVisible();
+  await page.locator('#toast .toast-action').click();
+  expect(await page.locator('[data-ex]').evaluateAll(els => els.map(el => el.dataset.ex))).toEqual(['Pull-up', 'Dips', 'Plank']);
 });
 
 // ---- round 12: late answers, sheets that wait, the toast under dialogs ----
@@ -1398,77 +1400,6 @@ test('a failed "Sign out on all devices" says so', async ({ page }) => {
   await expect(page.locator('#toast')).toContainText('could not be signed out', { timeout: 20000 });
 });
 
-test('an APK that needs a reinstall shows the steps in Settings, not over the page', async ({ page }) => {
-  await offline(page);
-  await page.addInitScript(() => {
-    window.Capacitor = {
-      isNativePlatform: () => true,
-      Plugins: {
-        App: { getInfo: async () => ({ version: '3.0.0', build: '1' }), addListener: () => {} },
-        ApkUpdater: { install: () => new Promise((res, rej) => setTimeout(() => rej(Object.assign(new Error('mismatch'), { code: 'SIGNATURE_MISMATCH' })), 1500)) },
-      },
-    };
-    // The web page's CSP does not allow GitHub (the app's does): answer the release check here.
-    const real = window.fetch;
-    window.fetch = (url, opts) => (String(url).startsWith('https://api.github.com/')
-      ? Promise.resolve(new Response(JSON.stringify({ name: 'Tracker v3.0.1 (build 2)' }), { headers: { 'Content-Type': 'application/json' } }))
-      : real(url, opts));
-  });
-  await open(page);
-  await page.locator('.page.active [data-open-settings]').click();
-  await page.evaluate(() => window.dispatchEvent(new CustomEvent('gym:check-update', { detail: { manual: true } })));
-  await page.locator('[data-apply-update]').click();
-  await page.goBack();
-  await tab(page, 'plan');
-  await page.locator('[data-new]').click();
-  const field = page.locator('.sheet-backdrop.open input[name=value]');
-  await field.pressSequentially('Push day A', { delay: 250 });
-  await page.waitForTimeout(1500); // the install has failed by now
-  await expect(page.locator('.sheet-backdrop.open')).toHaveCount(1);
-  await expect(field).toHaveValue('Push day A');
-  await expect(field).toBeFocused();
-  await sheetAction(page, 'Cancel');
-  // The message waited behind the dialog.
-  await expect(page.locator('#toast')).toContainText('one-time reinstall', { timeout: 5000 });
-  await page.locator('.page.active [data-open-settings]').click();
-  await expect(page.locator('.update-notice')).toContainText('One-time reinstall needed');
-  await expect(page.locator('.update-notice ol li')).toHaveCount(3);
-});
-
-test('a slow APK install answers behind an Undo; in Settings the steps take focus before the button', async ({ page }) => {
-  await offline(page);
-  await page.addInitScript(() => {
-    window.Capacitor = {
-      isNativePlatform: () => true,
-      Plugins: {
-        App: { getInfo: async () => ({ version: '3.0.0', build: '1' }), addListener: () => {} },
-        ApkUpdater: { install: () => new Promise((res, rej) => setTimeout(() => rej(Object.assign(new Error('mismatch'), { code: 'SIGNATURE_MISMATCH' })), 1500)) },
-      },
-    };
-    const real = window.fetch;
-    window.fetch = (url, opts) => (String(url).startsWith('https://api.github.com/')
-      ? Promise.resolve(new Response(JSON.stringify({ name: 'Tracker v3.0.1 (build 2)' }), { headers: { 'Content-Type': 'application/json' } }))
-      : real(url, opts));
-  });
-  await open(page);
-  await page.locator('.page.active [data-open-settings]').click();
-  await page.evaluate(() => window.dispatchEvent(new CustomEvent('gym:check-update', { detail: { manual: true } })));
-  await page.locator('[data-apply-update]').click();
-  await fakeUndo(page);
-  await expect(page.locator('.update-notice ol li')).toHaveCount(3, { timeout: 5000 });
-  await page.waitForTimeout(300);
-  await expect(page.locator('#toast .toast-action')).toBeFocused();
-  // Second run: the user stays on the button, so focus moves to the steps.
-  await page.reload();
-  await page.locator('.page.active [data-open-settings]').click();
-  await page.evaluate(() => window.dispatchEvent(new CustomEvent('gym:check-update', { detail: { manual: true } })));
-  await page.locator('[data-apply-update]').focus();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('.update-notice b')).toBeFocused({ timeout: 5000 });
-  const order = await page.locator('.update-notice').evaluate((n) => [...n.children].map((c) => c.tagName));
-  expect(order).toEqual(['B', 'P', 'OL', 'DIV']);
-});
-
 test('an Undo toast is hidden under a dialog and comes back after it, and a tap does not keep it forever', async ({ page }) => {
   await offline(page);
   await open(page);
@@ -1536,7 +1467,7 @@ test('Share and the username wait inside their prompts and say what they do', as
   const sheet = page.locator('.sheet-backdrop.open .sheet');
   await expect(sheet.locator('.form-status')).toHaveText('Sharing…');
   await expect(sheet.locator('[type=submit]')).toHaveText('Sharing…');
-  await expect(sheet.locator('[data-sheet-close]')).toHaveCount(0);
+  await expect(sheet.locator('[data-sheet-close]')).toBeHidden();
   await expect(sheet.locator('.form-status')).toHaveCSS('color', 'rgb(160, 168, 177)');
   await expect(sheet.locator('.form-status')).toHaveAttribute('aria-live', 'polite');
   await expect(page.locator('.sheet-backdrop.open')).toHaveCount(0, { timeout: 10000 });

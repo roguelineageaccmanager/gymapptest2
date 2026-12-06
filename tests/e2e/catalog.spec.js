@@ -113,3 +113,34 @@ test('version choices support keyboard selection, cancellation and focus without
   await expect(page.locator('[data-ex="Plate-Loaded Low Row"]')).toHaveCount(1);
   await expect(page.locator('[data-exercise-details], .exercise-instructions')).toHaveCount(0);
 });
+
+test('browse further into the library and reset the page when searching', async ({page}) => {
+  await open(page);
+  await tab(page, 'plan');
+  await page.getByRole('button', {name:'New workout', exact:true}).click();
+  await fillPrompt(page, 'Browse library');
+  const rows = page.locator('#exResults .catalog-pick button');
+  const initial = await rows.count();
+  await page.locator('[data-library-more]').click();
+  await expect(rows.nth(initial)).toBeFocused();
+  await page.locator('#exSearch').fill('dead hang');
+  await expect(page.locator('[data-library-more]')).toHaveCount(0);
+  await page.locator('#exSearch').fill('');
+  await expect(rows).toHaveCount(initial);
+});
+
+test('incomplete cable routines link to Plan before the timer starts', async ({page})=>{
+  await open(page);
+  await page.evaluate(async()=>{
+    const {state}=await import('/js/state.js');
+    state.workouts.Pull=[{name:'Cable Wrist Extension',sets:2,target:'8–12'}];
+    const {openSession}=await import('/js/ui/session.js');
+    openSession('Pull');
+  });
+  await page.locator('#sessionMain').click();
+  const dialog=page.getByRole('dialog',{name:'Choose attachments'});
+  await expect(dialog).toContainText('Cable Wrist Extension');
+  await dialog.getByRole('button',{name:/Pull/}).click();
+  await expect(page.locator('#page-plan [data-open-exercise]').first()).toBeVisible();
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('gymActive')))).toBeFalsy();
+});

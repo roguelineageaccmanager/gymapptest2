@@ -79,7 +79,23 @@ export async function removeFriendship(id) {
 /** Friends' summaries plus your own row, for the leaderboard. */
 export async function loadLeaderboard(friends) {
   const r = await supabase.rpc('friend_summaries');
-  if (!r.error) return ok(r.data || []);
+  if (!r.error) {
+    const rows=new Map((r.data || []).map(row=>[row.user_id,row]));
+    let cursor=null;
+    for(;;){
+      const page=await supabase.rpc('global_rank_board',{after_id:cursor});
+      if(page.error){
+        if(isMissingSchema(page.error))break;
+        return fail(page.error);
+      }
+      for(const row of page.data || []){
+        if(!rows.has(row.user_id))rows.set(row.user_id,{...row,globalOnly:true});
+      }
+      if(!page.data || page.data.length<200)break;
+      cursor=page.data.at(-1).user_id;
+    }
+    return ok([...rows.values()]);
+  }
   if (!isMissingSchema(r.error)) return fail(r.error);
   // Older database: read the tables directly (no weights).
   const ids = [account.user.id, ...friends.map((f) => f.userId)];

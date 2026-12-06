@@ -22,3 +22,23 @@ export function warmupWeight(load,fraction,step) {
   const weight = Math.min(maxBelow,Math.max(increment,rounded));
   return weight > 0 ? +weight.toFixed(2) : '';
 }
+
+// These are editable gym defaults. Smith loads include the bar, while plate
+// machines use the same total or per-side convention as the working set.
+export function setupWarmupWeight(load, profile, step) {
+  const working = Number(load);
+  if (!(working > 0) || !Number.isFinite(working)) return '';
+  if (profile.equipment === 'cable') {
+    const target = working * (profile.compound ? 0.7 : 2 / 3);
+    return warmupWeight(working, target / working, target <= 20 ? 2.5 : 5);
+  }
+  if (profile.equipment === 'smith machine') {
+    if (working <= 20) return '';
+    const plates = warmupWeight(working - 20, 2 / 3, 5);
+    return 20 + Number(plates);
+  }
+  if (profile.equipment === 'plate-loaded machine') {
+    return warmupWeight(working, 0.7, working >= 30 ? 10 : 5);
+  }
+  return warmupWeight(working, profile.fraction, step);
+}

@@ -47,21 +47,36 @@ export function pickWorkoutExercise(exercises, lastUsed) {
   const allowed = entry => canAddExercise(entry) && !variantAlreadyIn(exercises, entry);
   const button = (entry, label, description, exact = false) => html`<button type="button" class="row row-btn" data-quick-pick="${entry.name}"${exact ? html` data-quick-exact` : ''}>
     <span class="row-main"><b>${label}</b><small>${description}</small></span></button>`;
+  const pageSize = 24;
+  let limit = pageSize;
   const options = query => {
     const recent = query.trim() ? [] : recentExerciseEntries(lastUsed).filter(allowed);
-    const results = addableMovements(query).filter(item => matchesExerciseName(item.name,query) ? allowed(item) : item.movement.variants.some(allowed)).slice(0, 30);
+    const matches = addableMovements(query).filter(item => matchesExerciseName(item.name,query) ? allowed(item) : item.movement.variants.some(allowed));
+    const results = matches.slice(0, limit);
     return html`${recent.length ? html`<p class="muted small">Favorites and recent</p>${recent.map(entry => button(entry, exerciseDisplayName(entry.name), equipmentLabel(entry.equipment), true))}` : ''}
+      <p class="picks-count muted small" role="status">${matches.length} movements</p>
       ${results.length ? results.map(entry => matchesExerciseName(entry.name,query)
         ? button(entry, exerciseDisplayName(entry.name), equipmentLabel(entry.equipment))
-        : button(entry, entry.displayName, equipmentOptions(entry.movement).map(value=>equipmentLabel(value,entry.movement)).join(' / '))) : html`<p class="muted">No matching exercises.</p>`}`;
+        : button(entry, entry.displayName, equipmentOptions(entry.movement).map(value=>equipmentLabel(value,entry.movement)).join(' / '))) : html`<p class="muted">No matching exercises.</p>`}
+      ${matches.length > limit ? html`<button type="button" class="btn btn-soft library-more" data-quick-more>Show ${Math.min(pageSize, matches.length - limit)} more</button>` : ''}`;
   };
   return openSheet({
     title: 'Add exercise', className: 'quick-exercise-sheet', settleHistory: true,
     body: html`<label class="field"><span>Search exercises</span><input class="input" type="search" autocomplete="off"></label><div class="list" data-quick-results>${options('')}</div>`,
     onMount(sheet, close) {
       const search = sheet.querySelector('input'), results = sheet.querySelector('[data-quick-results]');
-      search.addEventListener('input', () => render(results, options(search.value)));
+      search.addEventListener('input', () => {
+        limit = pageSize;
+        render(results, options(search.value));
+      });
       results.addEventListener('click', async event => {
+        if (event.target.closest('[data-quick-more]')) {
+          const firstNew = results.querySelectorAll('[data-quick-pick]').length;
+          limit += pageSize;
+          render(results, options(search.value));
+          results.querySelectorAll('[data-quick-pick]')[firstNew]?.focus();
+          return;
+        }
         const trigger = event.target.closest('[data-quick-pick]');
         if (!trigger) return;
         const entry = CATALOG.find(item => item.name === trigger.dataset.quickPick);

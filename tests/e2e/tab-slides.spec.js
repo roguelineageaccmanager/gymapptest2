@@ -137,7 +137,6 @@ test('Plan editors, Settings and Diet details have entrance motion when enabled'
   });
   expect(settingsArrived).toBe(true);
   await page.goBack();
-  await page.getByRole('tab', { name: 'Diary', exact: true }).click();
   await diet.locator('[data-meal="Breakfast"]').getByRole('button', { name: 'Add food' }).click();
   const sheet = page.getByRole('dialog', { name: 'Add food' });
   await expect(sheet.locator('.sheet-body')).toHaveCSS('animation-name','workout-content-arrive');
@@ -187,7 +186,7 @@ test('distant main tabs slide the actual intervening pages through the viewport'
     return {pageNames, namesAtCenter, active, opacity, inert, reverse};
   });
   expect(motion).toEqual({
-    pageNames: ['page-plan','page-stats','page-diet'], namesAtCenter: ['Stats','Diet'],
+    pageNames: ['page-plan','page-stats','page-diet'], namesAtCenter: ['Stats','Meals'],
     active: 'page-crew', opacity: '1', inert: true, reverse: ['page-crew','page-diet','page-stats'],
   });
   await expect(page.locator('.tab-slide-stage')).toHaveCount(0);

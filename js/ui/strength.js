@@ -106,6 +106,14 @@ const lpLabel = (rank, {training, estimated}) => rank.lp + (training ? ' Trainin
 const liftRankType = lift => ({ training: !!lift.trainingRank, estimated: !!lift.estimatedRank });
 const workingRounds = lift => lift.sets - (lift.pairedSets || 0);
 const countLabel = (count, label) => count + ' ' + label + (count === 1 ? '' : 's');
+function strongestSetups(lifts) {
+  const best=new Map();
+  for(const lift of lifts){
+    const key=exerciseId(baseLift(lift.name));
+    if(!best.has(key) || (liftDisplayRank(lift)?.score??-1)>(liftDisplayRank(best.get(key))?.score??-1))best.set(key,lift);
+  }
+  return [...best.values()];
+}
 function exerciseRow(lift) {
   const rank = liftDisplayRank(lift);
   const best = lift.estimatedBestSet || lift.bestSet;
@@ -115,12 +123,12 @@ function exerciseRow(lift) {
     : lift.timedSets ? `${lift.bestSeconds} s best · ${count}` : lift.sets ? count : 'Ready to train';
   return html`<button type="button" class="rank-exercise" data-key="${rankSetupKey(lift)}" data-strength-key="${rankSetupKey(lift)}" data-strength-lift="${lift.name}" data-strength-setup="${lift.attachment||''}" data-rank-color="${color(rank)}">${rankBadge(rank, 'mini')}<span><b>${exerciseDisplayName(lift.name)}${lift.attachment?' · '+attachmentLabel(lift):''}</b><small>${summary}</small></span><span class="rank-exercise-result"><b>${rank?.name || 'History only'}</b><small>${rank ? lpLabel(rank, liftRankType(lift)) : 'View history'}</small></span>${icons.chevron}</button>`;
 }
-export function bodygraphPanel(stats) {
+export function bodygraphPanel(stats, {groupSetups=true} = {}) {
   stats = { ...stats, muscles: bodyRegions(stats) };
   const rankedMuscles = [...stats.muscles].sort((a, b) => (b.rank?.score ?? -1) - (a.rank?.score ?? -1));
   return html`<section class="bodygraph-panel" aria-label="Bodygraph"><div class="bodygraph-figures">${bodyFigure('front', stats)}${bodyFigure('back', stats)}</div></section>
     <header class="strength-section-head"><h2>Muscle rankings</h2><small>${stats.muscles.filter(m => m.rank).length} / ${stats.muscles.length}</small></header>
-    <div class="muscle-rankings">${rankedMuscles.map(muscle => html`<details class="muscle-rank-card " data-key="muscle-${muscle.id}" data-rank-muscle="${muscle.id}" data-rank-color="${color(muscle.rank)}"><summary>${rankBadge(muscle.rank)}<span class="muscle-rank-name"><b>${muscle.name}</b><strong>${muscle.rank?.name || 'Unranked'}</strong></span><span class="muscle-rank-score">${muscle.rank ? lpLabel(muscle.rank, muscle) : '—'}</span>${icons.chevron}</summary><div class="muscle-rank-body">${muscle.rank ? html`${rankMeter(muscle.rank)}<div class="rank-next"><span>${lpLabel(muscle.rank, muscle)}</span><span>${muscle.rank.next?.name || 'Maximum rank'}</span></div>` : ''}${muscle.exercises.length ? muscle.exercises.map(exerciseRow) : html`<p class="muted small">No completed ${muscle.name.toLowerCase()} sets yet.</p>`}</div></details>`)}</div>`;
+    <div class="muscle-rankings">${rankedMuscles.map(muscle => html`<details class="muscle-rank-card " data-key="muscle-${muscle.id}" data-rank-muscle="${muscle.id}" data-rank-color="${color(muscle.rank)}"><summary>${rankBadge(muscle.rank)}<span class="muscle-rank-name"><b>${muscle.name}</b><strong>${muscle.rank?.name || 'Unranked'}</strong></span><span class="muscle-rank-score">${muscle.rank ? lpLabel(muscle.rank, muscle) : '—'}</span>${icons.chevron}</summary><div class="muscle-rank-body">${muscle.rank ? html`${rankMeter(muscle.rank)}<div class="rank-next"><span>${lpLabel(muscle.rank, muscle)}</span><span>${muscle.rank.next?.name || 'Maximum rank'}</span></div>` : ''}${muscle.exercises.length ? (groupSetups ? strongestSetups(muscle.exercises) : muscle.exercises).map(exerciseRow) : html`<p class="muted small">No completed ${muscle.name.toLowerCase()} sets yet.</p>`}</div></details>`)}</div>`;
 }
 export function yourRankPanel(stats) {
   const regions = bodyRegions(stats);
@@ -139,7 +147,7 @@ export function yourRankPanel(stats) {
 }
 export function exerciseRankingList(stats, query = '') {
   const lifts = stats.exercises.filter(lift => ([lift.name, exerciseDisplayName(lift.name), attachmentLabel(lift)].join(' ')).toLowerCase().includes(query.toLowerCase()));
-  return html`<div class="strength-lift-list">${lifts.length ? lifts.filter((lift,i)=>baseLift(lift.name)!=='Cable Curl' || i===lifts.findIndex(other=>baseLift(other.name)==='Cable Curl')).map(exerciseRow) : html`<p class="empty-inline">${query ? 'No matching exercises.' : 'Your completed exercises appear here.'}</p>`}</div>`;
+  return html`<div class="strength-lift-list">${lifts.length ? strongestSetups(lifts).map(exerciseRow) : html`<p class="empty-inline">${query ? 'No matching exercises.' : 'Your completed exercises appear here.'}</p>`}</div>`;
 }
 function setStatsExerciseHidden(name, hidden) {
   const list=cleanHiddenStatsExercises(state.settings.hiddenStatsExercises).filter(item=>exerciseId(item)!==exerciseId(name));
@@ -240,7 +248,6 @@ export async function openStrengthLift(lift, {shared=false,onOpen} = {}) {
       if(event.target.matches('[data-timeline-filter]'))render(sheet.querySelector('[data-lift-timeline]'),timelinePanel(timeline,event.target.value));
     });
     off=listen('gym:account',()=>{if(owner!==account.user?.id)close();});}, body: html`
-    ${localTimeline ? html`<section data-lift-timeline>${timelinePanel(timeline,'')}</section>` : ''}
     ${liftRankHeading(lift)}
     ${!shared && nextLoad !== null ? html`<p>Next division at ${nextLoad} ${rank.unit} × ${best.r}</p>` : ''}
     ${estimate ? html`
@@ -248,6 +255,7 @@ export async function openStrengthLift(lift, {shared=false,onOpen} = {}) {
       <p class="muted small">${lift.rank ? `Last confirmed for your overall rank: ${lift.rank.name} · ${lift.rank.lp} LP.` : 'Confirmed scores count toward your overall rank.'}</p>` : lift.rank ? html`<p class="rank-next">${rank.next ? rank.lpToNext + ' LP to ' + rank.next.name : 'Highest tier reached'}</p>` : html`<p class="muted small">${unrankedReason(lift, onlyTimed)}</p>`}
     <div class="strength-metrics"><div><b>${onlyTimed ? lift.bestSeconds : Math.round(max * 10) / 10 || '—'}<small>${onlyTimed ? ' s' : ' kg'}</small></b><span>${onlyTimed ? cardio ? 'Longest interval' : 'Longest hold' : 'Equivalent 1RM'}</span></div>${!(onlyTimed && cardio) ? html`<div><b>${onlyTimed ? lift.timedBestWeight : lift.best}<small> kg</small></b><span>${onlyTimed ? 'Added weight' : best?.paired || estimate?.singleSide ? 'All-time heaviest / side' : 'All-time heaviest'}</span></div>` : ''}<div><b>${workingRounds(lift)}</b><span>Working sets</span>${lift.unpairedSets ? html`<span>${countLabel(lift.unpairedSets, 'one-sided set')}</span>` : ''}</div></div>
     ${rankWorkout(lift, best, rank)}
+    ${localTimeline ? html`<section data-lift-timeline><h3 class="section-title">Exercise log</h3>${timelinePanel(timeline,'')}</section>` : ''}
     ${lift.timedSets ? html`<h3 class="section-title">${cardio ? 'Cardio duration' : 'Hold duration'}</h3>${lineChart(lift.timedPoints.slice(-60), {unit:'s',label:lift.name+' duration'})}<ol class="strength-history">${lift.timedPoints.slice(-12).reverse().map(point=>html`<li><time datetime="${point.date}">${fmtShort(point.date)}</time><b>${point.w} s</b></li>`)}</ol>` : ''}
     ${lift.points.length ? lineChart(lift.points.slice(-60), { label: lift.name + ' equivalent 1RM' }) : ''}
     ${onlyTimed ? '' : html`<h3 class="section-title">Recent rep sessions</h3><ol class="strength-history">${lift.points.slice(-12).reverse().map(point => html`<li><time datetime="${point.date}">${fmtShort(point.date)}</time><b>${point.w} kg <small>${point.singleSide ? 'one-side estimate' : 'e1RM'}</small></b></li>`)}</ol>`}`,

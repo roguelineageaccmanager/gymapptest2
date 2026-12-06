@@ -102,7 +102,7 @@ function loadLeaderboard() {
     crew.leaderboard = r.error ? { error: r.error } : r.data;
     if (currentPage() === 'crew' && crew.tab === 'ranking') renderCrew();
     if (!r.error) {
-      const ids = r.data.map(row => row.user_id);
+      const ids = r.data.filter(row=>!row.globalOnly).map(row => row.user_id);
       loadProfilePictures(ids);
       loadProfileBanners(ids);
     }
@@ -250,6 +250,7 @@ export function leaderboardRow(r, rank, score, board, activity, next) {
   const strengthScore = scoreFor(r, 'rank');
   const strengthRank = strengthScore == null ? null : rankFromScore(strengthScore);
   const strengthLabel = strengthRank ? rankText(strengthScore) : 'Unranked';
+  if(r.globalOnly)return html`<div class="row leaderboard-row global-rank-row"><span class="rank">${rank||'–'}</span><b>${r.username}</b><span class="leaderboard-strength">${rankBadge(strengthRank)}<span class="leaderboard-score">${strengthRank?strengthRank.name:'Unranked'}${strengthRank?html`<small>${strengthRank.lp} LP</small>`:''}</span></span></div>`;
   return html`
     <button type="button" class="row leaderboard-row${strengthRank ? ' has-strength-rank' : ''}" data-position="${rank}" data-key="rank-${r.user_id}" data-view-profile="${r.user_id}" data-rank-color="${strengthRank?.color || 'var(--line)'}" aria-label="View ${r.username} profile · ${score == null ? 'Unranked' : scoreText(score, board)}">
       <span class="rank" aria-label="${rank ? 'Rank ' + rank : 'Unranked'}" title="${rank ? 'Rank ' + rank : 'Unranked'}">${rank || '–'}</span>${presenceAvatar(r.username, 'md', r.user_id, status)}
@@ -268,9 +269,10 @@ function rankingPanel() {
   if (lb.error) return html`<p class="notice error">${lb.error} <button type="button" class="link-btn inline" data-retry${busyAttr(retrying)}>${retrying ? 'Trying…' : 'Try again'}</button></p>`;
   const boards = leaderboardBoards();
   if (!boards.some(([id]) => id === crew.leaderboardBoard)) crew.leaderboardBoard = 'rank';
-  const ranked = lb.map((r) => ({ row: r, score: scoreFor(r, crew.leaderboardBoard) }))
+  const visible = lb.filter(row=>!row.globalOnly || crew.leaderboardBoard==='rank');
+  const ranked = visible.map((r) => ({ row: r, score: scoreFor(r, crew.leaderboardBoard) }))
     .filter((x) => x.score != null).sort((a, b) => b.score - a.score || String(a.row.username).localeCompare(String(b.row.username)));
-  const unranked = lb.filter((r) => scoreFor(r, crew.leaderboardBoard) == null);
+  const unranked = visible.filter((r) => scoreFor(r, crew.leaderboardBoard) == null);
   const row = (r, rank, score) => leaderboardRow(r, rank, score, crew.leaderboardBoard,
     activityFor(r.user_id), r.user_id === me() ? nextPlannedWorkout(state) : crew.nextWorkouts.find(w => w.user_id === r.user_id));
   return html`

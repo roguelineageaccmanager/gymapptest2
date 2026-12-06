@@ -263,7 +263,7 @@ test('keyboard-sized viewport keeps dialog inputs and actions visible', async ({
 test('complete themes can be saved, switched and restored after reload', async ({ page }) => {
   await open(page); await page.locator('.page.active [data-open-settings]').click();
   await page.locator('[data-customize="appearance"]').click();
-  await expect(page.locator('[data-theme-set]')).toHaveCount(18);
+  await expect(page.locator('[data-theme-set]')).toHaveCount(20);
   await expect(page.locator('.accent-options')).not.toHaveAttribute('open');
   await page.locator('[data-theme-set="icy-blue"]').click();
   await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(8, 18, 28)');
@@ -412,32 +412,24 @@ test('Gym Tracker uses neutral buttons and saves the update section color and la
   await expect(page.locator('[data-apply-update]')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
 });
 
-test('the always available update button checks and installs in one tap', async ({ page }) => {
-  await page.addInitScript(() => {
-    window.__installCalls = 0;
-    window.__latestReady = false;
-    window.Capacitor = { isNativePlatform: () => true, Plugins: {
-      App: { getInfo: async () => ({ version: '1.0.0', build: '1' }), addListener: () => {} },
-      ApkUpdater: { install: async () => { window.__installCalls++; } },
-    } };
-    const real = window.fetch;
-    window.fetch = (url, options) => String(url).startsWith('https://api.github.com/')
-      ? Promise.resolve(new Response(JSON.stringify({ name: window.__latestReady ? 'Tracker v99.0.0 (build 999)' : 'Tracker v1.0.0 (build 1)' }), { headers: { 'Content-Type': 'application/json' } }))
-      : real(url, options);
+for (const channel of ['github','play']) {
+  test('Android update opens the official '+channel+' listing',async({page})=>{
+    await page.route('**/api.github.com/**',r=>r.abort());
+    await page.addInitScript(channel=>{
+      window.Capacitor={isNativePlatform:()=>true,Plugins:{}};
+      if(channel==='play')document.addEventListener('readystatechange',()=>{
+        if(document.readyState==='interactive'){
+          const meta=document.createElement('meta');meta.name='android-distribution';meta.content='play';document.head.append(meta);
+        }
+      });
+    },channel);
+    await open(page);
+    await page.locator('.page.active [data-open-settings]').click();
+    await expect(page.locator('[data-apply-android-update]')).toHaveAttribute('href',channel==='play'
+      ?'https://play.google.com/store/apps/details?id=com.roguelineage.rattracker'
+      :'https://github.com/roguelineageaccmanager/gymapptest2/releases/tag/latest');
   });
-  await open(page);
-  await page.locator('.page.active [data-open-settings]').click();
-  await expect(page.locator('[data-check-update]')).toHaveCount(0);
-  const button = page.locator('[data-apply-update]');
-  await expect(button).toHaveText('Install latest update');
-  await button.click();
-  await expect(page.locator('#toast')).toContainText('latest version');
-  expect(await page.evaluate(() => window.__installCalls)).toBe(0);
-  await page.evaluate(() => { window.__latestReady = true; });
-  await button.click();
-  await expect.poll(() => page.evaluate(() => window.__installCalls)).toBe(1);
-  await expect(button).toHaveText('Install update');
-});
+}
 
 test('update notice and install controls use the saved button background', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('gymSettings', JSON.stringify({ buttonColor: '#000000' })));
@@ -654,7 +646,7 @@ test('leaderboard rank emblems and borders follow strength rank across board cat
   await expect(member('avery')).toHaveCSS('outline-style', 'none');
   await expect(member('avery').locator('.avatar')).toHaveCSS('outline-width', '0px');
   const sizes=await page.locator('.leaderboard-row .avatar').evaluateAll(els=>els.map(el=>[el.getBoundingClientRect().width,el.getBoundingClientRect().height]));
-  expect(sizes.every(size=>size[0]===40&&size[1]===40)).toBe(true);
+  expect(sizes.every(size=>size[0]===32&&size[1]===32)).toBe(true);
   const widths=await page.locator('.leaderboard-row').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().width));
   expect(Math.max(...widths)-Math.min(...widths)).toBeLessThan(1);
   await page.locator('[data-leaderboard-picker]').click();

@@ -49,9 +49,9 @@ test('the floating workout header stays centered and visible while logging sets'
 
   const workoutTitle = header.getByRole('heading', { name });
   const exerciseTitle = list.getByRole('heading', { name: 'Smith Machine Incline Bench Press' });
-  for (const title of [workoutTitle, exerciseTitle]) {
-    expect(await title.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
-  }
+  expect(await workoutTitle.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+  await expect(exerciseTitle).toHaveCSS('overflow-x','auto');
+  expect(await exerciseTitle.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
   const titleBox = await workoutTitle.boundingBox();
   const editBox = await header.getByRole('button', { name: 'Edit plan' }).boundingBox();
   const clockBox = await header.locator('.session-clock').boundingBox();

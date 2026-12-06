@@ -170,8 +170,9 @@ test('T-bar shorthand shows T-bar rows and only offers their equipment', async (
   const machine = page.locator('[data-ex="Lying T-Bar Row"]');
   await expect(page.locator('#page-plan h1')).toHaveText('T-Bar Row');
   await machine.locator('[data-choice=grip]').click();
-  await page.getByRole('option', { name: 'High handles', exact: true }).click();
-  await expect(machine.locator('[data-choice=grip]')).toHaveText('High handles');
+  await expect(page.getByRole('option',{name:'High handles',exact:true})).toBeVisible();
+  await page.getByRole('option', { name: 'Low handles', exact: true }).click();
+  await expect(machine.locator('[data-choice=grip]')).toHaveText('Low handles');
   await closePlanExercise(page);
   await search.fill('chest supported t bar');
   await expect(results.first()).toContainText(/T-Bar Row.*Chest-supported machine/);
@@ -179,7 +180,7 @@ test('T-bar shorthand shows T-bar rows and only offers their equipment', async (
   await tab(page, 'plan');
   await page.locator('[data-edit="New logic"]').click();
   await openPlanExercise(page,'Lying T-Bar Row');
-  await expect(machine.locator('[data-choice=grip]')).toHaveText('High handles');
+  await expect(machine.locator('[data-choice=grip]')).toHaveText('Low handles');
 
   await closePlanExercise(page);
   await page.goBack();
@@ -187,7 +188,7 @@ test('T-bar shorthand shows T-bar rows and only offers their equipment', async (
   await tab(page, 'today');
   await startTodayWorkout(page);
   const card = page.locator('#sessionList .ex-card').first();
-  await expect(card.locator('.ex-meta')).toContainText('High handles');
+  await expect(card.locator('.ex-meta')).toContainText('Low handles');
   const first = card.locator('.work-sets tbody tr').first();
   await first.locator('.w').fill('40');
   await first.locator('.r').fill('8');
@@ -195,7 +196,7 @@ test('T-bar shorthand shows T-bar rows and only offers their equipment', async (
   await page.getByRole('button', { name: 'Finish workout', exact: true }).click();
   await sheetAction(page, 'Save workout');
   await expect.poll(() => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('gymLogs') || '{}')).flat()
-    .find(session => session.day === 'New logic')?.exercises[0])).toMatchObject({ name: 'Lying T-Bar Row', grip: 'high' });
+    .find(session => session.day === 'New logic')?.exercises[0])).toMatchObject({ name: 'Lying T-Bar Row', grip: 'low' });
 });
 
 test('partial searches add the matching setup without unrelated equipment choices', async ({ page }) => {

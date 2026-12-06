@@ -1,6 +1,6 @@
 import { addableMovements, canAddExercise, chooseMovementVersion, defaultExerciseSetup, recentExerciseEntries } from './exercise-picker.js';
 import { hasExplicitEquipment, movementFor, pickerMovement, equipmentOptions, equipmentLabel, changeMovement } from '../domain/movement-groups.js';
-import { ATTACHMENTS, attachmentOptions, attachmentFor, attachmentLabel, attachmentHint, GRIPS, gripOptions, gripFor, gripLabel } from '../domain/attachments.js';
+import { ATTACHMENTS, needsAttachment, attachmentOptions, attachmentFor, attachmentLabel, attachmentHint, GRIPS, gripOptions, gripFor, gripLabel } from '../domain/attachments.js';
 import { streakBadge } from './streak.js';
 import { measurement, targetValue, withUnit } from '../domain/measurement.js';
 import { exerciseFamily, sideLabel, changeExerciseVariant, variantAlreadyIn } from '../domain/exercise-families.js';
@@ -29,6 +29,8 @@ let editing = null; // routine name open in the editor
 let editorCopy = null; // what the editor last showed, to offer it back if the routine is deleted elsewhere
 let closeEditorLayer = null;
 let exerciseEditor = null;
+const libraryPageSize = 40;
+let libraryLimit = libraryPageSize;
 let query = '';
 let group = 'All';
 let equipment = 'All equipment';
@@ -41,26 +43,26 @@ function weekView() {
   return html`
     <header class="top" data-view="week"><h1>Plan</h1>
       <div class="top-actions">${streakBadge()}<button type="button" class="icon-btn" data-open-settings aria-label="Settings">${icons.settings}</button></div></header>
-    ${!names.length ? html`<button type="button" class="btn btn-primary btn-block" data-new data-key="new">${icons.plus} New workout</button>` : ''}
     <h2 class="section-title" data-key="week-title">Weekly schedule</h2>
     <section class="card list plan-week" data-key="week" aria-label="Weekly schedule">
       ${DOW.map((day,i)=>html`<button type="button" class="row row-btn week-slot${i===today?' is-today':''}" aria-haspopup="dialog" data-day="${i}" data-key="wd-${i}" aria-label="${day}: ${state.schedule[i]||'Rest'}" aria-current="${i===today?'date':'false'}">
-        <span class="row-day">${day.slice(0,3)}</span><span class="row-main"><b class="${state.schedule[i]?'':'muted'}">${state.schedule[i]||'Rest'}</b></span>${i===today?html`<span class="plan-today-label">Today</span>`:''}<span class="chev">${icons.chevron}</span></button>`)}
+        <span class="row-day">${day.slice(0,3)}</span><span class="row-main"><b class="${state.schedule[i]?'':'muted'}">${state.schedule[i]||'Rest'}</b></span><span class="chev">${icons.chevron}</span></button>`)}
     </section>
     ${account.user && account.ready ? html`<button type="button" class="link-btn" data-sync-schedule data-key="sync-schedule">Sync schedule</button>` : ''}
     ${account.statusTone === 'error' && account.status ? html`<p class="hint" role="status" data-key="schedule-sync-error">${account.status}</p>` : ''}
-    <h2 class="section-title" data-key="mine">My workouts</h2>
+    <div class="plan-routines-heading"><h2 class="section-title" data-key="mine">My workouts</h2>
+      <button type="button" class="btn btn-primary btn-block" data-new data-key="new">${icons.plus} New workout</button></div>
     ${names.length ? html`<div class="routine-list" data-key="routines">${names.map((n) => {
+      const missing=state.workouts[n].filter(needsAttachment);
       return html`<button type="button" class="routine" data-edit="${n}" data-key="routine-${n}">
         <span class="routine-mark" aria-hidden="true">${workoutBadge(n, state.settings)}</span>
-        <span class="row-main"><b>${n}</b><small>${state.workouts[n].length} ${state.workouts[n].length===1?'exercise':'exercises'}</small></span>
+        <span class="row-main"><b>${n}</b><small>${state.workouts[n].length} ${state.workouts[n].length===1?'exercise':'exercises'}</small>${missing.length?html`<small>Choose attachment · ${missing.map(e=>exerciseDisplayName(e.name)).join(', ')}</small>`:''}</span>
         <span class="chev">${icons.chevron}</span></button>`;
     })}</div>` : html`<div class="empty-inline" data-key="no-routines"><p>No workouts yet.</p><p class="muted">Create one like Push, Pull, Legs, Upper or Lower.</p></div>`}
     <section class="plan-rest" data-key="rest-controls" aria-label="Rest">
       <button type="button" class="routine rest-day-routine" data-edit-rest-day data-key="rest-day"><img src="${restImage()}" alt=""><span class="row-main"><b>Rest day</b></span><span class="chev">${icons.image}</span></button>
       <button type="button" class="routine rest-alert-option" data-edit-rest-sound data-key="rest-sound"><span class="row-main"><b>Rest alert</b><small>${restSound(state.settings.restSound).name}</small></span><span class="chev">${icons.chevron}</span></button>
     </section>
-    ${names.length ? html`<button type="button" class="btn btn-primary btn-block" data-new data-key="new">${icons.plus} New workout</button>` : ''}
     ${sharedRoutinesPanel()}`;
 }
 
@@ -101,8 +103,8 @@ function exerciseEditorView(e) {
   if (grip) setupFields.push(grip);
   if (attachment) setupFields.push(!sideChoice && !grip ? html`<div class="setup-attachment">${attachment}</div>` : attachment);
 
-  return html`<header class="top editor-top plan-exercise-top" data-view="exercise"><div class="grow">
-      <button type="button" class="link-btn plan-routine-return" data-close-exercise aria-label="Back to ${editing}">${editing}</button>
+  return html`<header class="top editor-top plan-exercise-top" data-view="exercise"><button type="button" class="icon-btn" data-close-exercise aria-label="Back to ${editing}">${icons.back}</button><div class="grow">
+      <small>${editing}</small>
       <h1 class="h1-sm" tabindex="-1">${name}</h1>
     </div></header>
     <section class="ex-edit plan-exercise-detail" data-ex="${e.name}" data-key="exercise-detail">
@@ -116,8 +118,8 @@ function exerciseEditorView(e) {
     <div class="ex-edit-fields">
       <div class="field compact"><span>${e.unilateral ? 'Sets / side' : 'Sets'}</span>
         <div class="stepper"><button type="button" data-sets="-1" aria-label="Fewer sets for ${e.name}">${icons.minus}</button><output aria-live="off">${displaySets(e)}</output><button type="button" data-sets="1" aria-label="More sets for ${e.name}">${icons.plus}</button></div></div>
-      ${choiceField({ label: 'Measure', value: measurement(e) === 'seconds' ? 'Seconds' : 'Reps', field: 'measurement', context: e.name })}
       <label class="field compact"><span>${measurement(e) === 'seconds' ? 'Seconds' : 'Reps'}</span><input class="input" data-field="target" value="${targetValue(e)}" maxlength="18" placeholder="${measurement(e) === 'seconds' ? '30' : DEFAULT_TARGET}"></label>
+      ${choiceField({ label: 'Measure', value: measurement(e) === 'seconds' ? 'Seconds' : 'Reps', field: 'measurement', context: e.name })}
       ${choiceField({ label: 'Rest', value: e.rest ? fmtClock(e.rest) : 'None', field: 'rest', context: e.name })}
     </div>
 
@@ -134,11 +136,12 @@ function updateLibraryFilters(){
 }
 
 function searchResults(list) {
-  const all = addableMovements(query, group, equipment), results = all.slice(0, 60);
+  const all = addableMovements(query, group, equipment), results = all.slice(0, libraryLimit);
   const recent = !query.trim() && group === 'All' && equipment === 'All equipment'
     ? recentExerciseEntries(state.lastUsed).filter(entry => !variantAlreadyIn(list, entry)) : [];
-  return html`<div class="library-results-head"><p class="muted small picks-count" role="status">${all.length} movements${group === 'All' ? '' : ' · ' + group}${all.length > results.length ? ' · showing ' + results.length + ', search to narrow down' : ''}</p>${group!=='All'||equipment!=='All equipment'?html`<button type="button" class="link-btn" data-reset-library>Reset filters</button>`:''}</div>
-    ${recent.length ? html`<div class="library-recent"><p class="muted small">Favorites and recent</p>${recent.map(entry => html`<button type="button" class="pick" data-add="${entry.name}" data-add-recent data-key="recent-${entry.name}"><span class="row-main"><b>${exerciseDisplayName(entry.name)}</b><small>${equipmentLabel(entry.equipment, movementFor(entry.name))}</small></span><span class="pick-tag">${icons.plus} Add</span></button>`)}</div>` : ''}
+  return html`<div class="library-results-head"><p class="muted small picks-count" role="status">${all.length} movements${group === 'All' ? '' : ' · ' + group}${all.length > results.length ? ' · showing ' + results.length : ''}</p>${group!=='All'||equipment!=='All equipment'?html`<button type="button" class="link-btn" data-reset-library>Reset filters</button>`:''}</div>
+    ${recent.length ? html`<div class="library-recent"><h3>Favorites and recent</h3><div class="library-shortcuts">${recent.map(entry => html`<button type="button" class="pick" data-add="${entry.name}" data-add-recent data-key="recent-${entry.name}"><span class="row-main"><b>${exerciseDisplayName(entry.name)}</b><small>${equipmentLabel(entry.equipment, movementFor(entry.name))}</small></span><span class="pick-tag">${icons.plus} Add</span></button>`)}</div></div>` : ''}
+    ${recent.length ? html`<h3 class="library-all">All exercises</h3>` : ''}
     ${results.map(x => {
       const available = x.movement.variants;
       const exact = matchesExerciseName(x.name, query) || x.movement.id === 't bar row' && available.length === 1;
@@ -147,6 +150,7 @@ function searchResults(list) {
         <span class="row-main"><b>${x.displayName}</b><small>${catalogueRegionLabels(x).join(' / ')} · ${exact ? equipmentLabel(x.equipment,x.movement) : equipmentOptions(x.movement).length>3 ? equipmentOptions(x.movement).length+' equipment options' : equipmentOptions(x.movement).map(value=>equipmentLabel(value,x.movement)).join(' / ')}</small></span>
         <span class="pick-tag">${complete ? 'Added' : !exact && x.movement.variants.length > 1 ? 'Choose' : html`${icons.plus} Add`}</span></button></div>`;
     })}
+    ${all.length > results.length ? html`<button type="button" class="btn btn-soft library-more" data-library-more>Show ${Math.min(libraryPageSize, all.length - results.length)} more</button>` : ''}
     ${!results.length?html`<div class="library-empty">${icons.search}<b>No matching exercises</b><p>Try another name or change the filters.</p></div>`:''}`;
 }
 
@@ -154,7 +158,7 @@ function editorView() {
   const name = editing, list = state.workouts[name];
   editorCopy = { name, list: JSON.parse(JSON.stringify(list)) };
   return html`
-    <header class="top editor-top" data-view="editor-${name}">
+    <header class="top editor-top" data-view="editor-${name}"><button type="button" class="icon-btn" data-routine-back aria-label="Back">${icons.back}</button>
       <div class="grow"><h1 class="h1-sm">${name}</h1></div>
       <button type="button" class="icon-btn" data-rename data-key="rename" aria-label="Rename workout">${icons.edit}</button>
       ${account.user ? html`<button type="button" class="icon-btn" data-share data-key="share" aria-label="Share with friends">${icons.share}</button>` : ''}
@@ -216,6 +220,7 @@ export function renderPlan() {
 function openEditor(name) {
   if (exerciseEditor) void closeExerciseEditor({restore:false});
   editing = name;
+  libraryLimit = libraryPageSize;
   query = '';
   if (!closeEditorLayer) closeEditorLayer = pushLayer(() => {
     closeEditorLayer = null;
@@ -303,6 +308,21 @@ async function chooseForDay(i, trigger) {
   savePlan({ deliberateRemoval: true });
 }
 
+function movedExercise(routine, name, originalIndex, originalNext, message) {
+  const owner=account.user?.id || null;
+  toast(message,{action:{label:'Undo',onClick:()=>{
+    const items=state.workouts[routine];
+    if((account.user?.id || null)!==owner || !items)return;
+    const at=items.findIndex(item=>item.name===name);
+    if(at<0)return;
+    const [item]=items.splice(at,1);
+    const anchor=items.findIndex(other=>other.name===originalNext);
+    items.splice(anchor<0?Math.min(originalIndex,items.length):anchor,0,item);
+    savePlan();
+    if(editing===routine)renderPlan();
+  }}});
+}
+
 // Drag an exercise by its grip to reorder (from upstream v2.12.3); near the
 // top or bottom edge the page scrolls on its own (upstream e622386). The
 // Numbered handles also support Alt + Up/Down without opening a picker.
@@ -364,12 +384,13 @@ function enableDragReorder(page) {
       if (ev.type === 'pointercancel' || editing !== routine || (account.user?.id || null) !== owner || !l || to === from) return;
       const at = l.findIndex((x) => x.name === name);
       if (at < 0 || (before && !l.some((x) => x.name === before.dataset.ex))) return; // changed meanwhile: nothing moves
+      const originalNext=l[at+1]?.name;
       const [item] = l.splice(at, 1);
       const place = before ? l.findIndex((x) => x.name === before.dataset.ex) : l.length;
       if (place === at) { l.splice(at, 0, item); return; }
       l.splice(place, 0, item);
       savePlan();
-      toast(`${item.name} moved to position ${place + 1}.`);
+      movedExercise(routine,item.name,at,originalNext,`${item.name} moved to position ${place + 1}.`);
     };
     handle.addEventListener('pointermove', move);
     handle.addEventListener('pointerup', end);
@@ -408,6 +429,7 @@ export function initPlan() {
     }
   });
   on(page, 'click', '[data-open-exercise]', (_, button) => openExerciseEditor(button.closest('[data-ex]').dataset.ex));
+  on(page,'click','[data-routine-back]',()=>history.back());
   on(page, 'click', '[data-close-exercise]', () => closeExerciseEditor());
   listen('gym:account', () => {
     if (exerciseEditor && exerciseEditor.owner !== account.user?.id) {
@@ -506,10 +528,11 @@ export function initPlan() {
     if (!l || i < 0 || i + step < 0 || i + step >= l.length) return;
     const name = l[i].name;
     const top = button.getBoundingClientRect().top;
+    const originalNext=l[i+1]?.name;
     l.splice(i + step, 0, l.splice(i, 1)[0]);
     savePlan();
     if (button.isConnected) window.scrollTo(0, window.scrollY + button.getBoundingClientRect().top - top);
-    toast(`${name} moved ${step < 0 ? 'up' : 'down'}.`);
+    movedExercise(editing,name,i,originalNext,`${name} moved ${step < 0 ? 'up' : 'down'}.`);
   });
   on(page, 'click', '[data-choice]', async (event, button) => {
     if (['exercise-equipment','attachment','grip'].includes(button.dataset.choice)) {
@@ -543,7 +566,7 @@ export function initPlan() {
         }
         if (!result.error) result.exercise.attachment = attachmentFor(result.exercise.name, value);
       }else if(field==='grip'){
-        const value=await chooseOption({trigger:button,title:'Grip',subtitle:'Choose a handle your machine or bar has.',selected:ex.grip||'default',options:gripOptions(ex.name).map(value=>({value,label:GRIPS[value]}))});
+        const value=await chooseOption({trigger:button,title:'Grip',subtitle:'Pick the handle position you used on this machine or bar.',selected:ex.grip||'default',options:gripOptions(ex.name).map(value=>({value,label:GRIPS[value]}))});
         if(!value)return;
         result={exercise:{...ex,grip:gripFor(ex.name,value)}};
       }else{
@@ -596,6 +619,7 @@ export function initPlan() {
       const value=await chooseOption({trigger:button,title:field==='muscle'?'Muscle group':'Equipment',selected:field==='muscle'?group:equipment,
         options:(field==='muscle'?GROUP_FILTERS:EQUIPMENT_FILTERS).map(value=>({value,label:value==='All'?'All muscles':field==='equipment'?equipmentLabel(value):value}))});
       if(value===null||editing!==routine||(account.user?.id||null)!==owner||!button.isConnected)return;
+      libraryLimit = libraryPageSize;
       if(field==='muscle')group=value;else equipment=value;
       updateLibraryFilters();render($('exResults'),searchResults(list()));
       return;
@@ -654,10 +678,19 @@ export function initPlan() {
     if(list.has(name))list.delete(name);else list.add(name);
     state.settings.favoriteExercises=[...list];saveSettings();renderPlan();
   });
+  on(page,'click','[data-library-more]',()=>{
+    const firstNew = libraryLimit;
+    libraryLimit += libraryPageSize;
+    const results = $('exResults');
+    render(results, searchResults(list()));
+    results.querySelectorAll('.catalog-pick button')[firstNew]?.focus();
+  });
   on(page,'click','[data-reset-library]',()=>{
+    libraryLimit = libraryPageSize;
     group='All';equipment='All equipment';updateLibraryFilters();render($('exResults'),searchResults(list()));$('exSearch')?.focus({preventScroll:true});
   });
   on(page, 'input', '#exSearch', (e, input) => {
+    libraryLimit = libraryPageSize;
     query = input.value;
     render($('exResults'), searchResults(list()));
   });

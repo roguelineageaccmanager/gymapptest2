@@ -39,10 +39,11 @@ test('plate-loaded equipment is discoverable, saves separately and has working c
   await page.locator('[data-pick-rank-exercise]').click();
   await page.locator('.sheet-backdrop.open #rankExerciseSearch').fill('Plate-Loaded Triceps Dip');
   await page.locator('.sheet-backdrop.open [data-rank-choice="Plate-Loaded Triceps Dip"]').click();
-  await page.locator('#rankCalculator [name=weight]').fill('40');
+  await page.locator('#rankCalculator [name=weight]').fill('90');
+  await page.locator('#rankCalculator [name=reps]').fill('10');
   await page.getByRole('button',{name:'Calculate rank',exact:true}).click();
-  await expect(page.locator('#rankCalculatorResult')).toContainText('40 kg equivalent 1RM');
-  await expect(page.locator('#rankCalculatorResult')).toContainText('Gold 4');
+  await expect(page.locator('#rankCalculatorResult')).toContainText('120 kg equivalent 1RM');
+  await expect(page.locator('#rankCalculatorResult')).toContainText('Gold 2');
 });
 
 test('two working sets at 40 kg per arm match two 80 kg bilateral pulldowns after saving and reopening', async ({ page }) => {

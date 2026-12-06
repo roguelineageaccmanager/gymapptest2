@@ -241,7 +241,7 @@ test('a completed pulldown earns confirmed strength without a weigh-in', async (
 
 test.describe('setup rank isolation offline',()=>{
  test.use({serviceWorkers:'allow'});
- test('attachment rank details reopen independently offline without changing logged sets',async({page,context})=>{
+ test('grouped attachment rank details reopen offline without changing logged sets',async({page,context})=>{
   await page.addInitScript(()=>{
    if(localStorage.getItem('gymLogs'))return;
    const entry=(attachment,w)=>({name:'Cable Lateral Raise',attachment,target:'8',sets:[{w:String(w),r:'8',done:true}]});
@@ -252,7 +252,8 @@ test.describe('setup rank isolation offline',()=>{
   });
   await open(page);const original=await page.evaluate(()=>localStorage.getItem('gymLogs'));
   await tab(page,'stats');await page.locator('[data-stats-tab=analytics]').click();
-  await expect(page.locator('#stats-panel [data-strength-lift="Cable Lateral Raise"]')).toHaveCount(2);
+  await expect(page.locator('#stats-panel [data-strength-lift="Cable Lateral Raise"]')).toHaveCount(1);
+  await page.locator('#strengthSearch').fill('wrist cuff');
   await page.locator('#stats-panel [data-strength-setup=cuff]').click();await expect(page.locator('.strength-detail h2')).toContainText('Wrist cuff');await expect(page.locator('.strength-detail .strength-metrics')).toContainText('10');await sheetAction(page,'Done');
   await page.evaluate(async()=>{await navigator.serviceWorker.register((await import('/js/core/dom.js')).scriptURL('sw.js'),{scope:'./'});await navigator.serviceWorker.ready;});
   await page.reload();await page.waitForFunction(()=>!!navigator.serviceWorker.controller);await page.locator('#loadingScreen').waitFor({state:'detached'});

@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {warmupProfile,warmupWeight} from '../../js/domain/auto-warmup.js';
+import {warmupProfile,warmupWeight,setupWarmupWeight} from '../../js/domain/auto-warmup.js';
 
 describe('automatic warm-up suggestions',()=>{
   it('distinguishes a cable accessory, cable compound and machine press',()=>{
@@ -16,4 +16,12 @@ describe('automatic warm-up suggestions',()=>{
     expect(warmupWeight(5,0.7,5)).toBe('');
     expect(warmupWeight('',0.5,2.5)).toBe('');
   });
+});
+it.each([
+  ['Single-Arm Plate-Loaded Pulldown',50,40],
+  ['Linear Leg Press',50,40],
+  ['Smith Machine Shoulder Press',50,40],
+  ['Single-Arm Cable Lateral Raises',7.5,5],
+])('suggests a loadable warm-up for %s',(name,load,expected)=>{
+  expect(setupWarmupWeight(load,warmupProfile({name,target:'8–12'}),1)).toBe(expected);
 });

@@ -1,3 +1,4 @@
+import { ATTACHMENTS, attachmentOptions, needsAttachment } from '../../js/domain/attachments.js';
 import {exerciseId} from '../../js/domain/exercises.js';
 import { CATALOG } from '../../js/domain/catalog.js';
 import { equipmentLabel, movementFor, movementVersions, hasExplicitEquipment } from '../../js/domain/movement-groups.js';
@@ -109,6 +110,13 @@ export async function createWorkout(page, name, exercises) {
       await page.locator('.sheet-backdrop.open').getByRole('option', {name:new RegExp('^' + sideLabel(variant, family))}).click();
     }
     await expect(page.locator('#page-plan .ex-edit[data-ex]')).toHaveCount(index + 1);
+    if (needsAttachment({name:ex})) {
+      const row = await openPlanExercise(page, ex);
+      await row.locator('[data-choice=attachment]').click();
+      const attachment = attachmentOptions(ex).find(value => value !== 'none' && value !== 'liftingstraps');
+      await page.getByRole('option', {name:ATTACHMENTS[attachment], exact:true}).click();
+      await closePlanExercise(page);
+    }
   }
   await page.goBack();
   await expect(page.locator('#exSearch')).toBeHidden();

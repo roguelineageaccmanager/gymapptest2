@@ -1,7 +1,7 @@
-import { warmupProfile, warmupWeight } from '../domain/auto-warmup.js';
+import { warmupProfile, setupWarmupWeight } from '../domain/auto-warmup.js';
 import { baseLift, comparableRows, recordedSetup, setupText, timerElapsed } from '../domain/set-setup.js';
 import { chooseOption } from "./choice.js";
-import { ATTACHMENTS, attachmentOptions, attachmentFor, gripFor, gripLabel } from '../domain/attachments.js';
+import { ATTACHMENTS, needsAttachment, attachmentOptions, attachmentFor, gripFor, gripLabel } from '../domain/attachments.js';
 import { measurement, isSecondsTarget, isTimedCardioExercise, defaultTarget, withUnit } from '../domain/measurement.js';
 import { exerciseDisplayName, exerciseId, isTBarRow, sameExercise, workoutExerciseTitle } from '../domain/exercises.js';
 import { equipmentLabel, movementFor } from '../domain/movement-groups.js';
@@ -187,7 +187,7 @@ export function openSession(day, date = ymd(), { key = null, fresh = false, auto
   } else if (Array.isArray(resume?.sessionExercises)) {
     // Keep started rows stable, and append newly planned exercises in plan order.
     exercises = sanitizeWorkout(resume.sessionExercises);
-    if (activeHere?.key === sessionRef && routine) {
+    if (routine && (activeHere?.key === sessionRef || !resume.startedAt)) {
       const merged = applyRunningPlan(exercises, routine, resume);
       addedFromPlan = JSON.stringify(merged) !== JSON.stringify(exercises);
       exercises = merged;
@@ -316,7 +316,7 @@ function warmupSuggestion(exercise,profile,index,draftRows) {
   const previous = comparableRows(state.logs,{...exercise,side}).at(-1);
   const kg = draftRows?.[index]?.w || previous?.w;
   const saved = read(warmupPreferenceKey(exercise,side),{});
-  return {w:saved.w ?? warmupWeight(kg,profile.fraction,state.settings.weightStep),r:saved.r ?? profile.reps,auto:true};
+  return {w:saved.w ?? setupWarmupWeight(kg,profile,state.settings.weightStep),r:saved.r ?? profile.reps,auto:true};
 }
 function warmupRows(e, resume) {
   const logged=s.existing?.exercises.find(x=>x.name===e.name)?.warmups;
@@ -345,11 +345,11 @@ function setLabel(e, r) {
 function setRow(e, r, w, reps, done, warmup = false, data = {}) {
   const label = (warmup ? 'W·' : '') + (data?.setup?.side ? data.setup.side + (Math.floor(r/2)+1) : setLabel(e,r));
   const setup = !warmup && (data?.setup || (!s.existing && e.attachment ? {attachment:e.attachment,unilateral:!!e.unilateral,...(e.unilateral ? {side:r%2?'R':'L'} : {})} : null));
-  const last = !warmup && !s.preview && comparableRows(state.logs,{...e,...setup}).at(-1);
+
   const clock = data?.clock;
   return html`<tr data-note="${data?.note || ''}" data-has-note="${data?.note !== undefined ? '1' : ''}" data-setup="${setup ? JSON.stringify(setup) : ''}" data-auto="${data?.auto ? '1' : ''}" class="set-row${done ? ' done' : ''}"${warmup ? html` data-warmup="true"` : ''}>
     <td><span class="set-label">${label}</span></td>
-    <td><input class="w" type="number" inputmode="decimal" step="any" min="0" value="${w}" placeholder="kg" aria-label="${exerciseDisplayName(e.name)}, set ${label}, weight in kg${e.unilateral ? ' per side' : ''}">${last ? html`<button type="button" class="link-btn copy-last" data-copy-last data-weight="${last.w}" data-count="${last.r}" aria-label="Copy last set, ${last.w || 0} kg and ${last.r} ${isSecondsTarget(e.target) ? 'seconds' : 'reps'}">↶ ${last.w ? last.w + ' kg × ' : ''}${last.r}${isSecondsTarget(e.target) ? ' s' : ''}</button>` : ''}</td>
+    <td><input class="w" type="number" inputmode="decimal" step="any" min="0" value="${w}" placeholder="kg" aria-label="${exerciseDisplayName(e.name)}, set ${label}, weight in kg${e.unilateral ? ' per side' : ''}"></td>
     <td><input class="r" type="number" inputmode="numeric" step="1" min="0" value="${reps}" placeholder="${isSecondsTarget(e.target) ? 'sec' : 'reps'}" aria-label="${exerciseDisplayName(e.name)}, set ${label}, ${isSecondsTarget(e.target) ? 'seconds' : 'reps'}">
     ${!warmup && !s.preview && !s.retro && isSecondsTarget(e.target) ? html`<div class="hold-clock" data-since="${clock?.since || 0}" data-elapsed="${clock?.elapsed || 0}" data-cued="${clock?.cued ? '1':''}" data-goal="${parseInt(e.target) || 0}">
       <output>${fmtClock(Math.floor(timerElapsed(clock)/1000))}</output><button type="button" data-clock-toggle>${clock?.since ? 'Pause' : clock?.elapsed ? 'Resume' : 'Start'}</button><button type="button" data-clock-reset>Reset</button></div>` : ''}</td>
@@ -390,7 +390,7 @@ function renderSession(resume) {
           <div class="ex-title">
             <p class="ex-cat">${categoryLabel(e.cat)}${e.rest ? ' · ' + fmtClock(e.rest) + ' rest' : ''}${e.unilateral ? ' · left/right' : ''}</p>
             <h3 id="ex-title-${i}">${workoutExerciseTitle(baseLift(e.name), e.unilateral)}</h3>
-            <p class="ex-meta">${[setup, e.attachment ? setupText(recordedSetup(e)) : '', gripLabel(e), target ? 'Target ' + target : '', lastText(e)].filter(Boolean).join(' · ')}<span class="ex-saved" aria-hidden="true">Draft saved</span></p>
+            <p class="ex-meta">${[setup, e.attachment ? setupText(recordedSetup(e)) : gripLabel(e), target ? 'Target ' + target : '', lastText(e)].filter(Boolean).join(' · ')}<span class="ex-saved" aria-hidden="true">Draft saved</span></p>
           </div>
           <span class="ex-count"><span aria-hidden="true">0/0</span><span class="sr-only"></span></span>
         </div>
@@ -633,6 +633,14 @@ async function start({ quiet = false } = {}) {
   const current = s;
   starting = true;
   try {
+    if (!s.quick && !s.existing && s.exercises.some(needsAttachment)) {
+      toast('Choose an attachment in Plan before starting.');
+      const incomplete=Object.entries(state.workouts).map(([name,items])=>[name,items.filter(needsAttachment)]).filter(([,items])=>items.length);
+      const edit=await openSheet({title:'Choose attachments',body:html`${incomplete.map(([name,items])=>html`<button type="button" class="row row-btn" data-fix-routine="${name}"><span class="row-main"><b>${name}</b><small>${items.map(e=>exerciseDisplayName(e.name)).join(', ')}</small></span>${icons.chevron}</button>`)}`,
+        onMount(sheet,close){on(sheet,'click','[data-fix-routine]',(_,button)=>close(button.dataset.fixRoutine));},actions:[{label:'Cancel'}],settleHistory:true});
+      if(edit && s===current){closeSession(false);emit('gym:edit-running-plan',edit);}
+      return false;
+    }
     const other = getActive();
     if (other && other.key !== s.key) {
       const mins = Math.round((Date.now() - other.startedAt) / 60000);
@@ -1005,13 +1013,6 @@ export function initSession() {
     draft.warmups[s.exercises[+card.dataset.index].name]=[];
     renderSession(draft);saveDraft();
   });
-  on(list,'click','[data-copy-last]',(_,btn) => {
-    const row = btn.closest('tr');
-    row.querySelector('.w').value = btn.dataset.weight;
-    row.querySelector('.w').dispatchEvent(new Event('change',{bubbles:true}));
-    row.querySelector('.r').value = btn.dataset.count;
-    saveDraft(row.closest('.ex-card'));
-  });
   on(list,'click','[data-exercise-note]',async (_,button) => {
     const current = s;
     const card = button.closest('.ex-card');
@@ -1189,7 +1190,7 @@ export function initSession() {
       if (auto && !auto.querySelector('.d').checked && e.target.valueAsNumber>0) {
         const profile=warmupProfile(ex), side=ex.unilateral ? (index%2?'R':'L') : '';
         if (profile && read(warmupPreferenceKey(ex,side),{}).w == null) {
-          auto.querySelector('.w').value=warmupWeight(e.target.valueAsNumber,profile.fraction,state.settings.weightStep);
+          auto.querySelector('.w').value=setupWarmupWeight(e.target.valueAsNumber,profile,state.settings.weightStep);
           saveDraft(card);
         }
       }

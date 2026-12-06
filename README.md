@@ -355,3 +355,15 @@ volume. See [timed-set compatibility](docs/TIMED_SETS.md).
 LP follows the saved equipment/side version and keeps attachment best sets separate. See [reference sources and limits](docs/RANK_CALIBRATION.md); FreeExerciseDB supplies no LP values.
 
 Plan’s exercise library uses paired Muscle/Equipment filters, searchable movement cards and a reset action. New custom-exercise creation is removed; previously saved custom exercises and history remain usable.
+
+### Meals
+
+Diet stores food and recipe snapshots locally under the active account or guest profile. Goals offers JSON backup/restore and CSV diary export/import. BLS search works offline for all 7,140 foods. Values in the BLS catalogue refer to 100 g, including liquids reported by weight. Product lookup uses the exact scanned code on Open Food Facts API v3 after confirmation. The app keeps the chosen product snapshot in the personal diary. A different pack size may have its own code. Retailer-only or discontinued codes can be entered from the current label. Product lookup requires a connection. Local scanning uses ZXing for barcode fallback and Tesseract for German and English labels. Nutrient and portion suggestions are editable.
+
+BLS data attribution and conversion details are in [the bundled notice](vendor/BLS-NOTICE.txt). Open Food Facts product data is offered under the [ODbL](https://world.openfoodfacts.org/terms-of-use). Branded product data is fetched independently from the offline BLS catalogue.
+
+### Android distribution and Play Protect
+
+Direct Android builds link to the official GitHub release page. Set `ANDROID_DISTRIBUTION=play` for a Play-managed build. That variant opens the Play listing and skips GitHub update checks. Signing and the package ID are shared across the two build configurations.
+
+For a warning, record the wording, stage, phone and Android version, installation source, version code and APK SHA-256. A browser download warning occurs before Android opens the APK. The unknown-source permission screen names the installing application. An incompatible update can report a conflicting package or downgrade. A Play Protect classification identifies Play Protect and warns about the app itself. Leave protections enabled. For a suspected false positive on the verified binary, use **File a Play Protect appeal** in [Google's developer guidance](https://developers.google.com/android/play-protect/warning-dev-guidance).

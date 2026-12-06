@@ -9,17 +9,124 @@ test('Diet uses themed meal and recent-food pickers', async ({page}) => {
   ])));
   await open(page);
   await tab(page,'diet');
-  await page.getByRole('tab',{name:'Scan',exact:true}).click();
-  await page.getByRole('button',{name:'Log to: Lunch',exact:true}).click();
-  await page.getByRole('option',{name:'Dinner',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Log to: Dinner',exact:true})).toBeFocused();
-  await expect(page.locator('#page-diet select')).toHaveCount(0);
-  await page.getByRole('tab',{name:'Diary',exact:true}).click();
+  await expect(page.getByRole('tablist',{name:'Meals sections'}).getByRole('tab')).toHaveText(['Overview','Water','Checklist']);
+  await page.locator('[data-diet-goals]').click();
+  await page.getByLabel('Energy (kcal)').fill('2200');
+  await sheetAction(page,'Save goals');
+  await expect(page.locator('.energy-summary')).toContainText('2,200');
   const breakfast = page.locator('[data-meal=Breakfast]');
   await breakfast.getByRole('button',{name:'Add food',exact:true}).click();
+  await page.locator('[data-food-method=saved]').click();
   await page.getByRole('button',{name:/Recent foods/}).click();
   await page.getByRole('option',{name:'Oats',exact:true}).click();
   await expect(page.locator('.sheet-backdrop.open [name=food]')).toHaveValue('Oats');
   await sheetAction(page,'Log food');
   await expect(breakfast).toContainText('Oats');
+});
+
+test('water logging, undo and daily goal persist with compact tabs',async({page})=>{
+  await open(page);await tab(page,'diet');
+  const tabs=page.getByRole('tablist',{name:'Meals sections'});
+  for(const width of [320,390,768]){
+    await page.setViewportSize({width,height:800});
+    const boxes=await tabs.getByRole('tab').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
+    expect(boxes.every(b=>b.y===boxes[0].y && b.right<=width && b.height>=44)).toBe(true);
+  }
+  await tabs.getByRole('tab',{name:'Water'}).click();
+  await page.getByRole('button',{name:'+ 250 ml',exact:true}).click();
+  await page.getByLabel('Custom amount in ml').fill('330');
+  await page.locator('[data-custom-water] button').click();
+  await expect(page.locator('.water-total strong')).toHaveText('580');
+  await page.getByRole('button',{name:/Undo last drink/}).click();
+  await page.locator('[data-edit-water-goal]').click();
+  await page.getByLabel('Goal (ml)',{exact:true}).fill('2400');
+  await sheetAction(page,'Save');
+  await expect(page.getByRole('progressbar',{name:'Daily water goal'})).toHaveAttribute('max','2400');
+  await page.getByRole('button',{name:'Previous day'}).click();
+  await expect(page.locator('.water-total strong')).toHaveText('0');
+  await page.reload();await tab(page,'diet');await tabs.getByRole('tab',{name:'Water'}).click();
+  await expect(page.locator('.water-total strong')).toHaveText('250');
+  await expect(page.getByRole('progressbar',{name:'Daily water goal'})).toHaveAttribute('max','2400');
+});
+
+test('Meals checklist keeps separate daily checks after reopening',async({page})=>{
+  await open(page);await tab(page,'diet');
+  const listTab=page.getByRole('tab',{name:'Checklist'});
+  await listTab.click();
+  await page.getByLabel('Daily checklist item').fill('Pack lunch');
+  await page.locator('[data-add-check] button').click();
+  const check=page.getByRole('checkbox',{name:'Pack lunch'});
+  await check.check();
+  await page.getByLabel('Previous day').click();await expect(check).not.toBeChecked();
+  await page.reload();await tab(page,'diet');await listTab.click();await expect(check).toBeChecked();
+  await page.getByLabel('Remove Pack lunch').click();await expect(check).toHaveCount(0);
+});
+
+test('food search updates its best matches as the query changes', async ({page}) => {
+  await open(page);
+  await tab(page,'diet');
+  await page.locator('[data-meal=Breakfast]').getByRole('button',{name:'Add food',exact:true}).click();
+  await page.locator('[data-food-method=search]').click();
+  const search = page.locator('[data-food-query]');
+  const first = page.locator('[data-food-hit] b').first();
+  for (const query of ['c', 'chicken', 'Vollkornbrot']) {
+    await search.fill(query);
+    await expect(first).toHaveText(new RegExp('^' + query, 'i'));
+  }
+});
+
+test('energy labels fit beside compact macro bars and manual logging starts from a method choice', async ({page}) => {
+  await open(page);
+  await tab(page,'diet');
+  for(const width of [320,540,900]){
+    await page.setViewportSize({width,height:800});
+    await expect(page.locator('.macro-track')).toHaveCount(3);
+    expect((await page.locator('.energy-dial').boundingBox()).width).toBeLessThanOrEqual(160);
+    const fits=await page.locator('.energy-dial').evaluateAll(meters=>meters.every(meter=>{
+      const arc=meter.querySelector('svg').getBoundingClientRect();
+      return [...meter.querySelectorAll('strong,b,small')].every(label=>{
+        const text=document.createRange();
+        text.selectNodeContents(label);
+        const box=text.getBoundingClientRect();
+        return box.left>=arc.left && box.right<=arc.right && box.top>=arc.top && box.bottom<=arc.bottom;
+      });
+    }));
+    expect(fits).toBe(true);
+  }
+  await page.locator('[data-meal=Breakfast] [data-diet-action=add]').click();
+  await expect(page.getByRole('button',{name:'Create food',exact:true})).toBeVisible();
+  await expect(page.locator('[name=food]')).toHaveCount(0);
+  await page.getByRole('button',{name:'Create food',exact:true}).click();
+  await page.getByLabel('Name',{exact:true}).fill('Test peach');
+  await page.getByLabel('Energy per serving (kcal)').fill('60');
+  await sheetAction(page,'Log food');
+  await expect(page.locator('[data-meal=Breakfast]')).toContainText('Test peach');
+});
+
+test('food backup exports from Settings and child-page Back returns there',async({page})=>{
+  await open(page);
+  await page.locator('#page-today [data-open-settings]').click();
+  const settings=page.locator('#page-settings');
+  await settings.getByText('Food backup',{exact:true}).click();
+  const downloading=page.waitForEvent('download');
+  await settings.getByRole('button',{name:'Export JSON'}).click();
+  expect((await downloading).suggestedFilename()).toMatch(/^food-diary-.*\.json$/);
+  await settings.locator('[data-customize=appearance]').click();
+  await settings.getByRole('button',{name:'Back',exact:true}).click();
+  await expect(settings.getByText('Food backup',{exact:true})).toBeVisible();
+  expect(await page.locator('#page-diet [data-diet-import]').count()).toBe(0);
+});
+
+test('global rank rows show a username and score without friend-only metadata',async({page})=>{
+  await open(page);
+  const fields=await page.evaluate(async()=>{
+    const {leaderboardRow}=await import('/js/ui/crew.js');
+    const {replaceContent}=await import('/js/core/dom.js');
+    const root=document.createElement('div');
+    replaceContent(root,leaderboardRow({user_id:'test',username:'Example',globalOnly:true,rank_score:619},1,619,'rank',null,null));
+    return {text:root.textContent,profile:!!root.querySelector('[data-view-profile]')};
+  });
+  expect(fields.text).toContain('Example');
+  expect(fields.text).toContain('Diamond 4');
+  expect(fields.profile).toBe(false);
 });

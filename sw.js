@@ -1,9 +1,9 @@
 // Offline support for the web version: the app shell is cached per version.
 // A new version installs in the background and takes over when the user taps
 // "Install update" in Settings (the page sends 'skip-waiting').
-const VERSION = '5.0.2';
+const VERSION = '5.0.3';
 // Hash of the cached files (tools/sw-hash.mjs), so every change re-caches.
-const BUILD = '05ce75f836ca';
+const BUILD = '4afba0ed8ced';
 const CACHE = 'tracker-' + VERSION + '-' + BUILD;
 // Chat push delivery is retired in this client.
 
@@ -87,6 +87,22 @@ const FILES = [
   'js/ui/rest-day-editor.js',
   'js/ui/graph.js',
   'js/ui/icons.js',
+  'js/ui/food-library.js',
+  'js/ui/package-scan.js',
+  'vendor/food-scan/core-LICENSE.txt',
+  'vendor/food-scan/core.wasm.js',
+  'vendor/food-scan/deu.traineddata.gz',
+  'vendor/food-scan/eng.traineddata.gz',
+  'vendor/food-scan/tesseract-LICENSE.txt',
+  'vendor/food-scan/worker-NOTICE.txt',
+  'vendor/food-scan/worker.min.js',
+  'vendor/food-scan/zxing-LICENSE.txt',
+  'vendor/food-scan/zxing.min.js',
+  'js/domain/food-label.js',
+  'js/barcode-worker.js',
+  'js/domain/food-diary.js',
+  'vendor/bls-foods.json',
+  'vendor/BLS-NOTICE.txt',
   'js/ui/plan.js',
   'js/ui/exercise-picker.js',
   'js/ui/choice.js',

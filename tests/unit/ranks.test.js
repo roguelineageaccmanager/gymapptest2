@@ -124,11 +124,13 @@ it('uses external load for dip machines and does not mistake iso-lateral rows or
   expect(movement('Lateral Lunge')).toMatchObject({muscle:'quads',reference:1.5});
   expect(movement('Dumbbell Lateral Raise')).toMatchObject({reference:.36,multiplier:2,unit:'kg per dumbbell'});
   expect(movement('Plate-Loaded Lateral Raise').reference).toBe(.2);
-  for (const name of ['Seated Triceps Dip Machine','Plate-Loaded Triceps Dip']) {
+  {
+    const name = 'Seated Triceps Dip Machine';
     expect(movement(name)).toMatchObject({muscle:'triceps',mode:'load',reference:.5});
     expect(rankSet(name,40,1,80)).toMatchObject({score:300,name:'Gold 4',max:40});
     expect(rankSet(name,0,8,80)).toBeNull();
   }
+  for (const [reps,tier] of [[8,'Gold 3'],[10,'Gold 2'],[12,'Gold 2']]) expect(rankSet('Plate-Loaded Triceps Dip',90,reps,80).name).toBe(tier);
   expect(rankSet('Dips',0,8,80).max).toBeGreaterThan(80);
   expect(rankSet('Plate-Loaded Low Row',80,1,80).score).toBe(300);
 });
