@@ -2767,3 +2767,5 @@ input[type=range] { --track: color-mix(in srgb, var(--fill-color) 22%, transpare
 /* Before a workout starts, "Start workout" is a filled accent button so it stands out from the exercises behind it. */
 #session .session-footer:has(#sessionCancel[hidden]) { background: color-mix(in srgb, var(--surface) 88%, transparent); box-shadow: 0 8px 26px #0005; }
 #session .session-footer:has(#sessionCancel[hidden]) #sessionMain { background: var(--selected-bg, var(--accent)); color: var(--selected-ink, var(--accent-ink, #fff)); }
+#page-today .hero-card.done .hero-rank { grid-column: 1; display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 700; color: var(--rank-color, var(--text)); }
+#page-today .hero-rank .rank-emblem.cal { width: 18px; height: 20px; margin: 0; }
