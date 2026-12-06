@@ -103,8 +103,16 @@ describe('friend data', () => {
     friend = rows.find((r) => r.user_id === b.id);
     expect(Number(friend.weight_kg)).toBe(71.5);
     expect(friend.weight_date).toBe('2026-02-01');
-    const strangerRows = (await stranger.client.rpc('friend_summaries')).data;
-    expect(strangerRows.map((r) => r.user_id)).toEqual([stranger.id]);
+    // Profiles are public by default; a private profile is for friends only.
+    let strangerRows = (await stranger.client.rpc('friend_summaries')).data;
+    expect(strangerRows.map((r) => r.user_id)).toEqual(expect.arrayContaining([stranger.id, b.id]));
+    await b.client.from('profiles').update({ public_profile: false }).eq('id', b.id);
+    strangerRows = (await stranger.client.rpc('friend_summaries')).data;
+    expect(strangerRows.map((r) => r.user_id)).toContain(stranger.id);
+    expect(strangerRows.map((r) => r.user_id)).not.toContain(b.id);
+    expect((await a.client.rpc('friend_summaries')).data.map((r) => r.user_id)).toContain(b.id);
+    expect((await stranger.client.from('leaderboard_stats').select('user_id').eq('user_id', b.id)).data).toEqual([]);
+    await b.client.from('profiles').update({ public_profile: true }).eq('id', b.id);
   });
 
   it('keeps workout history private', async () => {

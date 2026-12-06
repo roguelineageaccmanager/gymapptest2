@@ -77,12 +77,15 @@ it('syncs timed units through existing fields and excludes seconds from server l
   expect(summary.error).toBeNull();expect(summary.data.find(row=>row.user_id===a.id).volume_kg_reps).toBe(300);
 });
 
-it('shares exercise notes with accepted friends viewing the split', async () => {
+it('shares exercise notes with everyone while public, and only with friends when private', async () => {
   const owner = await makeUser(uniqueName('note')), friend = await makeUser(uniqueName('pal'));
   const stranger = await makeUser(uniqueName('other'));
   const plan = {workouts:{Upper:[{...exercise,note:'Seat 3'}]},schedule:{0:'Upper'}};
   expect((await owner.client.from('workout_plans').insert({user_id:owner.id,plan})).error).toBeNull();
   await befriend(owner,friend);
+  const open = await stranger.client.rpc('member_workout_split',{member:owner.id});
+  expect(open.data[0].exercises[0].note).toBe('Seat 3');
+  expect((await owner.client.from('profiles').update({public_profile:false}).eq('id',owner.id)).error).toBeNull();
   for (const viewer of [owner,friend,stranger]) {
     const result = await viewer.client.rpc('member_workout_split',{member:owner.id});
     expect(result.error).toBeNull();
