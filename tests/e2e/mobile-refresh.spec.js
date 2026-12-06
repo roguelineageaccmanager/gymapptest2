@@ -9,7 +9,7 @@ test('profile banners save images and colors and profiles open from leaderboard 
   await page.route('**/rest/v1/**', r => r.fulfill({ contentType: 'application/json', body: '[]' }));
   await page.route('**/rest/v1/friend_requests*', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 'request', requester_id: id, target_id: friend, status: 'accepted', requester: { username: 'avery' }, target: { username: 'blake' } }]) }));
   await page.route('**/rest/v1/rpc/friend_activity', r => r.fulfill({json:[{user_id:friend, seen_at:new Date(offlineSince ?? Date.now()).toISOString(), workout:offlineSince ? null : 'Full Body'}]}));
-  await page.route('**/rest/v1/rpc/member_calendar', r => {
+  await page.route(/\/rest\/v1\/rpc\/member_calendar(_days)?$/, r => {
     const {member, month_start} = r.request().postDataJSON();
     expect(member).toBe(friend);
     return r.fulfill({json:[{workout_date:month_start, workouts:2}]});
