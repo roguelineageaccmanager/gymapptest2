@@ -114,6 +114,8 @@ const FILES = [
   'js/ui/color-picker.js',
   'js/ui/tutorial.js',
   'js/ui/seg-tabs.js',
+  'js/ui/friend-meals.js',
+  'js/cloud/shared-meals.js',
   'js/ui/owner-tools.js',
   'js/cloud/owner.js',
   'js/ui/sheet.js',
