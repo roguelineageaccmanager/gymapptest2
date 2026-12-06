@@ -2433,7 +2433,8 @@ html:root .confirmation-sheet .sheet-actions .btn-primary { background: var(--se
 :root:is([data-no-backgrounds],[data-clear-fill]) :is(.strength-lift-list,.rank-exercise,.lift-rank-heading,.muscle-rank-card summary,#page-plan .routine) {
   background:transparent !important; box-shadow:none !important; border-color:transparent;
 }
-:root[data-no-backgrounds] .sheet { background:var(--bg); backdrop-filter:none; }
+:root[data-no-backgrounds]:not([data-glass-surfaces]) .sheet { background:var(--bg); backdrop-filter:none; }
+.sheet[data-busy] .sheet-close { display:none; }
 
 .sheet-head .sheet-close:last-child { margin-inline-start:auto; }
 .ex-title,.plan-exercise-top .grow,.rank-exercise > span:nth-child(2) { min-width:0; }

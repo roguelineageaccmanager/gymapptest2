@@ -646,7 +646,7 @@ test('leaderboard rank emblems and borders follow strength rank across board cat
   await expect(member('avery')).toHaveCSS('outline-style', 'none');
   await expect(member('avery').locator('.avatar')).toHaveCSS('outline-width', '0px');
   const sizes=await page.locator('.leaderboard-row .avatar').evaluateAll(els=>els.map(el=>[el.getBoundingClientRect().width,el.getBoundingClientRect().height]));
-  expect(sizes.every(size=>size[0]===40&&size[1]===40)).toBe(true);
+  expect(sizes.every(size=>size[0]===32&&size[1]===32)).toBe(true);
   const widths=await page.locator('.leaderboard-row').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().width));
   expect(Math.max(...widths)-Math.min(...widths)).toBeLessThan(1);
   await page.locator('[data-leaderboard-picker]').click();

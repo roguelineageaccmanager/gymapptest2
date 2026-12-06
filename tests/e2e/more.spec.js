@@ -1027,7 +1027,7 @@ test('a saving prompt is sent once, can\'t be closed while saving, says so, and 
   await expect(sheet.locator('.form-status')).toHaveText('Saving…');
   expect(await field.evaluate((f) => f.readOnly)).toBe(true);
   await expect(sheet.getByRole('button', { name: 'Cancel' })).toHaveAttribute('aria-disabled', 'true');
-  await expect(sheet.locator('[data-sheet-close]')).toHaveCount(0);
+  await expect(sheet.locator('[data-sheet-close]')).toBeHidden();
   // None of the ways to close works while saving.
   await page.keyboard.press('Escape');
   await sheet.getByRole('button', { name: 'Cancel' }).dispatchEvent('click');
@@ -1467,7 +1467,7 @@ test('Share and the username wait inside their prompts and say what they do', as
   const sheet = page.locator('.sheet-backdrop.open .sheet');
   await expect(sheet.locator('.form-status')).toHaveText('Sharing…');
   await expect(sheet.locator('[type=submit]')).toHaveText('Sharing…');
-  await expect(sheet.locator('[data-sheet-close]')).toHaveCount(0);
+  await expect(sheet.locator('[data-sheet-close]')).toBeHidden();
   await expect(sheet.locator('.form-status')).toHaveCSS('color', 'rgb(160, 168, 177)');
   await expect(sheet.locator('.form-status')).toHaveAttribute('aria-live', 'polite');
   await expect(page.locator('.sheet-backdrop.open')).toHaveCount(0, { timeout: 10000 });
