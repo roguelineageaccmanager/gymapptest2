@@ -708,7 +708,7 @@ test('an Undo shown while a dialog is open waits behind it', async ({ page }) =>
   expect(await page.evaluate(() => document.querySelector('#toast .toast-action').inert)).toBe(true);
 });
 
-test('an available update banner sits above every tab and opens Settings', async ({ page }) => {
+test('an available update banner sits above every tab and installs when tapped', async ({ page }) => {
   await offline(page);
   await page.route('**/Version*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ version: '9.9.9' }) }));
   await open(page);
@@ -722,14 +722,8 @@ test('an available update banner sits above every tab and opens Settings', async
     await expect(page.locator('#updateBanner')).toBeVisible();
     expect(await page.evaluate(() => !!(document.querySelector('#updateBanner').compareDocumentPosition(document.querySelector('.page.active .top')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
   }
-  await page.locator('#updateBanner').click();
-  await expect(page.locator('[data-apply-update]')).toHaveText('Install update');
-  await expect(page.locator('[data-apply-update]')).toBeFocused();
-  expect(await page.locator('[data-apply-update]').evaluate(el => {
-    const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight;
-  })).toBe(true);
-  // "Install update" applies it (without a service worker: a plain reload).
-  await Promise.all([page.waitForEvent('load'), page.locator('[data-apply-update]').click()]);
+  // Tapping the pill installs right away (without a service worker: a plain reload).
+  await Promise.all([page.waitForEvent('load'), page.locator('#updateBanner').click()]);
 });
 
 test('an update found while Settings is open appears there, and a second check says so', async ({ page }) => {
@@ -2253,13 +2247,13 @@ test('light theme: small status texts reach AA contrast (running bar, calendar t
       return '#f5f6f8';
     };
     const of = (sel) => { const el = document.querySelector(sel); return el ? contrast(hex(getComputedStyle(el).color), bgOf(el)) : -1; };
-    return { bar: of('.active-btn small'), tag: of('.cal-cell.logged .cal-tag'), live: of('#t-live'), ok: of('#t-ok') };
+    return { bar: of('.active-btn small'), tag: of('.cal-cell.logged .cal-workout-badge'), live: of('#t-live'), ok: of('#t-ok') };
   });
   await tab(page, 'calendar');
   const tag = await page.evaluate(async () => {
     const { contrast } = await import('/js/domain/theme.js');
     const hex = (c) => '#' + c.match(/\d+/g).slice(0, 3).map((n) => (+n).toString(16).padStart(2, '0')).join('');
-    const el = document.querySelector('.cal-cell.logged .cal-tag');
+    const el = document.querySelector('.cal-cell.logged .cal-workout-badge');
     return contrast(hex(getComputedStyle(el).color), hex(getComputedStyle(el.closest('.cal-cell')).backgroundColor)) * (getComputedStyle(el).opacity === '1' ? 1 : 0);
   });
   expect(ratios.bar).toBeGreaterThanOrEqual(4.5);

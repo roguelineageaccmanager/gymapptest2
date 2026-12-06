@@ -2762,10 +2762,9 @@ input[type=range] { --track: color-mix(in srgb, var(--fill-color) 22%, transpare
 #page-today .hero-card.done .hero-rank { grid-column: 1; display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 700; color: var(--rank-color, var(--text)); }
 #page-today .hero-rank .rank-emblem.cal { width: 18px; height: 20px; margin: 0; }
 
-/* Calendar rank emblem sits on the day's top edge; the rank text stays inside. */
-.cal-cell.ranked { overflow: visible; }
-.cal-cell.ranked .rank-emblem.cal { position: absolute; top: 0; left: 50%; width: 18px; height: 20px; margin: 0; transform: translate(-50%, -55%); z-index: 2; filter: drop-shadow(0 1px 2px #0008); }
-.cal-grid:has(.ranked) { row-gap: 11px; }
+/* Calendar: rank emblem on top, then the day number, then the workout letters. */
+.cal-cell.ranked .rank-emblem.cal { flex: none; width: 16px; height: 18px; margin: 0 0 1px; }
+.cal-cell.logged .cal-workout-badge { line-height: 1.1; }
 
 /* Today: the week row and the Coming up list sit on cards like the rest of the screen. */
 #page-today .week:not(.week-boxes) { padding: 10px 6px; margin: 0 0 14px; border: 0; border-radius: var(--r-lg); background: var(--surface); }
@@ -2783,4 +2782,3 @@ input[type=range] { --track: color-mix(in srgb, var(--fill-color) 22%, transpare
 }
 /* Calendar emblem glows in its rank color. */
 .cal-cell.ranked .rank-emblem.cal { filter: drop-shadow(0 0 3px var(--rank-color)) drop-shadow(0 0 6px color-mix(in srgb, var(--rank-color) 60%, transparent)); }
-.cal-cell.ranked { padding-top: 7px; }
