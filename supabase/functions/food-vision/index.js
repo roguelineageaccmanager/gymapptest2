@@ -1,14 +1,17 @@
 // Food photo analysis for Meals (not deployed until the owner approves it).
-// A signed-in person sends one photo they agreed to upload; Claude returns
-// either the foods on a plate (one row each, with a portion estimate) or the
-// values on a nutrition label. Nothing is saved here: the app shows the result
-// for review and logs only what the person confirms.
-// Needs the secret ANTHROPIC_API_KEY. Without it the function answers 503 and
-// the app keeps its on-device scanner.
-import Anthropic from 'npm:@anthropic-ai/sdk';
+// A signed-in person sends one photo they agreed to upload; Google's Gemini
+// returns either the foods on a plate (one row each, with a portion estimate)
+// or the values on a nutrition label. Nothing is saved here: the app shows the
+// result for review and logs only what the person confirms.
+// Needs the secret GEMINI_API_KEY (free tier from Google AI Studio). Without it
+// the function answers 503 and the app keeps its on-device scanner.
+// Optional secret GEMINI_MODEL overrides the model.
 
 const env = name => Deno.env.get(name) || '';
-const DAILY_LIMIT = 40;
+// The free tier's limits are shared by everyone using the app, so keep each person's share small.
+const DAILY_LIMIT = 25;
+// Tried in order; the next one is used only if a model id is unknown.
+const MODELS = [env('GEMINI_MODEL'), 'gemini-4-hydrogen', 'gemini-3.5-flash-lite'].filter(Boolean);
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
@@ -50,10 +53,36 @@ Energy in kcal (not kJ). Keep fat separate from saturated fat and carbohydrates 
 A value that is printed as 0 is 0; a value you cannot read is null. If no nutrition table is readable, set readable to false.
 Also give the product name if printed, and the barcode digits if a barcode number is legible.`;
 
+// One request to the Gemini Interactions API. store:false keeps Google from keeping the
+// conversation object; free-tier inputs may still be used to improve Google's products.
+async function ask(model, mode, media, image, note) {
+  const response = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+    method: 'POST', signal: AbortSignal.timeout(50000),
+    headers: { 'x-goog-api-key': env('GEMINI_API_KEY'), 'Content-Type': 'application/json', 'Api-Revision': '2026-05-20' },
+    body: JSON.stringify({
+      model, store: false,
+      system_instruction: mode === 'label' ? LABEL_PROMPT : MEAL_PROMPT,
+      input: [
+        { type: 'image', data: image, mime_type: media },
+        { type: 'text', text: note ? 'Note from the person: ' + note : (mode === 'label' ? 'Read the label.' : 'What is in this meal?') },
+      ],
+      generation_config: { thinking_level: 'low', max_output_tokens: 4000 },
+      response_format: { type: 'text', mime_type: 'application/json', schema: mode === 'label' ? LABEL_SCHEMA : MEAL_SCHEMA },
+    }),
+  });
+  const body = await response.json().catch(() => ({}));
+  return { status: response.status, body };
+}
+
+// The text answer: output_text when present, otherwise the text of the model's output steps.
+const answerText = body => typeof body?.output_text === 'string' && body.output_text ? body.output_text
+  : (body?.steps || []).filter(step => step?.type === 'model_output')
+    .flatMap(step => step.content || []).filter(part => part?.type === 'text').map(part => part.text).join('');
+
 Deno.serve(async request => {
   if (request.method === 'OPTIONS') return new Response(null, { headers: cors });
   if (request.method !== 'POST') return reply({ error: 'method' }, 405);
-  if (!env('ANTHROPIC_API_KEY')) return reply({ error: 'not_configured' }, 503);
+  if (!env('GEMINI_API_KEY')) return reply({ error: 'not_configured' }, 503);
   // Who is asking: the person's own session token.
   const auth = request.headers.get('authorization') || '';
   const who = await fetch(env('SUPABASE_URL') + '/auth/v1/user', { headers: { Authorization: auth, apikey: env('SUPABASE_ANON_KEY') }, signal: AbortSignal.timeout(8000) }).catch(() => null);
@@ -73,27 +102,20 @@ Deno.serve(async request => {
   if (!quota?.ok) return reply({ error: 'unavailable' }, 503);
   if ((await quota.json()) !== true) return reply({ error: 'limit', limit: DAILY_LIMIT }, 429);
 
-  const client = new Anthropic({ apiKey: env('ANTHROPIC_API_KEY') });
   try {
-    const response = await client.beta.messages.create({
-      model: 'claude-opus-5-5',
-      max_tokens: 4000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: mode === 'label' ? LABEL_SCHEMA : MEAL_SCHEMA } },
-      system: mode === 'label' ? LABEL_PROMPT : MEAL_PROMPT,
-      messages: [{ role: 'user', content: [
-        { type: 'image', source: { type: 'base64', media_type: media, data: image } },
-        { type: 'text', text: note ? 'Note from the person: ' + note : (mode === 'label' ? 'Read the label.' : 'What is in this meal?') },
-      ] }],
-    });
-    if (response.stop_reason === 'refusal') return reply({ error: 'declined' }, 422);
-    const text = response.content.find(block => block.type === 'text')?.text;
-    if (!text) return reply({ error: 'empty' }, 502);
+    let result = null;
+    for (const model of MODELS) {
+      result = await ask(model, mode, media, image, note);
+      if (result.status !== 404) break;
+    }
+    const { status, body: answer } = result;
+    if (status === 429) return reply({ error: 'busy' }, 503);
+    if (status >= 400) return reply({ error: 'ai_error', status }, 502);
+    if (answer?.status && answer.status !== 'completed') return reply({ error: answer.status === 'failed' ? 'declined' : 'ai_error' }, 422);
+    const text = answerText(answer);
+    if (!text) return reply({ error: 'declined' }, 422);
     return reply({ mode, result: JSON.parse(text) });
-  } catch (error) {
-    if (error instanceof Anthropic.RateLimitError) return reply({ error: 'busy' }, 503);
-    if (error instanceof Anthropic.APIError) return reply({ error: 'ai_error', status: error.status }, 502);
+  } catch {
     return reply({ error: 'unavailable' }, 503);
   }
 });

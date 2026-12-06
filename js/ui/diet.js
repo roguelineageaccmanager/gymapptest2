@@ -372,7 +372,7 @@ async function editFood(meal, existing, scan=false, initialPhoto, mode='manual')
       }
       on(sheet,'click','[data-read-package]',(_,btn)=>reviewPackage(btn));
       on(sheet,'click','[data-ai-label]',async(_,btn)=>{
-        if(!packageFile||!await confirmDialog('The label photo goes to Anthropic’s Claude AI to read the values. Gym Tracker doesn’t store it. You check everything before logging.',{title:'Send this photo to the AI?',ok:'Send photo'}))return;
+        if(!packageFile||!await confirmDialog('The label photo goes to Google’s Gemini AI to read the values. Google may use it to improve its AI. Gym Tracker doesn’t store it. You check everything before logging.',{title:'Send this photo to the AI?',ok:'Send photo'}))return;
         recognition?.abort();recognition=new AbortController();
         const request=++scanNumber, file=packageFile;
         const active=()=>request===scanNumber && file===packageFile && sheet.isConnected && key()===accountKey;
@@ -469,7 +469,7 @@ async function editFood(meal, existing, scan=false, initialPhoto, mode='manual')
         const round=(value,step=1)=>value==null||!Number.isFinite(value)?null:Math.round(value/step)*step;
         async function runMealAI(note='',asked=false){
           if(!mealFile)return;
-          if(!asked&&!await confirmDialog('The photo goes to Anthropic’s Claude AI to estimate the foods and amounts. Gym Tracker doesn’t store it. Nothing is logged until you confirm.',{title:'Send this photo to the AI?',ok:'Send photo'}))return;
+          if(!asked&&!await confirmDialog('The photo goes to Google’s Gemini AI to estimate the foods and amounts. Google may use it to improve its AI. Gym Tracker doesn’t store it. Nothing is logged until you confirm.',{title:'Send this photo to the AI?',ok:'Send photo'}))return;
           aiRun?.abort();aiRun=new AbortController();
           const file=mealFile, button=sheet.querySelector('[data-ai-meal]');
           const current=()=>file===mealFile&&sheet.isConnected&&key()===accountKey;

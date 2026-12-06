@@ -28,7 +28,7 @@ const MESSAGES = {
   sign_in: 'Sign in to use AI scanning.',
   limit: 'You’ve used today’s AI scans. Try again tomorrow or enter the food yourself.',
   declined: 'The AI couldn’t analyze this photo. Enter the food yourself.',
-  busy: 'The AI is busy right now. Try again in a minute.',
+  busy: 'The free AI is busy or used up for now. Try again later, or enter the food yourself.',
 };
 
 /** Sends one photo for analysis. mode: 'meal' | 'label'. Returns the result object or throws an Error with a readable message. */
