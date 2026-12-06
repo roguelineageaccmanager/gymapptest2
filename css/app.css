@@ -2753,3 +2753,13 @@ input[type=range] { --track: color-mix(in srgb, var(--fill-color) 22%, transpare
 .tour-dots i.on { width: 20px; background: var(--accent); }
 .tour-actions { display: grid; grid-template-columns: auto 1fr; gap: 10px; }
 .tour-actions .btn { min-height: 48px; }
+
+/* Today: evening check-in for water and checklist items. */
+.evening-card { margin: 0 0 14px; padding: 12px 14px; border-radius: var(--r-md); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); }
+.evening-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+.evening-head b { font-size: 14px; }
+.evening-head .link-btn { font-size: 12px; font-variant-numeric: tabular-nums; }
+.evening-card ul { list-style: none; margin: 0; padding: 0; }
+.evening-card li button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding: 4px 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.evening-card li + li { border-top: 1px solid color-mix(in srgb, var(--text) 8%, transparent); }
+.evening-card li .icon { width: 16px; height: 16px; color: var(--muted); flex: none; }

@@ -12,7 +12,8 @@ import { icons } from './icons.js';
 import { sessionKey, workingSetProgress } from '../domain/logs.js';
 import { refreshCalendarData } from '../cloud/sync.js';
 import { listen } from '../core/store.js';
-import { todayFuel, showDietSection } from './diet.js';
+import { todayFuel, showDietSection, eveningReminder, setEveningReminder } from './diet.js';
+import { openSheet } from './sheet.js';
 
 let upcomingDays = 14;
 
@@ -92,6 +93,20 @@ function hero() {
     <button type="button" class="btn btn-primary btn-block" data-start="${name}" data-key="hero-action" id="startToday"${busyAttr(!list.length)}>View workout ${icons.chevron}</button></section>`;
 }
 
+/** After the reminder time (8 PM by default), a nudge for water and checklist items still open today. */
+function eveningCheck() {
+  const time = eveningReminder();
+  if (!time) return '';
+  const now = new Date(), [h, m] = time.split(':').map(Number);
+  if (now.getHours() * 60 + now.getMinutes() < h * 60 + m) return '';
+  const f = todayFuel(), waterLeft = f.tracksWater ? Math.max(0, f.waterGoal - f.water) : 0, open = f.checklistOpen;
+  if (!waterLeft && !open.length) return '';
+  return html`<section class="evening-card" data-key="evening" aria-label="Evening check-in">
+    <div class="evening-head"><b>Evening check-in</b><button type="button" class="link-btn" data-evening-time>${time}</button></div>
+    <ul>${waterLeft ? html`<li><button type="button" data-fuel="Water"><span>${waterLeft.toLocaleString()} ml water left</span>${icons.chevron}</button></li>` : ''}
+      ${open.length ? html`<li><button type="button" data-fuel="Checklist"><span>${open.length === 1 ? open[0] : open.length + ' checklist items open'}</span>${icons.chevron}</button></li>` : ''}</ul></section>`;
+}
+
 /** Calories and water so far today; each opens its Meals section. */
 function fuel() {
   const f = todayFuel();
@@ -161,6 +176,7 @@ export function renderToday() {
     ${weekProgress()}
     ${weekStrip()}
     ${hero()}
+    ${eveningCheck()}
     ${fuel()}
     ${Object.keys(state.workouts).length ? html`<h2 class="sr-only" data-key="up-title">Coming up</h2>${upcoming()}` : ''}`);
 }
@@ -185,6 +201,20 @@ export function initToday() {
   });
   on(page, 'click', '[data-go]', (e, b) => go(b.dataset.go));
   on(page, 'click', '[data-fuel]', (e, b) => { showDietSection(b.dataset.fuel); go('diet'); });
+  on(page, 'click', '[data-evening-time]', async () => {
+    let time = eveningReminder() || '20:00';
+    const choice = await openSheet({
+      title: 'Evening check-in',
+      subtitle: 'After this time Today reminds you about water and checklist items left for the day.',
+      body: html`<label class="field"><span>Show it from</span><input class="input" type="time" data-evening-input value="${time}" required></label>`,
+      actions: [{ label: 'Save', tone: 'primary', value: 'save' }, { label: 'Turn off', tone: 'ghost', value: 'off' }],
+      onMount(sheet) { sheet.querySelector('[data-evening-input]').addEventListener('input', (event) => { time = event.target.value; }); },
+    });
+    if (choice === 'off') setEveningReminder('');
+    else if (choice === 'save' && /^([01]\d|2[0-3]):[0-5]\d$/.test(time)) setEveningReminder(time);
+    else return;
+    renderToday();
+  });
   on(page, 'click', '[data-go-crew]', () => go('crew'));
   on(page, 'click', '[data-more]', () => {
     const first = ymd(addDays(new Date(), upcomingDays + 1));
