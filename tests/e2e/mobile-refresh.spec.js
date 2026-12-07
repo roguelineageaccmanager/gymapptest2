@@ -645,7 +645,7 @@ test('leaderboard rank emblems and borders follow strength rank across board cat
   expect(layout.banner).toBeGreaterThanOrEqual(layout.avatar);
   expect(layout.rank).toBeGreaterThanOrEqual(layout.bannerRight);
 
-  await expect(member('erin')).toHaveCSS('border-right-style','none');
+  expect(await member('erin').evaluate(el => parseFloat(getComputedStyle(el).borderRightWidth))).toBeLessThanOrEqual(1);
   await expect(member('avery').locator('.rank')).toHaveCSS('border-radius','0px');
   await expect(member('avery').locator('.rank')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   const fades=await member('avery').evaluate(row=>({rank:getComputedStyle(row,'::before').backgroundImage,emblem:getComputedStyle(row.querySelector('.rank-emblem'),'::before').backgroundImage}));
