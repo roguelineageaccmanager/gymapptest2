@@ -73,6 +73,7 @@ const FILES = [
   'js/domain/settings.js',
   'js/domain/appearance.js',
   'js/domain/weights.js',
+  'js/domain/stats-insights.js',
   'js/cloud/client.js',
   'js/cloud/profile-pictures.js',
   'js/cloud/profile-banners.js',

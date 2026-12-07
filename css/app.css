@@ -3384,3 +3384,76 @@ html:root .food-sheet .diet-nutrients-basis { grid-column: 1 / -1; margin: 4px 0
 .package-preview.ai-scan > .btn-row, .package-preview.ai-scan > [data-crop-hint], .package-preview.ai-scan > [data-read-package], .package-preview.ai-scan > [data-read-local] { display: none !important; }
 html:root .scan-hero-actions .btn { display: inline-flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; padding-inline: 10px; font-size: 15px; }
 html:root .scan-hero-actions .btn svg { flex: none; }
+/* Stats ideas (Dec 2026) */
+/* Unranked muscles fold into one line; each opens to its own card. */
+.muscle-unranked-fold { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--control-bg, var(--surface)); color: var(--button-text, var(--text)); }
+.muscle-unranked-fold > summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 12px; cursor: pointer; list-style: none; }
+.muscle-unranked-fold > summary::-webkit-details-marker { display: none; }
+.muscle-unranked-label { flex: none; font-weight: 700; font-size: 14px; }
+.muscle-unranked-label small { margin-left: 4px; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+.muscle-unranked-names { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-size: 12px; }
+.muscle-unranked-fold > summary > svg { flex: none; width: 16px; transform: rotate(90deg); transition: transform .2s; }
+.muscle-unranked-fold[open] > summary > svg { transform: rotate(-90deg); }
+.muscle-unranked-list { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 10px; }
+.muscle-rank-card.muscle-unranked-chip { flex: 0 1 auto; min-width: 0; border-color: var(--line-strong, var(--line)); border-radius: 999px; background: var(--control-bg, var(--surface)); }
+.muscle-rank-card.muscle-unranked-chip > summary { min-height: 36px; padding: 6px 12px; gap: 0; background: none; box-shadow: none; }
+.muscle-rank-card.muscle-unranked-chip > summary::before { content: none; }
+.muscle-unranked-chip .muscle-rank-name b { margin: 0; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.muscle-rank-card.muscle-unranked-chip[open] { flex-basis: 100%; border-radius: var(--r-md); }
+.muscle-rank-card.muscle-unranked-chip[open] > summary { background: var(--selected-bg, var(--control-bg, var(--surface))); color: var(--selected-ink, var(--text)); }
+@keyframes muscle-card-flash { from { box-shadow: 0 0 0 3px var(--accent); } to { box-shadow: 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: no-preference) { .muscle-card-flash { animation: muscle-card-flash 1.2s var(--ease) both; } }
+@media (prefers-reduced-motion: reduce) { .muscle-card-flash { outline: 2px solid var(--accent); outline-offset: 1px; } .muscle-unranked-fold > summary > svg { transition: none; } }
+
+/* Score chart placeholder and rank-up timeline. */
+.score-chart-wait { padding: 12px 14px; border: 1px dashed var(--line); border-radius: var(--r-md); background: var(--control-bg, var(--surface)); color: var(--text); }
+.score-chart-wait p { margin: 0; }
+.score-chart-wait p + p { margin-top: 6px; }
+.rank-up-list { list-style: none; margin: 0; padding: 0 0 0 4px; }
+.rank-up-list li { position: relative; display: flex; align-items: center; gap: 10px; padding: 8px 0 8px 14px; border-left: 2px solid color-mix(in srgb, var(--rank-color, var(--accent)) 55%, var(--line)); }
+.rank-up-list li::before { content: ''; position: absolute; left: -6px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--rank-color, var(--accent)); border: 2px solid var(--surface); }
+.rank-up-list li > span:not(.rank-emblem) { flex: 1; min-width: 0; }
+.rank-up-list b { display: block; font-size: 14px; color: var(--text); }
+.rank-up-list small { display: block; font-size: 12px; color: var(--muted); }
+.rank-up-list time { flex: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rank-up-list .rank-emblem { flex: none; }
+
+/* Month comparison, weekly volume, records and e1RM. */
+.month-compare-grid { display: grid; gap: 0; }
+.month-compare-row { display: grid; grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr)); align-items: baseline; gap: 6px; padding: 9px 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.month-compare-row > :not(:first-child) { text-align: right; }
+.month-compare-row > span { color: var(--muted); font-size: 13px; }
+.month-compare-row > b { color: var(--text); font-size: 16px; }
+.month-compare-row > b + b { color: var(--muted); font-weight: 600; }
+.month-compare-row > small { font-size: 12px; font-weight: 700; color: var(--muted); }
+.month-compare-row > small.month-up { color: var(--accent-text); }
+.month-compare-head { border-top: 0; padding-top: 0; }
+.month-compare-head > span { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.month-compare-head small { text-transform: none; font-weight: 500; letter-spacing: 0; }
+.volume-card .strength-section-head { flex-wrap: wrap; }
+.segmented.volume-mode { margin: 0; padding: 3px; }
+.segmented.volume-mode button { min-height: 36px; padding: 0 12px; font-size: 13px; }
+.segmented.volume-mode button[aria-selected=true] { box-shadow: inset 0 0 0 2px var(--accent); }
+.volume-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 4px; }
+.volume-summary b { display: block; font: 800 20px/1.1 var(--display); color: var(--text); font-variant-numeric: tabular-nums; }
+.volume-summary span { display: block; margin-top: 4px; font-size: 11px; color: var(--muted); }
+.g-bar { fill: color-mix(in srgb, var(--accent) 45%, transparent); }
+.g-bar.current { fill: var(--accent); }
+.volume-card p.small { margin: 6px 0 0; }
+.g-trend { fill: none; stroke: var(--text); stroke-width: 1.6; stroke-dasharray: 4 3; stroke-linecap: round; opacity: .75; pointer-events: none; }
+.chart-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 2px 0 10px; font-size: 12px; color: var(--muted); }
+.chart-legend b { color: var(--text); font-variant-numeric: tabular-nums; }
+.legend-key { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--accent); }
+.legend-key.legend-trend { margin-left: 8px; border-top: 2px dashed var(--text); }
+.e1rm-pick { display: block; margin: 4px 0 6px; }
+#e1rmCard .card-head h2 { min-width: 0; }
+#e1rmCard .big-num { min-width: 0; font-size: clamp(20px, 6vw, 26px); }
+#e1rmCard p.small { margin: 6px 0 0; }
+.record-list { list-style: none; margin: 0; padding: 0; }
+.record-list li + li { border-top: 1px solid var(--line); }
+.record-list button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 8px 2px; border: 0; background: none; color: var(--text); text-align: left; font: inherit; }
+.record-list button > span:first-child { flex: 1; min-width: 0; }
+.record-list b { display: block; font-size: 14px; overflow-wrap: anywhere; }
+.record-list small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.record-e1rm { flex: none; text-align: right; }
+.record-e1rm b { font-size: 16px; font-variant-numeric: tabular-nums; }
