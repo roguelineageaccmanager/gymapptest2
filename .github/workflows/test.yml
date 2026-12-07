@@ -68,7 +68,7 @@ jobs:
         run: npx supabase start
       - run: npm run test:db
 
-  # The browser suite runs as four shards side by side (about a quarter of the time each).
+  # The browser suite runs as four shards side by side, three tests at a time in each.
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 30
