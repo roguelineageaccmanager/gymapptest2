@@ -237,7 +237,7 @@ it('recalculates old backup sessions from their saved sets using current LP', ()
   expect(backup[0].exercises[0].score).toBe(999);
 });
 
-it('shares the overall rank of each trained day for friends' calendars',()=>{
+it('shares the overall rank of each trained day for friend calendars',()=>{
  const stats=strengthStats({'2026-01-02':[{exercises:[exercise('cuff',10)]}],'2026-01-05':[{exercises:[exercise('cuff',20)]}]},weights);
  const days=sharedRankDays(sharedRankSnapshot(stats));
  expect([...days.keys()]).toEqual(['2026-01-02','2026-01-05']);
