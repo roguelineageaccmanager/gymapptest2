@@ -14,7 +14,7 @@ import { KEYS, read, write, remove, emit, listen } from '../core/store.js';
 import { ymd, parseYmd, fmtLong, fmtClock, fmtShort, relativeDay } from '../core/dates.js';
 import { pushLayer } from '../core/router.js';
 import { state, saveLogs, saveLastUsed, markSessionsDeleted, createWorkout, setWeight, savePlan } from '../state.js';
-import { sanitizeWorkout, capitalizedWorkoutName, rowCount, REST_DEFAULTS, DEFAULT_REST, defang } from '../domain/plan.js';
+import { sanitizeWorkout, capitalizedWorkoutName, rowCount, REST_DEFAULTS, DEFAULT_REST, defang, deloadWorkout } from '../domain/plan.js';
 import { bestCompletedWeight, trimSets, loggedWorkingSets, usesSideRows, workingSetProgress, sessionKey, newSessionId } from '../domain/logs.js';
 import { restState, muscleGroup } from '../domain/rest-timer.js';
 import { categoryLabel, CATALOG } from '../domain/catalog.js';
@@ -66,13 +66,10 @@ function syncWorkoutStatus({ requestPermission = false } = {}) {
   let status = a.status || { done: 0, total: 0, exercise: '', restUntil: 0 };
   if (here) {
     const e = s.exercises.find(x => x.name === s.selected);
-    const restUntil = state.settings.restTimers !== false && e && s.anyAt ? Math.max(
-      (s.doneAt[muscleGroup(e.cat)] || 0) + e.rest * 1000,
-      s.anyAt + 30000,
-    ) : 0;
+    const restUntil = state.settings.restTimers !== false && e && s.anyAt ? Date.now() + restState(e, s.doneAt, s.anyAt, Date.now(), s.finished).remaining * 1000 : 0;
     status = { done: s.progress.done, total: s.progress.total,
       exercise: e ? workoutExerciseTitle(e.name, e.unilateral) : '', restUntil: restUntil > Date.now() ? restUntil : 0 };
-    a.rest = { doneAt: s.doneAt, anyAt: s.anyAt, selected: s.selected };
+    a.rest = { doneAt: s.doneAt, anyAt: s.anyAt, selected: s.selected, finished: s.finished };
   }
   if (state.settings.restTimers === false) { status = { ...status, restUntil: 0 }; delete a.rest; }
   let nextWorkout = '';
@@ -175,6 +172,8 @@ export function openSession(day, date = ymd(), { key = null, fresh = false, auto
   const quick = !existing && !!(resume?.quick || (sessionRef === activeHere?.key && activeHere.quick));
 
   const routine = state.workouts[day] ? sanitizeWorkout(state.workouts[day]) : null;
+  // Deload week (Plan): suggest about 60% of the sets without touching the saved routine.
+  const planned = routine && state.settings.deloadWeek ? deloadWorkout(routine) : routine;
   // What the routine says about an exercise, or a sensible guess if it is not in it.
   const meta = (name, target = '') => routine?.find((e) => e.name === name) ||
     { name, cat: CATALOG.find((c) => c.name === name)?.cat || 'other', sets: 1, target, rest: REST_DEFAULTS[name] ?? DEFAULT_REST, note: '' };
@@ -189,12 +188,12 @@ export function openSession(day, date = ymd(), { key = null, fresh = false, auto
     // Keep started rows stable, and append newly planned exercises in plan order.
     exercises = sanitizeWorkout(resume.sessionExercises);
     if (routine) {
-      const merged = applyRunningPlan(exercises, routine, resume);
+      const merged = applyRunningPlan(exercises, planned, resume);
       addedFromPlan = JSON.stringify(merged) !== JSON.stringify(exercises);
       exercises = merged;
     }
   } else if (routine) {
-    exercises = routine;
+    exercises = planned;
   } else {
     // The routine was deleted or renamed: rebuild from the draft.
     const names = resume ? Object.keys(resume.ex) : [];
@@ -224,7 +223,7 @@ export function openSession(day, date = ymd(), { key = null, fresh = false, auto
     updatesLastUsed: !existing && date === today,
     doneAt: started ? activeHere.rest?.doneAt || {} : {},
     anyAt: started ? activeHere.rest?.anyAt || 0 : 0,
-    selected: started ? activeHere.rest?.selected || null : null, wasWaiting: false, prs: new Map(),
+    selected: started ? activeHere.rest?.selected || null : null, finished: started ? activeHere.rest?.finished || null : null, wasWaiting: false, prs: new Map(),
     // Food and drink before and after (kept with the draft and saved with the workout).
     // A draft records food only for the sides changed in it (a removed entry
     // too), so nothing removed comes back and nothing added elsewhere is hidden.
@@ -244,7 +243,8 @@ export function openSession(day, date = ymd(), { key = null, fresh = false, auto
   else renderRest();
   if (addedFromPlan) saveDraft();
   $('sessionTitle').focus({ preventScroll: true });
-  if (autoStart && !s.started && !s.retro) start({ quiet: true });
+  // Today's one-tap Start already asked to start: skip the plain confirmation.
+  if (autoStart && !s.started && !s.retro) start({ quiet: true, confirmed: true });
   emit('gym:active-changed');
 }
 
@@ -252,7 +252,7 @@ function openFuturePreview(day, date) {
   const exercises = sanitizeWorkout(state.workouts[day] || []).map(e=>({...e,target:measurement(e)==='seconds' && !isSecondsTarget(e.target)?defaultTarget(e.name):e.target}));
   if (!exercises.length) { toast('This routine has no exercises yet.'); return; }
   s = { day, date, exercises, preview: true, existing: null, started: false, startedAt: 0,
-    retro: false, updatesLastUsed: false, doneAt: {}, anyAt: 0, selected: null, wasWaiting: false, prs: {}, nutrition: {}, foodChanged: [] };
+    retro: false, updatesLastUsed: false, doneAt: {}, anyAt: 0, selected: null, finished: null, wasWaiting: false, prs: {}, nutrition: {}, foodChanged: [] };
   returnFocus = document.activeElement;
   renderSession(null);
   $('session').inert = false;
@@ -294,7 +294,9 @@ function applyRunningPlan(previous, routine, draft) {
     if (draft.attachments) draft.attachments[next.name] = next.attachment;
     return next;
   });
-  return [...merged, ...previous.filter(old => completed(old) && !merged.some(next => next.name === old.name))];
+  // A removed exercise stays only if a working set of it was logged; ticked warm-ups alone don't keep it.
+  const worked = e => (draft.ex[e.name] || []).some(row => row.done);
+  return [...merged, ...previous.filter(old => worked(old) && !merged.some(next => next.name === old.name))];
 }
 
 function rowsFor(e, resume) {
@@ -569,7 +571,7 @@ function select(card) {
   if (!card) return;
   const e = s.exercises[+card.dataset.index];
   if (s.selected === e.name && card.classList.contains('active')) return;
-  if (s.selected !== e.name) { s.selected = e.name; s.wasWaiting = restState(e, s.doneAt, s.anyAt).remaining > 0; }
+  if (s.selected !== e.name) { s.selected = e.name; s.wasWaiting = restState(e, s.doneAt, s.anyAt, Date.now(), s.finished).remaining > 0; }
   cards().forEach((c) => c.classList.toggle('active', c === card));
   renderRest();
 }
@@ -580,12 +582,12 @@ function renderRest() {
   if (state.settings.restTimers === false || !s?.started) { bar.hidden = true; if (s) s.wasWaiting = false; return; }
   const e = s && s.selected && s.exercises.find((x) => x.name === s.selected);
   if (!e || !s.anyAt) { bar.hidden = true; return; }
-  const r = restState(e, s.doneAt, s.anyAt);
+  const r = restState(e, s.doneAt, s.anyAt, Date.now(), s.finished);
   bar.hidden = false;
   bar.classList.toggle('ready', r.ready);
   $('restEx').textContent = workoutExerciseTitle(e.name, e.unilateral);
   $('restTime').textContent = r.ready ? 'GO' : fmtClock(r.remaining);
-  $('restSub').textContent = r.ready ? 'Rested. You are good to go.' : r.reason === 'same' ? 'Same muscle, full ' + fmtClock(e.rest) + ' rest' : 'Different muscle, short break';
+  $('restSub').textContent = r.ready ? 'Rested. You are good to go.' : r.reason === 'next' ? 'Full ' + fmtClock(s.finished.rest) + ' rest before the next exercise' : r.reason === 'same' ? 'Same muscle, full ' + fmtClock(e.rest) + ' rest' : 'Different muscle, short break';
   if (s.wasWaiting && r.ready) { if (!nativeRestAlerts() && state.settings.restVibration !== false) haptic([200, 100, 200]); beep(); $('restAnnounce').textContent = 'Rest over for ' + workoutExerciseTitle(e.name, e.unilateral); }
   s.wasWaiting = !r.ready;
 }
@@ -671,7 +673,7 @@ function closeSession(fromBack) {
   returnFocus = null;
 }
 
-async function start({ quiet = false } = {}) {
+async function start({ quiet = false, confirmed = false } = {}) {
   if (!s || s.preview || s.started || starting) return false;
   const current = s;
   starting = true;
@@ -689,7 +691,7 @@ async function start({ quiet = false } = {}) {
       const mins = Math.round((Date.now() - other.startedAt) / 60000);
       const ok = await confirmDialog(`${other.day} has been running for ${mins} min. Its sets stay saved as a draft, but its timer stops.`, { title: 'Start this workout instead?', ok: 'Start this one', cancel: 'Keep the other' });
       if (!ok || s !== current) return false;
-    } else {
+    } else if (!confirmed) {
       const ok = await confirmDialog('', { title: 'Start workout?', ok: 'Start workout' });
       if (!ok || s !== current) return false;
     }
@@ -972,6 +974,7 @@ export function initSession() {
       <header class="session-top">
         <div class="session-top-row">
           <div class="session-heading">
+            <button type="button" class="icon-btn session-back" id="sessionBack" aria-label="Back">${icons.back}</button>
             <div class="session-heading-text">
               <p class="eyebrow" id="sessionDate"></p>
               <h2 id="sessionTitle" tabindex="-1"></h2>
@@ -1035,8 +1038,10 @@ export function initSession() {
     // Like the original app: skip the rest for this muscle group only.
     s.doneAt[muscleGroup(e.cat)] = 0;
     s.anyAt = 0;
+    s.finished = null;
     renderRest();
   };
+  $('sessionBack').addEventListener('click', () => { if (s) closeSession(false); });
   root.addEventListener('keydown', (e) => { if (e.key === 'Escape' && s && !document.querySelector('.sheet-backdrop')) closeSession(false); });
 
   const list = $('sessionList');
@@ -1282,7 +1287,6 @@ export function initSession() {
       }
       row.classList.toggle('done', e.target.checked);
       if(row.hasAttribute('data-warmup')) { saveDraft(card); return; }
-      const priorRest = {doneAt:{...s.doneAt},anyAt:s.anyAt,selected:s.selected,wasWaiting:s.wasWaiting};
       const wasComplete = card.classList.contains('complete');
       updateProgress(card);
       if (e.target.checked) {
@@ -1298,6 +1302,7 @@ export function initSession() {
         s.anyAt = Date.now();
         s.selected = ex.name;
         s.wasWaiting = true;
+        s.finished = card.classList.contains('complete') && ex.rest ? { at: s.anyAt, rest: ex.rest } : null;
         if (!wasComplete && card.classList.contains('complete')) {
           const session = s;
           const next = card.nextElementSibling;
@@ -1312,13 +1317,8 @@ export function initSession() {
       }
       const record = refreshPersonalRecord(ex, card);
       if(e.target.checked) {
-        const session=s,loggedAt=s.anyAt;
-        toast(record || 'Set logged.',{tone:record ? 'accent' : 'default',action:{label:'Undo',onClick:()=>{
-          if(s!==session || !row.isConnected || !row.querySelector('.d').checked)return;
-          row.querySelector('.d').checked=false;row.classList.remove('done');
-          if(s.anyAt===loggedAt)Object.assign(s,priorRest);
-          updateProgress(card);saveDraft(card);renderRest();
-        }}});
+        // No Undo here: unticking the set is the undo, and the toast only confirms.
+        toast(record || 'Set logged.',{tone:record ? 'accent' : 'default'});
       }
     } else if (e.target.matches('.work-sets .w, .work-sets .r')) {
       const row = e.target.closest('tr');

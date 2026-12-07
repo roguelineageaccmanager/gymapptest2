@@ -1956,8 +1956,8 @@ html[data-clear-fill] .preview-card { background: transparent; }
 
 /* Keep the same rhythm in each appearance section, even with text zoom. */
 [data-key="appearance"] { display: grid; gap: 20px; }
-[data-key="appearance"] > .theme-section { display: grid; gap: 12px; margin: 0; padding: 0; border: 0; }
-[data-key="appearance"] > .theme-section > h3 { margin: 0; }
+:is([data-key="appearance"], .customize-panel) > .theme-section { display: grid; gap: 12px; margin: 0; padding: 0; border: 0; }
+:is([data-key="appearance"], .customize-panel) > .theme-section > h3 { margin: 0; }
 [data-key="appearance"] .theme-family h4 { margin-top: 0; }
 [data-key="appearance"] .wallpaper-palette { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,9rem),1fr)); }
 [data-key="appearance"] .preview-slot { padding: 0; }
@@ -2214,7 +2214,7 @@ html:root .confirmation-sheet .sheet-actions .btn-primary { background: var(--se
 .friend-month { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; padding: 5px 3px; }
 .friend-month h4 { margin: 0 0 6px; text-align: center; }
 
-#toast { touch-action:pan-x; }
+#toast, .toast-ghost { touch-action: none; }
 .hold-clock { font-size:.82rem; }
 .hold-clock button { min-height:44px; min-width:44px; cursor:pointer; color:inherit; background:var(--surface); border:0; border-radius:.6rem; }
 .copy-last, .hold-clock output { display:block; font-size:.8rem; }
@@ -2460,8 +2460,8 @@ html:root .confirmation-sheet .sheet-actions .btn-primary { background: var(--se
 /* The sections are ordinary cards (same background, border and theme rules as the rest
    of the app); the outer wrapper no longer draws a card of its own. */
 .card[data-key="appearance"] { background: none; border: 0; padding: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
-[data-key="appearance"] > .theme-section { gap: 10px; margin: 0; padding: 16px; }
-[data-key="appearance"] > .theme-section > h3 { font-size: 16px; letter-spacing: -.01em; }
+:is([data-key="appearance"], .customize-panel) > .theme-section { gap: 10px; margin: 0; padding: 16px; }
+:is([data-key="appearance"], .customize-panel) > .theme-section > h3 { font-size: 16px; letter-spacing: -.01em; }
 [data-key="appearance"] .toggle { justify-content: space-between; flex-direction: row-reverse; min-height: 44px; font-size: 14px; font-weight: 600; line-height: 1.3; }
 [data-key="appearance"] .toggle > span { flex: 1; }
 [data-key="appearance"] .theme-section > .hint { margin: -6px 0 0; font-size: 12px; }
@@ -2528,12 +2528,11 @@ html:root .confirmation-sheet .sheet-actions .btn-primary { background: var(--se
 .food-sheet .food-favorite-toggle span { font-size: 14px; font-weight: 600; color: var(--text); }
 .food-sheet .form-error:empty { display: none; }
 
-/* While typing in a sheet it keeps its normal size and distance from the edges
-   instead of shrinking to the space above the keyboard; the form scrolls instead. */
-/* Only the long food form does this; short dialogs move above the keyboard so their button stays visible. */
-.keyboard-open .sheet-backdrop:has(.food-sheet) { height: var(--full-height, 100dvh); padding-block: max(14px, var(--safe-t), var(--safe-b)); align-items: center; }
-.keyboard-open .sheet-backdrop .food-sheet { max-height: min(88dvh, calc(var(--full-height, 100dvh) - 28px)); }
-.keyboard-open .sheet-backdrop .food-sheet .sheet-body { padding-bottom: calc(var(--keyboard-height, 0px) + 12px); }
+/* While typing, food sheets fit above the keyboard like every other sheet (keeping
+   them full height behind it made the page scroll without end). */
+
+
+
 
 /* Sliders: thick rounded track that fills with the selected color, and a large thumb. */
 input[type=range] {
@@ -2631,7 +2630,7 @@ input[type=range].cp-hue::-webkit-slider-thumb { margin-top: -6px; border-color:
 
 /* Customize appearance blends into the page: faint panels, see-through tiles and
    buttons, and no white divider lines (spacing separates the rows instead). */
-:root:not([data-no-backgrounds]):not([data-glass-surfaces]) [data-key="appearance"] > .theme-section {
+:root:not([data-no-backgrounds]):not([data-glass-surfaces]) :is([data-key="appearance"], .customize-panel) > .theme-section {
   background: color-mix(in srgb, var(--surface) 38%, transparent);
   border: 1px solid color-mix(in srgb, var(--text) 5%, transparent);
   box-shadow: none;
@@ -2825,7 +2824,7 @@ input[type=range] { --track: color-mix(in srgb, var(--fill-color) 22%, transpare
 .day-macros { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 2px 0 10px; font-size: 12px; color: var(--muted); }
 .day-macros b { color: var(--text); font-variant-numeric: tabular-nums; }
 
-/* Plan: a small "!" dot next to anything that still needs a choice, and a dot on the Plan tab. */
+/* Plan: a small "!" dot next to anything that still needs a choice (the Plan tab's "!" is under Plan ideas below). */
 .attn-pop { flex: none; align-self: center; display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: 6px; border-radius: 50%;
   background: var(--accent); color: var(--accent-ink, #fff); font-size: 11px; font-weight: 900; line-height: 1;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); animation: attn-pop .5s var(--ease) both; }
@@ -2833,8 +2832,6 @@ input[type=range] { --track: color-mix(in srgb, var(--fill-color) 22%, transpare
 .attn-pop + .chev { margin-left: 8px; }
 .week-slot.unset b.muted { color: var(--accent-text, var(--accent)); opacity: 1; }
 .nav-btn.needs-attention { position: relative; }
-.nav-btn.needs-attention::after { content: ''; position: absolute; top: 5px; left: calc(50% + 7px); width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
-.nav-btn.needs-attention.active::after { background: var(--accent-ink, #fff); }
 @media (prefers-reduced-motion: reduce) { .attn-pop { animation: none; } }
 
 /* Exercise editor: the sets stepper is one even control (no darker middle block),
@@ -3001,7 +2998,7 @@ html:root[data-no-backgrounds] #toast .toast-action { background: var(--selected
 .coach-text { max-height: 40vh; overflow-y: auto; }
 
 /* Appearance settings sit straight on the sheet: no second panel behind them. */
-html:root [data-key="appearance"] > .theme-section { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 4px 0; }
+html:root :is([data-key="appearance"], .customize-panel) > .theme-section { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 4px 0; }
 
 /* Reserve a row above the header when the floating update pill is present. */
 #app:has(> #updateBanner:not([hidden]))::before { content: ''; display: block; height: 74px; }
@@ -3266,3 +3263,681 @@ html:root #toast, .toast-stack .toast-ghost { border-radius: 28px; }
 .attn-note { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 12px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); font-size: 13px; line-height: 1.35; }
 .attn-note .attn-pop { margin: 1px 0 0; }
 @media (prefers-reduced-motion: reduce) { .attn-pulse { animation: none; } }
+
+/* The update pill waits while a workout is open, so it never covers the exercise
+   list; it shows again when the workout closes (Settings still lists the update). */
+html:root body.session-open .update-banner { display: none; }
+
+/* Meals, redesigned (Dec 2026): the energy card leads with what's left, water sits
+   under it, and each meal is one card with a single + and compact food rows. */
+.food-sheet [hidden], .food-add-sheet [hidden] { display: none !important; }
+#diet-panel .meals-summary .dial-value strong { font-size: clamp(24px, 7vw, 32px); }
+#diet-panel .meals-summary.over .dial-value strong { color: var(--danger); }
+#diet-panel .meals-summary .energy-summary .btn { margin-top: 6px; }
+#diet-panel .macro-line span small { color: var(--muted); font-weight: 600; }
+#diet-panel .meal-card { padding: 12px 14px; }
+#diet-panel .meal-card .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.meal-title { min-width: 0; display: grid; gap: 1px; }
+.meal-title h2 { margin: 0; font-size: 17px; }
+.meal-title small { color: var(--muted); font-size: 13px; }
+#diet-panel .meal-add { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--selected-bg, var(--accent)); color: var(--selected-ink, var(--accent-ink, #fff)); border: 0; }
+#diet-panel .meal-add svg { width: 20px; height: 20px; }
+.meal-rows { display: grid; margin-top: 8px; }
+.meal-rows .meal-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; min-height: 48px; border-top: 1px solid var(--line); border-radius: 0; background: transparent; text-align: left; }
+.meal-row .row-main { flex: 1 1 auto; min-width: 0; }
+.meal-row .row-main b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meal-row .row-main small { color: var(--muted); }
+.meal-row-kcal, .food-hit-kcal { flex: none; display: grid; justify-items: end; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.meal-row-kcal small, .food-hit-kcal small { color: var(--muted); font-size: 11px; font-weight: 600; }
+.meal-actions { display: flex; gap: 16px; margin-top: 6px; }
+.meal-actions .link-btn { min-height: 36px; font-size: 13px; }
+[data-food-hits] .row-btn { display: flex; align-items: center; gap: 10px; text-align: left; }
+[data-food-hits] .row-main { flex: 1 1 auto; min-width: 0; }
+.food-describe { display: grid; gap: 8px; margin-bottom: 14px; }
+.food-describe textarea { min-height: 64px; resize: vertical; font: inherit; }
+.food-quick-title { margin: 16px 0 4px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.food-quick { display: grid; }
+.food-quick .row-btn { display: flex; align-items: center; gap: 10px; min-height: 52px; border-top: 1px solid var(--line); text-align: left; }
+.food-quick .row-main { flex: 1 1 auto; min-width: 0; }
+.food-quick .row-main small { color: var(--muted); }
+.food-quick-plus { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--control-bg, var(--surface-3)); }
+.food-quick-plus svg { width: 16px; height: 16px; }
+#diet-panel .meals-summary .macro-line { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+#diet-panel .meals-summary .macro-line span { white-space: nowrap; font-size: 13px; }
+#diet-panel .meals-summary .macro-line span small { display: inline; font-size: 11px; }
+#diet-panel .meal-actions:last-child { margin-bottom: -4px; }
+
+/* Water card on Overview (the Water tab is gone). */
+#diet-panel .meals-water { display: grid; gap: 10px; padding: 12px 14px; margin-bottom: 6px; }
+#diet-panel .meals-water .card-head { display: flex; align-items: baseline; justify-content: space-between; margin: 0; }
+#diet-panel .meals-water .card-head h2 { margin: 0; font-size: 17px; }
+#diet-panel .meals-water .water-total { margin: 0; color: var(--muted); font-size: 14px; }
+#diet-panel .meals-water .water-total strong { color: var(--text); font-size: 18px; }
+#diet-panel .meals-water progress { width: 100%; height: 8px; accent-color: var(--accent); }
+#diet-panel .meals-water .water-quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; }
+#diet-panel .meals-water .water-quick .chip { min-height: 40px; justify-content: center; font-weight: 700; }
+#diet-panel .meals-water .water-custom { display: flex; gap: 6px; margin: 0; }
+#diet-panel .meals-water .water-custom .input { flex: 1 1 auto; min-width: 0; }
+#diet-panel .meals-water .water-links { display: flex; justify-content: space-between; gap: 10px; }
+#diet-panel .meals-water .link-btn { min-height: 36px; font-size: 13px; }
+
+/* Describe-your-meal sheet: the text on top, a running meal total, then one
+   compact card per food (name, amount, its kcal) with the values folded away. */
+.describe-head { gap: 8px; margin-bottom: 10px; }
+.describe-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.describe-row p { margin: 0; flex: 1 1 auto; min-width: 0; }
+.describe-row .btn { flex: none; }
+.diet-food-total { position: sticky; top: -1px; z-index: 2; display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 10px; margin: 0 0 10px; padding: 10px 14px; border-radius: 16px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); }
+.diet-food-total[hidden] { display: none; }
+.diet-food-total span { color: var(--muted); font-size: 13px; font-weight: 700; }
+.diet-food-total b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.diet-food-total small { grid-column: 1 / -1; color: var(--muted); }
+.diet-food-card { display: grid; gap: 8px; margin: 0 0 10px; padding: 12px; border-radius: 16px; background: var(--control-bg, var(--surface-2, var(--surface))); border: 1px solid var(--line); }
+.diet-food-card .field { margin: 0; }
+.diet-row-total { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
+.diet-food-card .diet-ai-note { margin: -4px 0 0; }
+.diet-values summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; color: var(--muted); font-size: 13px; font-weight: 700; }
+.diet-values .diet-nutrients { margin-top: 6px; }
+.diet-values .diet-nutrients-basis { display: none; }
+.diet-food-card [data-remove-food] { justify-self: start; min-height: 36px; font-size: 13px; }
+html:root .sheet .diet-food-fields.diet-food-card { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 8px 10px; margin: 0 0 10px; padding: 12px; border-radius: 16px;
+  background: var(--control-bg, var(--surface-2, var(--surface))); border: 1px solid var(--line); }
+html:root .sheet .diet-food-card > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; padding: 0; }
+html:root .sheet .diet-food-card > :not(.field:nth-of-type(-n+2)) { grid-column: 1 / -1; }
+html:root .sheet .diet-food-card > .field { margin: 0; }
+html:root .sheet .diet-food-card > .field .input { background: var(--surface); }
+
+/* Scan sheets (barcode, label): a clear photo card on top, then the food details
+   as one card with visible boxes in every theme. */
+.scan-hero { display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; align-items: center; margin: 0 0 12px; padding: 14px; border-radius: 18px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line)); }
+.scan-hero-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--selected-bg, var(--accent)); color: var(--selected-ink, var(--accent-ink, #fff)); }
+.scan-hero-icon svg { width: 22px; height: 22px; }
+.scan-hero-text { display: grid; gap: 2px; min-width: 0; }
+.scan-hero-text b { font-size: 16px; }
+.scan-hero-text small { color: var(--muted); font-size: 13px; line-height: 1.35; }
+.scan-hero-actions { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.scan-hero-actions .btn { min-height: 46px; gap: 6px; }
+.scan-hero-actions svg { width: 18px; height: 18px; }
+/* Once a photo is chosen the card shrinks to its two buttons. */
+.scan-hero:has(~ [data-package-preview]:not([hidden])) { padding: 8px; }
+.scan-hero:has(~ [data-package-preview]:not([hidden])) :is(.scan-hero-icon, .scan-hero-text) { display: none; }
+[data-package-preview] { display: grid; gap: 8px; margin-bottom: 10px; }
+[data-package-preview] .package-crop-photo { width: 100%; border-radius: 4px; }
+[data-package-preview] > .btn-row { display: flex; gap: 16px; }
+[data-package-preview] > .btn { min-height: 46px; }
+[data-package-status]:not(:empty) { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: var(--control-bg, var(--surface-2, var(--surface))); font-size: 14px; }
+html:root .food-sheet .diet-food-fields:not(.diet-food-card) { display: grid; gap: 10px; margin: 0 0 12px; padding: 12px 14px 14px; border-radius: 18px;
+  background: var(--control-bg, var(--surface-2, var(--surface))); border: 1px solid var(--line); }
+html:root .food-sheet .diet-food-fields:not(.diet-food-card) > legend { float: left; width: 100%; margin: 0 0 2px; padding: 0; font-size: 16px; font-weight: 800; }
+html:root .food-sheet .diet-food-fields:not(.diet-food-card) > legend + * { clear: both; }
+html:root .food-sheet .diet-food-fields .field > span { font-size: 13px; font-weight: 700; color: var(--muted); }
+html:root .food-sheet .diet-food-fields .input { min-height: 46px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); border-radius: 12px; }
+html:root .food-sheet .diet-food-fields .input:focus-visible { border-color: var(--accent); }
+html:root .food-sheet .diet-nutrients { gap: 10px; }
+html:root .food-sheet .diet-nutrients-basis { grid-column: 1 / -1; margin: 4px 0 0; font-size: 13px; font-weight: 800; }
+/* With the AI, a photo is read by itself: no rotate/crop or scan buttons (they stay
+   for the on-device reader when signed out or offline). Choose photo → Replace retries. */
+.package-preview.ai-scan > .btn-row, .package-preview.ai-scan > [data-crop-hint], .package-preview.ai-scan > [data-read-package], .package-preview.ai-scan > [data-read-local] { display: none !important; }
+html:root .scan-hero-actions .btn { display: inline-flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; padding-inline: 10px; font-size: 15px; }
+html:root .scan-hero-actions .btn svg { flex: none; }
+
+/* Plan ideas (Dec 2026) */
+/* Plan tab: the same pulsing "!" as the field marks, in place of the old dot. */
+.nav-btn .nav-attn { position: absolute; top: 1px; left: calc(50% + 6px); width: 16px; height: 16px; margin: 0; font-size: 10px; pointer-events: none; }
+.nav-btn .nav-attn[hidden] { display: none; }
+.nav-btn.active .nav-attn { background: var(--nav-selected-ink, var(--selected-ink, var(--accent-ink))); color: var(--nav-selected-bg, var(--selected-bg, var(--accent))); }
+/* Weekday summary: "6 exercises · 18 sets". */
+#page-plan .week-slot .week-slot-summary { font-size: 11px; font-weight: 400; color: var(--muted); margin-top: 1px; }
+/* Weekly sets per muscle. */
+#page-plan .plan-muscles { padding: 12px 14px; margin: 8px 0 10px; }
+#page-plan .plan-muscles h3 { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.muscle-sets { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.muscle-sets li { display: inline-flex; align-items: baseline; gap: 5px; padding: 4px 9px; border-radius: 999px; background: var(--control-bg, var(--surface-2)); border: 1px solid var(--line); color: var(--button-text, var(--control-ink, var(--text))); font-size: 12px; }
+.muscle-sets b { font-variant-numeric: tabular-nums; font-weight: 800; }
+.muscle-sets-warn { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 0; font-size: 12px; line-height: 1.4; color: var(--text); }
+.muscle-sets-warn .attn-pop { width: 16px; height: 16px; margin: 0; font-size: 10px; }
+/* Deload week switch. */
+#page-plan .plan-deload { flex-direction: row-reverse; justify-content: space-between; gap: 12px; margin: 0 0 4px; padding: 10px 14px; border-radius: 18px; color: var(--text); }
+#page-plan .plan-deload > span { flex: 1; min-width: 0; }
+#page-plan .plan-deload b { display: block; font-size: 14px; font-weight: 600; }
+#page-plan .plan-deload small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
+/* My workouts: move up/down beside each routine. */
+#page-plan .routine-item { display: flex; align-items: center; gap: 4px; min-width: 0; }
+#page-plan .routine-item > .routine { flex: 1; min-width: 0; }
+.routine-move { display: flex; flex-direction: column; gap: 4px; flex: none; }
+.routine-move .icon-btn { width: 36px; height: 34px; border-radius: 10px; }
+.routine-move .icon-btn .icon { width: 18px; height: 18px; }
+.routine-move .icon-btn[aria-disabled="true"] { opacity: .35; }
+/* Supersets: paired rows share one tinted block with an accent edge. */
+#page-plan .plan-summary-row.ss-out, #page-plan .plan-summary-row.ss-in { background: color-mix(in srgb, var(--accent) 9%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
+#page-plan .plan-summary-row.ss-out { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+#page-plan .plan-summary-row.ss-in { margin-top: -6px; border-top-left-radius: 0; border-top-right-radius: 0; }
+.ss-tag { display: inline-block; margin: 0 0 2px; padding: 1px 6px; border-radius: 6px; background: var(--selected-bg, var(--accent)); color: var(--selected-ink, var(--accent-ink)); font-size: 10px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; }
+/* Exercise editor: progression rule and superset switch. */
+.plan-extras { display: grid; gap: 10px; margin-block: 4px 14px; }
+.plan-extras .progress-hint { margin: 6px 2px 0; font-size: 12px; color: var(--muted); }
+.plan-extras .progress-hint.ready { color: var(--accent-text, var(--text)); font-weight: 600; }
+#page-plan .plan-extras .superset-toggle { justify-self: start; justify-content: flex-start; width: auto; margin: 0; }
+.plan-extras .superset-toggle span { overflow-wrap: anywhere; }
+/* Stats ideas (Dec 2026) */
+/* Unranked muscles fold into one line; each opens to its own card. */
+.muscle-unranked-fold { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--control-bg, var(--surface)); color: var(--button-text, var(--text)); }
+.muscle-unranked-fold > summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 12px; cursor: pointer; list-style: none; }
+.muscle-unranked-fold > summary::-webkit-details-marker { display: none; }
+.muscle-unranked-label { flex: none; font-weight: 700; font-size: 14px; }
+.muscle-unranked-label small { margin-left: 4px; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+.muscle-unranked-names { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-size: 12px; }
+.muscle-unranked-fold > summary > svg { flex: none; width: 16px; transform: rotate(90deg); transition: transform .2s; }
+.muscle-unranked-fold[open] > summary > svg { transform: rotate(-90deg); }
+.muscle-unranked-list { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 10px; }
+.muscle-rank-card.muscle-unranked-chip { flex: 0 1 auto; min-width: 0; border-color: var(--line-strong, var(--line)); border-radius: 999px; background: var(--control-bg, var(--surface)); }
+.muscle-rank-card.muscle-unranked-chip > summary { min-height: 36px; padding: 6px 12px; gap: 0; background: none; box-shadow: none; }
+.muscle-rank-card.muscle-unranked-chip > summary::before { content: none; }
+.muscle-unranked-chip .muscle-rank-name b { margin: 0; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.muscle-rank-card.muscle-unranked-chip[open] { flex-basis: 100%; border-radius: var(--r-md); }
+.muscle-rank-card.muscle-unranked-chip[open] > summary { background: var(--selected-bg, var(--control-bg, var(--surface))); color: var(--selected-ink, var(--text)); }
+@keyframes muscle-card-flash { from { box-shadow: 0 0 0 3px var(--accent); } to { box-shadow: 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: no-preference) { .muscle-card-flash { animation: muscle-card-flash 1.2s var(--ease) both; } }
+@media (prefers-reduced-motion: reduce) { .muscle-card-flash { outline: 2px solid var(--accent); outline-offset: 1px; } .muscle-unranked-fold > summary > svg { transition: none; } }
+
+/* Score chart placeholder and rank-up timeline. */
+.score-chart-wait { padding: 12px 14px; border: 1px dashed var(--line); border-radius: var(--r-md); background: var(--control-bg, var(--surface)); color: var(--text); }
+.score-chart-wait p { margin: 0; }
+.score-chart-wait p + p { margin-top: 6px; }
+.rank-up-list { list-style: none; margin: 0; padding: 0 0 0 4px; }
+.rank-up-list li { position: relative; display: flex; align-items: center; gap: 10px; padding: 8px 0 8px 14px; border-left: 2px solid color-mix(in srgb, var(--rank-color, var(--accent)) 55%, var(--line)); }
+.rank-up-list li::before { content: ''; position: absolute; left: -6px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--rank-color, var(--accent)); border: 2px solid var(--surface); }
+.rank-up-list li > span:not(.rank-emblem) { flex: 1; min-width: 0; }
+.rank-up-list b { display: block; font-size: 14px; color: var(--text); }
+.rank-up-list small { display: block; font-size: 12px; color: var(--muted); }
+.rank-up-list time { flex: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rank-up-list .rank-emblem { flex: none; }
+
+/* Month comparison, weekly volume, records and e1RM. */
+.month-compare-grid { display: grid; gap: 0; }
+.month-compare-row { display: grid; grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr)); align-items: baseline; gap: 6px; padding: 9px 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.month-compare-row > :not(:first-child) { text-align: right; }
+.month-compare-row > span { color: var(--muted); font-size: 13px; }
+.month-compare-row > b { color: var(--text); font-size: 16px; }
+.month-compare-row > b + b { color: var(--muted); font-weight: 600; }
+.month-compare-row > small { font-size: 12px; font-weight: 700; color: var(--muted); }
+.month-compare-row > small.month-up { color: var(--accent-text); }
+.month-compare-head { border-top: 0; padding-top: 0; }
+.month-compare-head > span { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.month-compare-head small { text-transform: none; font-weight: 500; letter-spacing: 0; }
+.volume-card .strength-section-head { flex-wrap: wrap; }
+.segmented.volume-mode { margin: 0; padding: 3px; }
+.segmented.volume-mode button { min-height: 36px; padding: 0 12px; font-size: 13px; }
+.segmented.volume-mode button[aria-selected=true] { box-shadow: inset 0 0 0 2px var(--accent); }
+.volume-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 4px; }
+.volume-summary b { display: block; font: 800 20px/1.1 var(--display); color: var(--text); font-variant-numeric: tabular-nums; }
+.volume-summary span { display: block; margin-top: 4px; font-size: 11px; color: var(--muted); }
+.g-bar { fill: color-mix(in srgb, var(--accent) 45%, transparent); }
+.g-bar.current { fill: var(--accent); }
+.volume-card p.small { margin: 6px 0 0; }
+.g-trend { fill: none; stroke: var(--text); stroke-width: 1.6; stroke-dasharray: 4 3; stroke-linecap: round; opacity: .75; pointer-events: none; }
+.chart-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 2px 0 10px; font-size: 12px; color: var(--muted); }
+.chart-legend b { color: var(--text); font-variant-numeric: tabular-nums; }
+.legend-key { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--accent); }
+.legend-key.legend-trend { margin-left: 8px; border-top: 2px dashed var(--text); }
+.e1rm-pick { display: block; margin: 4px 0 6px; }
+#e1rmCard .card-head h2 { min-width: 0; }
+#e1rmCard .big-num { min-width: 0; font-size: clamp(20px, 6vw, 26px); }
+#e1rmCard p.small { margin: 6px 0 0; }
+.record-list { list-style: none; margin: 0; padding: 0; }
+.record-list li + li { border-top: 1px solid var(--line); }
+.record-list button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 8px 2px; border: 0; background: none; color: var(--text); text-align: left; font: inherit; }
+.record-list button > span:first-child { flex: 1; min-width: 0; }
+.record-list b { display: block; font-size: 14px; overflow-wrap: anywhere; }
+.record-list small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.record-e1rm { flex: none; text-align: right; }
+.record-e1rm b { font-size: 16px; font-variant-numeric: tabular-nums; }
+/* Today ideas (Dec 2026) */
+/* Week strip: a planned day that passed without a log is dashed and struck through. */
+#page-today .week:not(.week-boxes) .week-day.missed .wd-dot { border: 1.5px dashed var(--muted); background: linear-gradient(135deg, transparent calc(50% - 1px), var(--muted) calc(50% - 1px), var(--muted) calc(50% + 1px), transparent calc(50% + 1px)); }
+#page-today .week-day.missed .wd-initial { color: var(--muted); text-decoration: line-through; }
+#page-today .week-boxes .week-day.missed { border: 1px dashed var(--muted); }
+#page-today .week-boxes .week-day.missed .wd-num { color: var(--muted); text-decoration: line-through; }
+/* Weekly goal ring under the week strip. */
+.week-goal { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 2px 12px; margin: -6px 0 14px; padding: 10px 14px; border-radius: var(--r-lg); background: var(--surface); color: var(--text); }
+.wg-ring { grid-row: 1 / span 2; position: relative; width: 40px; height: 40px; }
+.wg-ring svg { display: block; width: 40px; height: 40px; }
+.wg-ring circle { fill: none; stroke-width: 4; }
+.wg-ring .wg-track { stroke: color-mix(in srgb, var(--text) 14%, transparent); }
+.wg-ring .wg-fill { stroke: var(--selected-bg, var(--accent)); stroke-linecap: round; }
+.wg-ring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 10px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.wg-text { display: grid; min-width: 0; }
+.wg-text b { font-size: 14px; font-weight: 750; }
+.wg-text small { font-size: 12px; color: var(--muted); }
+.week-goal.reached .wg-text small { color: var(--accent-text); }
+.wg-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); }
+.wg-key i { display: inline-block; width: 10px; height: 10px; margin-left: 6px; border-radius: 50%; }
+.wg-key i:first-child { margin-left: 0; }
+.wg-key .wg-done { background: var(--selected-bg, var(--accent)); }
+.wg-key .wg-planned { border: 1.5px solid var(--muted); }
+#page-today .week:not(.week-boxes) .week-day.planned:not(.done):not(.missed):not(.today):not(.bypass) .wd-dot { border-color: var(--muted); }
+.wg-key .wg-missed { border: 1.5px dashed var(--muted); background: linear-gradient(135deg, transparent calc(50% - 1px), var(--muted) calc(50% - 1px), var(--muted) calc(50% + 1px), transparent calc(50% + 1px)); }
+:root[data-no-backgrounds] .week-goal { background: transparent; }
+/* Resume banner for an unsaved workout draft. */
+.resume-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; padding: 10px 12px 10px 14px; border-radius: var(--r-md); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); color: var(--text); }
+.resume-text { display: grid; min-width: 0; }
+.resume-text b { font-size: 14px; overflow-wrap: anywhere; }
+.resume-text small { font-size: 12px; color: var(--muted); }
+.resume-banner .btn { flex: none; min-height: 44px; padding: 0 18px; }
+/* Today's workout: last best set under each exercise, Start beside View. */
+.ready-list li { align-items: center; }
+.ready-list .ready-name { display: grid; min-width: 0; }
+.ready-list .ready-top { display: block; font-style: normal; font-size: 11px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ready-list.scrolls { max-height: calc(3 * 46px + 8px); }
+.ready-list.scrolls li { min-height: 46px; }
+.workout-ready .ready-actions { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; margin-top: 2px; }
+.workout-ready .ready-actions .btn { min-height: 48px; padding: 0 14px; white-space: nowrap; }
+html:root #page-today .ready-start { background: var(--selected-bg, var(--accent)); color: var(--selected-ink, var(--accent-ink)); border-color: transparent; }
+.ready-start .icon { width: 16px; height: 16px; fill: currentColor; }
+/* Saved workout: summary tiles under the name, button beside the first two lines. */
+#page-today .hero-card.done .btn-row { grid-row: 1 / span 2; }
+#page-today .hero-card.done .post-stats { grid-column: 1 / -1; list-style: none; padding: 0; margin: 6px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.post-stats li { min-width: 0; padding: 8px 10px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--text) 5%, transparent); }
+.post-stats b { display: block; font-size: 17px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.post-stats small { font-size: 12px; color: var(--muted); }
+.post-stats .post-pr b, .post-stats .post-up b { color: var(--accent-text); }
+#page-today .hero-card.done .post-bests { grid-column: 1 / -1; margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+/* Rest day: a recovery tip and the next workout. */
+#page-today .hero-card.rest .rest-footer { padding-bottom: 8px; }
+.rest-extra { display: grid; gap: 8px; padding: 0 16px 16px; }
+#page-today .rest-extra p { margin: 0; font-size: 13px; color: var(--muted); }
+.rest-tip b { display: block; margin-bottom: 2px; font-size: 12px; color: var(--text); }
+.rest-next { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: var(--r-md); background: color-mix(in srgb, var(--text) 5%, transparent); }
+.rest-next b { flex: none; color: var(--text); }
+.rest-next span { min-width: 0; text-align: right; overflow-wrap: anywhere; }
+/* Coming up: tighter rows; a run of rest days is one quiet row. */
+#page-today .up-row { min-height: 44px; padding: 6px 2px; gap: 12px; }
+#page-today .up-day { display: flex; align-items: baseline; gap: 6px; width: auto; min-width: 92px; white-space: nowrap; }
+#page-today .up-day b { display: inline; font-size: 14px; }
+#page-today .up-name { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; font-size: 15px; }
+#page-today .up-name small { display: inline; font-size: 12px; }
+#page-today .up-row.rest { min-height: 36px; }
+#page-today .up-row.rest .up-name { font-size: 14px; }
+#page-today .up-row.rest .up-name small { color: var(--dim); }
+
+/* Cleanup (Dec 2026): Today checklist, session back arrow, routine drag grip, Stats summary card. */
+html:root .session-heading #sessionBack { order: -1; flex: none; margin-left: -10px; width: 40px; height: 40px; }
+.routine-item { display: flex; align-items: stretch; gap: 4px; }
+.routine-item > .routine { flex: 1; min-width: 0; }
+.routine-drag { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; padding: 0; background: none; border: 0; color: var(--muted); cursor: grab; touch-action: none; }
+.routine-item.dragging { position: relative; z-index: 5; opacity: .92; }
+.routine-item.dragging > .routine { box-shadow: 0 10px 24px rgba(0,0,0,.35); }
+.routine-item.drop-before { box-shadow: 0 -3px 0 var(--accent); }
+.routine-move { display: none !important; }
+html:root :is(#page-stats, [data-slide-page="page-stats"]) .tiles { padding: 6px 4px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+.record-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
+
+/* Today checklist uses the Meals checklist look; deload sits on its own card. */
+html:root #page-plan .plan-deload { margin: 0 0 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+html:root .routine-item { position: relative; gap: 0; }
+html:root .routine-item > .routine-drag { position: absolute; left: 4px; top: 0; bottom: 0; z-index: 2; width: 32px; height: auto; min-height: 0; margin: 0; display: flex; align-items: center; justify-content: center; background: none; border: 0; box-shadow: none; }
+html:root #page-plan .routine-list .routine-item:has(.routine-drag) > .routine { padding-left: 42px; }
+
+/* Workout-wide switches in the workout editor. */
+html:root .routine-settings { display: grid; gap: 4px; padding: 8px 16px; }
+html:root .routine-settings .routine-toggle { flex-direction: row-reverse; justify-content: space-between; gap: 14px; min-height: 56px; padding: 6px 0; }
+html:root .routine-settings .routine-toggle + .routine-toggle { border-top: 1px solid var(--line); }
+html:root .routine-settings .routine-toggle > span { flex: 1; min-width: 0; }
+html:root .routine-settings .routine-toggle b { display: block; font-size: 15px; font-weight: 700; color: var(--text); }
+html:root .routine-settings .routine-toggle small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
+html:root .routine-settings .routine-step { min-height: 44px; padding: 4px 0; border-top: 1px solid var(--line); background: none; }
+html:root .routine-settings .routine-step-value { font-weight: 700; color: var(--text); }
+
+/* Meals spacing (Dec 2026): one even gap between cards, centered meal headers, softer strike-through. */
+html:root #diet-panel .diet-day { display: grid; gap: 12px; }
+html:root #diet-panel .diet-day > * { margin-top: 0; margin-bottom: 0; }
+html:root #diet-panel .meal-card { padding: 14px 16px; }
+html:root #diet-panel .meal-card > .card-head { margin: 0; min-height: 48px; align-items: center; }
+html:root #diet-panel .meal-card > .card-head + * { margin-top: 10px; }
+html:root .meal-title { align-content: center; }
+html:root .meal-check-row input:checked + span { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1.5px; text-decoration-color: color-mix(in srgb, var(--muted) 80%, transparent); }
+html:root .check-list .meal-check-row:has(input:checked) { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+html:root .water-log .card-head small { align-self: center; }
+/* Friends polish (Dec 2026) */
+/* Section tabs: whole words, never "Leaderboar / d". */
+:is(#page-crew, [data-slide-page="page-crew"]) .app-section-tabs button { flex: 1 1 auto; padding-inline: 3px; overflow-wrap: normal; word-break: normal; hyphens: none; white-space: nowrap; font-size: clamp(10.5px, 3vw, 13px); letter-spacing: -.01em; }
+:is(#page-crew, [data-slide-page="page-crew"]) .app-section-tabs .dot-badge { min-width: 16px; height: 16px; margin-left: 4px; padding: 0 4px; font-size: 11px; vertical-align: 1px; }
+
+/* Cards for the add-friend row, the lists and the leaderboard rows. Same tokens as .card,
+   so Appearance colors, see-through surfaces and "no backgrounds" still apply. */
+html:root :is(#page-crew, [data-slide-page="page-crew"]) :is(.add-friend, .card.list, .friends-empty) {
+  margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-lg);
+  background-color: color-mix(in srgb, var(--surface) var(--surface-alpha, 100%), transparent);
+}
+html:root :is(#page-crew, [data-slide-page="page-crew"]) .card.list { padding: 2px 14px; }
+html:root :is(#page-crew, [data-slide-page="page-crew"]) .card.list:not(.ranking) > .row { padding: 12px 0; border: 0; border-top: 1px solid var(--line); }
+html:root :is(#page-crew, [data-slide-page="page-crew"]) .card.list:not(.ranking) > .row:first-child { border-top: 0; }
+:is(#page-crew, [data-slide-page="page-crew"]) .section-title { margin: 20px 4px 8px; }
+:is(#page-crew, [data-slide-page="page-crew"]) .section-title .muted { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent-soft); color: var(--text); font-size: 12px; font-weight: 800; }
+
+/* Add a friend */
+.add-friend-label { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--text); font-size: 14px; font-weight: 700; }
+.add-friend-icon { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 9px; background: var(--accent-soft); color: var(--accent-text, var(--text)); }
+.add-friend-icon .icon { width: 16px; height: 16px; }
+.add-friend .input-row { gap: 6px; }
+.add-friend .input-prefix { padding: 0 4px 0 2px; }
+/* Buttons inside these cards: the chosen button color, else a step off the card so they don't melt into it. */
+html:root :is(#page-crew, [data-slide-page="page-crew"]) :is(.add-friend, .card.list) .btn { background-color: var(--control-bg, var(--surface-2)); }
+
+/* Friend rows: name, status, next workout, rank text; emblem and chevron on the right. */
+.friend-row .friend-profile-link { gap: 12px; color: var(--text); }
+.friend-profile-link .row-main { gap: 2px; }
+.friend-profile-link .row-main b { font-size: 15px; font-weight: 700; }
+.friend-profile-link .row-main small { margin: 0; font-size: 12.5px; line-height: 1.35; }
+.friend-profile-link .member-presence { color: var(--accent-text, var(--text)); font-weight: 600; }
+.friend-profile-link .friend-rank-text { color: var(--muted); }
+.friend-rank { display: inline-flex; align-self: center; flex: none; }
+.friend-rank .rank-emblem { width: 28px; height: 33px; }
+.friend-profile-link > .chev { align-self: center; color: var(--muted); }
+.friend-profile-link > .chev .icon { width: 18px; height: 18px; }
+.row-request .row-main small, .card.list .row .row-main small { color: var(--muted); }
+
+/* No friends yet */
+html:root :is(#page-crew, [data-slide-page="page-crew"]) .friends-empty { padding: 22px 18px; text-align: center; }
+.friends-empty .big-icon { margin: 0 auto 10px; }
+.friends-empty p { margin: 0; color: var(--muted); font-size: 13px; }
+.friends-empty p:first-of-type { margin-bottom: 4px; color: var(--text); font-size: 15px; font-weight: 700; }
+
+/* Letter avatars: a soft two-tone disc instead of a flat circle (pictures unchanged). */
+.avatar:not(:has(img)) {
+  background: radial-gradient(circle at 30% 25%, hsl(var(--hue) 55% 42%), hsl(var(--hue) 50% 26%) 72%);
+  box-shadow: inset 0 0 0 1px hsl(var(--hue) 70% 70% / .22);
+  text-shadow: 0 1px 2px hsl(var(--hue) 60% 12% / .5);
+}
+:root[data-theme="light"] .avatar:not(:has(img)) {
+  background: radial-gradient(circle at 30% 25%, hsl(var(--hue) 70% 90%), hsl(var(--hue) 55% 78%) 75%);
+  color: hsl(var(--hue) 60% 24%);
+  box-shadow: inset 0 0 0 1px hsl(var(--hue) 50% 40% / .18);
+  text-shadow: none;
+}
+.presence-avatar[data-status="training"] .profile-avatar { box-shadow: 0 0 0 2px var(--accent); }
+
+/* Leaderboard: every row on its own card; the rank tint stays on top of it. */
+html:root :is(#page-crew, [data-slide-page="page-crew"]) .ranking .leaderboard-row {
+  border: 1px solid var(--line); border-radius: var(--r-lg);
+  background-color: color-mix(in srgb, var(--surface) var(--surface-alpha, 100%), transparent);
+}
+html:root :is(#page-crew, [data-slide-page="page-crew"]) .leaderboard-controls { margin-bottom: 10px; padding: 0 2px 4px; border: 0; }
+
+/* Gym dates: four answers fit one line at 375 px. */
+.gd-reply { grid-template-columns: repeat(4, 1fr); }
+.gd-reply button { min-width: 0; padding: 0 2px; font-size: 13px; white-space: nowrap; }
+.gd-answer[data-status="late"] .gd-answer-label { color: var(--accent-text, var(--text)); }
+:is(#page-crew, [data-slide-page="page-crew"]) .gd-actions { margin-bottom: 4px; }
+
+/* One camera screen for meal, label and barcode photos (Dec 2026). */
+html:root .food-camera-frame { position: relative; overflow: hidden; border-radius: 20px; background: #000; aspect-ratio: 3 / 4; max-height: min(58dvh, 520px); margin: 0 auto; width: 100%; }
+html:root .food-camera-frame .food-camera-preview { width: 100%; height: 100%; max-height: none; object-fit: cover; border-radius: 0; background: #000; display: block; }
+html:root .food-camera-frame .food-camera-preview[hidden] { display: none; }
+.food-camera-guide { position: absolute; inset: 12% 10%; border: 2px solid rgba(255,255,255,.85); border-radius: 18px; box-shadow: 0 0 0 999px rgba(0,0,0,.28); pointer-events: none; }
+.food-camera-frame.barcode .food-camera-guide { inset: 36% 8%; border-radius: 12px; }
+.food-camera-frame.meal .food-camera-guide { inset: 10%; border-radius: 50%; }
+.food-camera-status { margin: 10px 2px 4px; text-align: center; }
+.food-camera-controls { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-top: 6px; }
+.food-camera-controls .food-camera-torch { justify-self: start; width: 48px; height: 48px; }
+.food-camera-controls .food-camera-torch.on { background: #ffd34f; color: #1a1a1a; border-color: #ffd34f; }
+.food-camera-shutter { justify-self: center; display: grid; place-items: center; width: 74px; height: 74px; padding: 0; border-radius: 50%; border: 4px solid var(--text); background: transparent; cursor: pointer; }
+.food-camera-shutter span { width: 58px; height: 58px; border-radius: 50%; background: var(--text); transition: transform .12s var(--ease); }
+.food-camera-shutter:active span { transform: scale(.9); }
+.food-camera-shutter:disabled { opacity: .4; }
+html:root .food-camera-controls .food-camera-torch[hidden] { display: none; }
+/* Outline theme experiment (Dec 2026) */
+/* Glass surfaces + clear backgrounds only (theme.js sets the attributes).
+   --line is transparent in this app, so the outline is a faint mix of the
+   saved text color. outline + negative offset follows each element's radius
+   without changing layout, and focus rings still win. */
+:root[data-keep-outlines] { --keep-outline: color-mix(in srgb, var(--text) 17%, transparent); }
+/* :where keeps the list at a flat (0,3,0) so the exceptions below can win. */
+:root[data-keep-outlines] :where(
+  .card, .notice, .stepper, .rest-bar, .section-tabs, .segmented, .muscle-rank-card, .strength-hero,
+  .leaderboard-row, .ex-edit, .ex-card, .progress-post, .preview-card, .theme-tile, .routine,
+  .active-btn, .btn, .install-banner, .release-notes, .input,
+  .chip:not(.on, [aria-checked=true], [aria-pressed=true])
+):not(:focus-visible),
+:root[data-keep-outlines] #diet-panel .meal-add:not(:focus-visible) {
+  outline: 1px solid var(--keep-outline);
+  outline-offset: -1px;
+}
+/* No second frame inside an outlined card; text-style buttons, tabs and the
+   appearance groups (which sit flush on the page) stay unframed. */
+:root[data-keep-outlines] :where(.card, .ex-card, .muscle-rank-card) :where(.card, .routine):not(:focus-visible),
+:root[data-keep-outlines] :where(.btn-ghost, .link-btn, .nav-btn, .section-tabs button, .segmented button):not(:focus-visible),
+:root[data-keep-outlines] :is([data-key="appearance"], :is([data-key="appearance"], .customize-panel) > .theme-section):not(:focus-visible) {
+  outline: 0;
+}
+/* Primary actions lose their filled accent; keep their label readable. */
+:root[data-keep-outlines] .btn-primary,
+html:root[data-keep-outlines] :is(#page-today .ready-start, #diet-panel .meal-add) { color: var(--text); }
+
+/* Animated stars: two fixed dot layers behind the page, twinkling with
+   opacity only (composited, no repaint). Static with reduced motion. */
+:root[data-star-background] { --star: #fff; }
+:root[data-star-background][data-theme=light] { --star: color-mix(in srgb, var(--text) 55%, transparent); }
+:root[data-star-background] body::before,
+:root[data-star-background] body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-repeat: repeat;
+}
+:root[data-star-background] body::before {
+  background-image:
+    radial-gradient(circle at 23px 41px, var(--star) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 131px 17px, var(--star) 0 .8px, transparent 1.4px),
+    radial-gradient(circle at 87px 152px, var(--star) 0 1.1px, transparent 1.7px),
+    radial-gradient(circle at 168px 109px, var(--star) 0 .7px, transparent 1.3px),
+    radial-gradient(circle at 52px 188px, var(--star) 0 .8px, transparent 1.4px);
+  background-size: 197px 211px;
+  opacity: .55;
+}
+:root[data-star-background] body::after {
+  background-image:
+    radial-gradient(circle at 61px 73px, var(--star) 0 1.2px, transparent 1.9px),
+    radial-gradient(circle at 211px 29px, var(--star) 0 .8px, transparent 1.4px),
+    radial-gradient(circle at 149px 231px, var(--star) 0 .9px, transparent 1.5px),
+    radial-gradient(circle at 17px 247px, var(--star) 0 .7px, transparent 1.3px);
+  background-size: 263px 281px;
+  background-position: 31px 47px;
+  opacity: .35;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-star-background] body::before { animation: star-twinkle 6.5s ease-in-out infinite alternate; }
+  :root[data-star-background] body::after { animation: star-twinkle 9.7s ease-in-out -4s infinite alternate-reverse; }
+  /* Nothing to see behind a workout screen. */
+  :root[data-star-background] body.session-open::before,
+  :root[data-star-background] body.session-open::after { animation-play-state: paused; }
+}
+@keyframes star-twinkle {
+  from { opacity: .12; }
+  to { opacity: .75; }
+}
+
+/* Open sheets blur the page behind them instead of only darkening it. */
+@media not (prefers-reduced-transparency: reduce) {
+  :root:is([data-keep-outlines], [data-star-background]) .sheet-backdrop:not(.closing) {
+    background-color: rgb(0 0 0 / 30%);
+    -webkit-backdrop-filter: blur(9px);
+    backdrop-filter: blur(9px);
+  }
+}
+
+/* Falling stars: each layer is one tile taller than the screen and slides down by
+   exactly one tile, so the loop is seamless. transform + opacity only (composited). */
+:root[data-star-background] body::before { inset: -211px 0 0 0; }
+:root[data-star-background] body::after { inset: -281px 0 0 0; }
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-star-background] body::before { animation: star-fall-a 38s linear infinite, star-twinkle 6.5s ease-in-out infinite alternate; }
+  :root[data-star-background] body::after { animation: star-fall-b 22s linear infinite, star-twinkle 9.7s ease-in-out -4s infinite alternate-reverse; }
+  :root[data-star-background] body.session-open::before,
+  :root[data-star-background] body.session-open::after { animation-play-state: paused; }
+}
+@keyframes star-fall-a { from { transform: translateY(0); } to { transform: translateY(211px); } }
+@keyframes star-fall-b { from { transform: translateY(0); } to { transform: translateY(281px); } }
+
+/* Settings: every group sits on its own card (Owner, Customization, appearance sections). */
+html:root:not([data-no-backgrounds]) #page-settings .settings-destinations { background: var(--surface); }
+html:root #page-settings .settings-destinations { gap: 0; padding: 6px 16px; border: 1px solid var(--line); border-radius: 20px; }
+:root[data-keep-outlines] #page-settings .settings-destinations { outline: 1px solid var(--keep-outline); outline-offset: -1px; }
+html:root #page-settings .settings-destinations h2 { padding: 10px 0 4px; }
+html:root #page-settings .settings-destinations button + button { border-top: 1px solid var(--line); border-radius: 0; }
+html:root:not([data-no-backgrounds]) :is([data-key="appearance"], .customize-panel) > .theme-section { background: var(--surface) !important; }
+html:root :is([data-key="appearance"], .customize-panel) > .theme-section { border: 1px solid var(--line) !important; border-radius: 20px; padding: 16px !important; min-width: 0; }
+:root[data-keep-outlines] :is([data-key="appearance"], .customize-panel) > .theme-section:not(:focus-visible) { outline: 1px solid var(--keep-outline) !important; outline-offset: -1px; }
+html:root [data-key="appearance"] .theme-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html:root [data-key="appearance"] .theme-tile { min-width: 0; overflow: hidden; overflow-wrap: anywhere; }
+/* The leaderboard header sits flush on the page: no square frame around it. */
+:root[data-keep-outlines] .leaderboard-controls:not(:focus-visible) { outline: 0; }
+
+/* Stars inside sheets too, behind the sheet's content. */
+:root[data-star-background] .sheet { position: relative; isolation: isolate; }
+:root[data-star-background] .sheet::before {
+  content: ''; position: absolute; inset: -211px 0 0 0; z-index: -1; pointer-events: none;
+  background-image:
+    radial-gradient(circle at 23px 41px, var(--star) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 131px 17px, var(--star) 0 .8px, transparent 1.4px),
+    radial-gradient(circle at 87px 152px, var(--star) 0 1.1px, transparent 1.7px),
+    radial-gradient(circle at 168px 109px, var(--star) 0 .7px, transparent 1.3px),
+    radial-gradient(circle at 52px 188px, var(--star) 0 .8px, transparent 1.4px);
+  background-size: 197px 211px; background-repeat: repeat; opacity: .5;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-star-background] .sheet::before { animation: star-fall-a 38s linear infinite, star-twinkle 7.3s ease-in-out -2s infinite alternate; }
+}
+/* The appearance preview shows the clear look: no solid screen behind it, so the
+   stars and wallpaper show through like on the real pages. Pinned, it blurs what scrolls under it. */
+:root:is([data-keep-outlines], [data-star-background]) .appearance-preview .preview-screen { background: transparent; }
+:root:is([data-keep-outlines], [data-star-background]) .appearance-preview { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+:root[data-keep-outlines] .appearance-preview:not(:focus-visible) { outline: 1px solid var(--keep-outline); outline-offset: -1px; }
+
+/* Plan with clear backgrounds: deload is a card like the others (clear + outline), with
+   the same gap; Rest day and Rest alert share one card instead of two framed rows. */
+html:root #page-plan .plan-deload { margin: 12px 0; }
+:root[data-no-backgrounds] #page-plan .plan-deload { background: transparent !important; }
+:root[data-keep-outlines] #page-plan .plan-deload:not(:focus-visible) { outline: 1px solid var(--keep-outline); outline-offset: -1px; }
+html:root #page-plan .plan-muscles { margin-bottom: 0; }
+html:root #page-plan .plan-rest { display: grid; gap: 0; padding: 4px 14px; border: 1px solid var(--line); border-radius: 18px; }
+html:root:not([data-no-backgrounds]) #page-plan .plan-rest { background: var(--surface); }
+:root[data-keep-outlines] #page-plan .plan-rest:not(:focus-visible) { outline: 1px solid var(--keep-outline); outline-offset: -1px; }
+html:root #page-plan .plan-rest > .routine { background: transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 0; padding-inline: 0; outline: 0; }
+html:root #page-plan .plan-rest > .routine + .routine { border-top: 1px solid var(--keep-outline, var(--line)) !important; }
+
+/* Stats > Rank: summary row as tiles in one box (like the analytics tiles); the strength
+   score card shows the latest score and its 30-day change in the header like Body weight. */
+html:root .tiles.rank-coverage { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 0 16px; }
+html:root .rank-coverage .tile { min-width: 0; padding: 10px 4px; }
+html:root .rank-coverage .tile + .tile { border-left: 1px solid var(--keep-outline, var(--line)); border-radius: 0; }
+html:root .rank-coverage .tile b { font-size: 20px; overflow-wrap: anywhere; }
+html:root .rank-coverage .tile b small { font: 600 12px var(--font); color: var(--muted); }
+html:root .rank-coverage .tile:last-child b { font-size: 16px; line-height: 1.25; }
+:root[data-no-backgrounds] :is(#page-stats, [data-slide-page="page-stats"]) .tiles { background: transparent; }
+:root[data-keep-outlines] :is(#page-stats, [data-slide-page="page-stats"]) .tiles { outline: 1px solid var(--keep-outline); outline-offset: -1px; }
+.score-card .card-head { align-items: flex-start; }
+.score-card .delta.up { color: var(--good, var(--accent)); }
+html:root .tiles.rank-coverage { margin-top: 14px; }
+:root[data-keep-outlines] .rank-coverage .tile { outline: 0 !important; box-shadow: none !important; }
+html:root :is(#page-stats, [data-slide-page="page-stats"]) .rank-coverage .tile { border-radius: 0 !important; border: 0 !important; background: transparent !important; }
+html:root :is(#page-stats, [data-slide-page="page-stats"]) .rank-coverage .tile + .tile { border-left: 1px solid var(--keep-outline, var(--line)) !important; }
+html:root :is(#page-stats, [data-slide-page="page-stats"]) .rank-coverage .tile + .tile { border-left: 0 !important; }
+/* Friends cards and date comments (Dec 2026) */
+/* Requests, Friends and Sent: every person on a card of their own, the same card
+   as a leaderboard row (radius, padding, surface, 8px gap, rank tint). */
+html:root :is(#page-crew, [data-slide-page="page-crew"]) .friend-cards {
+  display: grid; gap: 8px; margin: 0 0 12px; padding: 0; border: 0; border-radius: 0; background: transparent;
+}
+html:root :is(#page-crew, [data-slide-page="page-crew"]) .friend-cards > .friend-card {
+  position: relative; overflow: hidden; isolation: isolate;
+  width: 100%; min-height: 56px; margin: 0; padding: 6px 10px;
+  border: 1px solid var(--line); border-radius: var(--r-lg);
+  background-color: color-mix(in srgb, var(--surface) var(--surface-alpha, 100%), transparent);
+}
+.friend-cards > .has-strength-rank::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 42%, color-mix(in srgb, var(--rank-color) 34%, transparent));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .friend-cards > .has-strength-rank::before { animation: leaderboard-rank-arrive 240ms ease-out; }
+}
+.friend-cards .row .row-main small { color: var(--muted); }
+html:root :is(#page-crew, [data-slide-page="page-crew"]) .friend-cards .btn { background-color: var(--control-bg, var(--surface-2)); }
+:root[data-clear-fill] .friend-card { background-image: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+:root[data-no-backgrounds] .friend-card { background-color: transparent !important; background-image: none !important; box-shadow: none !important; }
+:root[data-keep-outlines] .friend-card:not(:focus-visible) { outline: 1px solid var(--keep-outline); outline-offset: -1px; }
+
+/* Gym date comments: a short thread under the answers, then one line to write. */
+.gd-chat { display: grid; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--text) 8%, transparent); }
+.gd-chat-more { justify-self: start; min-height: 32px; padding: 4px 0; font-size: 13px; }
+.gd-comments { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.gd-comment { display: flex; align-items: flex-start; gap: 8px; }
+.gd-comment > .profile-avatar { flex: none; margin-top: 1px; }
+.gd-comment-main { flex: 1; min-width: 0; }
+.gd-comment-meta { display: flex; align-items: baseline; gap: 6px; min-width: 0; margin: 0; }
+.gd-comment-meta b { min-width: 0; overflow: hidden; color: var(--text); font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.gd-comment-meta time { flex: none; color: var(--muted); font-size: 12px; }
+.gd-comment-text { margin: 2px 0 0; color: var(--text); font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-wrap; }
+.gd-card .gd-comment-delete { flex: none; width: 36px; height: 36px; margin: -6px -8px -6px 0; border: 0; background: transparent; color: var(--muted); }
+.gd-card .gd-comment-delete .icon { width: 15px; height: 15px; }
+.gd-chat-form { gap: 6px; }
+.gd-chat-form .input { min-height: 42px; padding: 8px 12px; }
+.gd-chat-form .btn { min-height: 42px; }
+
+/* Friend cards show the rank like a leaderboard row: badge + name + LP on the right. */
+.friend-card .friend-strength { display: grid; grid-template-columns: auto auto; align-items: center; align-self: center; gap: 6px; width: auto; max-width: 128px; margin-left: auto; font-size: 13px; text-align: end; }
+.friend-card .friend-strength .rank-emblem { width: 25px; height: 30px; }
+.friend-row .friend-profile-link { display: flex; align-items: center; width: 100%; }
+.friend-row .friend-profile-link .row-main { flex: 1 1 auto; min-width: 0; }
+@media (max-width: 380px) { .friend-card .friend-strength { display: flex; flex-direction: column; gap: 2px; max-width: 84px; } }
+/* Customize tabs and what's new (Dec 2026) */
+/* Settings row: title with a one-line summary under it. */
+#page-settings .customize-row-text { display: grid; gap: 2px; text-align: left; }
+#page-settings .customize-row-text b { font-size: 15px; font-weight: 600; }
+#page-settings .customize-row-text small { color: var(--muted); font-size: 12px; font-weight: 500; }
+/* Tab bar under the Customize header, full width like Meals. */
+#page-settings .customize-tabs { width: 100%; gap: 0; padding: 3px; margin: 2px 0 14px; }
+#page-settings .customize-tabs button { padding-inline: 2px; font-size: clamp(11.5px, 3.3vw, 14px); white-space: nowrap; overflow-wrap: normal; }
+/* One panel per tab; only the chosen one shows. */
+.customize-panel { display: grid; gap: 14px; min-width: 0; }
+.customize-panel[hidden], .clear-glass-options[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .customize-panel:not([hidden]) { animation: customize-panel-in .22s ease-out; }
+}
+@keyframes customize-panel-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.clear-glass-options { display: grid; gap: 0; }
+.customize-panel .theme-section > .hint { margin: -6px 0 2px; line-height: 1.4; }
+.clear-glass-options > .hint, .customize-unlock { margin: 4px 0 0; line-height: 1.4; }
+/* The locked stars hint reads as a pointer to the two switches above it. */
+.customize-unlock { padding: 8px 10px; border-radius: 12px; color: var(--text); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+/* Accent color is a group whose title opens it. */
+[data-key="appearance"] .accent-options.theme-section > summary { min-height: 24px; padding: 0; font-size: 16px; letter-spacing: -.01em; }
+[data-key="appearance"] .accent-options.theme-section:not([open]) > .hint { display: none; }
+[data-key="appearance"] .accent-options.theme-section[open] > summary { margin-bottom: 4px; }
+[data-key="appearance"] .customize-colors > .color-group:first-child > summary { padding-top: 4px; }
+[data-key="appearance"] [data-customize-group="reset"] .reset-colors { margin-top: 0; }
+/* Saved themes: the list sits above its Save button. */
+[data-key="appearance"] [data-customize-group="saved"] .theme-presets { display: grid; gap: 8px; }
+[data-key="appearance"] [data-customize-group="saved"] [data-save-theme] { justify-self: start; }
+/* Shared themes heading (signed in) lines up with the groups. */
+.customize-panel > .section-title { margin: 6px 4px 0; }
+/* Clear backgrounds: the tab bar keeps a faint frame so it still reads as tabs. */
+html:root[data-no-backgrounds] #page-settings .customize-tabs { border: 1px solid color-mix(in srgb, var(--text) 14%, transparent); }
+:root[data-keep-outlines] #page-settings .customize-tabs:not(:focus-visible) { outline: 1px solid var(--keep-outline); outline-offset: -1px; border-color: transparent; }
+
+/* Tour: a step can offer a button to try the feature on the spot. */
+.coach-try { margin: 0 0 12px; min-height: 42px; font-weight: 700; color: var(--accent-text, var(--accent)); }
+.coach-try[hidden] { display: none; }
+.coach-try:disabled { opacity: 1; color: var(--muted); }
+/* A lighter dim so the stars behind the page stay visible. */
+.coach.coach-light .coach-hole { box-shadow: 0 0 0 9999px rgba(0, 0, 0, .42), 0 0 0 3px var(--accent), 0 0 24px 6px color-mix(in srgb, var(--accent) 45%, transparent); animation-name: coach-pulse-light; }
+@keyframes coach-pulse-light { 50% { box-shadow: 0 0 0 9999px rgba(0, 0, 0, .42), 0 0 0 5px var(--accent), 0 0 34px 10px color-mix(in srgb, var(--accent) 55%, transparent); } }

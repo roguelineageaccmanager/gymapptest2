@@ -3553,3 +3553,106 @@ begin
   execute replace(def, E'      not exists (\n        select 1 from public.friend_blocks b', E'      not private.is_banned(other)\n      and not exists (\n        select 1 from public.friend_blocks b');
 end $$;
 notify pgrst, 'reload schema';
+
+-- ===== 20261207120000_friends_presence_and_late_reply.sql =====
+-- Friends polish (7 Dec 2026). Applied to the project on 7 Dec 2026.
+--
+-- 1. Presence: a running workout keeps "In workout" while the app is in the
+--    background. The app sends fast=false with the workout name when it is
+--    hidden; that heartbeat now lasts up to three hours instead of 90 s. The
+--    next heartbeat (app opened again, workout saved or discarded) replaces it.
+--    Heartbeats without a workout keep the old 18 s / 90 s windows.
+create or replace function public.touch_activity(workout_name text, fast boolean)
+returns void language sql security definer set search_path='' as $$
+  insert into private.member_activity(user_id, seen_at, workout, heartbeat_seconds)
+    select auth.uid(), now(), nullif(left(workout_name,100),''),
+           case when fast then 18 when nullif(workout_name,'') is not null then 10800 else 90 end
+    where auth.uid() is not null
+  on conflict (user_id) do update set seen_at=excluded.seen_at, workout=excluded.workout,
+    heartbeat_seconds=excluded.heartbeat_seconds
+    where member_activity.enabled;
+$$;
+revoke all on function public.touch_activity(text,boolean) from public,anon;
+grant execute on function public.touch_activity(text,boolean) to authenticated;
+
+-- 2. Gym dates: a "late" answer (going, but arriving after the others).
+--    Clients without it keep working; the app falls back to 'going' when an
+--    older server refuses 'late'.
+do $$
+declare c text;
+begin
+  for c in select conname from pg_constraint
+           where conrelid = 'public.gym_date_rsvps'::regclass and contype = 'c'
+             and pg_get_constraintdef(oid) like '%status%'
+  loop
+    execute format('alter table public.gym_date_rsvps drop constraint %I', c);
+  end loop;
+end $$;
+alter table public.gym_date_rsvps add constraint gym_date_rsvps_status_check
+  check (status in ('going', 'late', 'maybe', 'no'));
+
+-- Counts gain a "late" column (older apps ignore it).
+drop function if exists public.gym_date_counts(uuid[]);
+create function public.gym_date_counts(ids uuid[])
+returns table (date_id uuid, going integer, maybe integer, here integer, late integer)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select r.date_id,
+         count(*) filter (where r.status = 'going')::integer,
+         count(*) filter (where r.status = 'maybe')::integer,
+         count(*) filter (where r.checked_in_at is not null)::integer,
+         count(*) filter (where r.status = 'late')::integer
+  from public.gym_date_rsvps r
+  where r.date_id = any (ids) and private.gym_date_visible(r.date_id)
+  group by r.date_id;
+$$;
+revoke all on function public.gym_date_counts(uuid[]) from public, anon;
+grant execute on function public.gym_date_counts(uuid[]) to authenticated;
+notify pgrst, 'reload schema';
+
+-- ===== 20261207130000_gym_date_comments.sql =====
+-- Gym date comments (7 Dec 2026). Applied to the project on 7 Dec 2026.
+-- A short chat under each gym date ("I'll come 30 min later", "which gym?").
+-- Whoever can see a date (private.gym_date_visible: the host, and the host's
+-- friends unless it is invite-only) reads and writes its comments; people
+-- delete only their own. The app hides the section until this table exists.
+create table if not exists public.gym_date_comments (
+  id uuid primary key default gen_random_uuid(),
+  date_id uuid not null references public.gym_dates(id) on delete cascade,
+  -- profiles.id is the auth.users id (deleting the account removes both); this
+  -- key lets the app read the author's username in the same request.
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  body text not null check (length(btrim(body)) between 1 and 300),
+  created_at timestamptz not null default now()
+);
+create index if not exists gym_date_comments_date_idx on public.gym_date_comments (date_id, created_at);
+create index if not exists gym_date_comments_user_idx on public.gym_date_comments (user_id);
+
+alter table public.gym_date_comments enable row level security;
+-- Least privilege: nothing for anon. Inserts name only the date and the text,
+-- so the author (auth.uid()) and the time (now()) always come from the server.
+revoke all on public.gym_date_comments from public, anon, authenticated;
+grant select, delete on public.gym_date_comments to authenticated;
+grant insert (date_id, body) on public.gym_date_comments to authenticated;
+
+drop policy if exists "Date viewers read comments" on public.gym_date_comments;
+create policy "Date viewers read comments" on public.gym_date_comments
+  for select to authenticated using (private.gym_date_visible(date_id));
+drop policy if exists "Date viewers post own comments" on public.gym_date_comments;
+create policy "Date viewers post own comments" on public.gym_date_comments
+  for insert to authenticated with check (user_id = (select auth.uid()) and private.gym_date_visible(date_id));
+drop policy if exists "Users remove own date comments" on public.gym_date_comments;
+create policy "Users remove own date comments" on public.gym_date_comments
+  for delete to authenticated using (user_id = (select auth.uid()));
+
+-- A new or removed comment touches its date (activity_at), so friends who have
+-- the date open get it through the existing gym_dates live updates. The table
+-- itself stays out of the realtime publication.
+drop trigger if exists gym_date_comments_touch on public.gym_date_comments;
+create trigger gym_date_comments_touch after insert or delete on public.gym_date_comments
+  for each row execute function private.gym_date_touch();
+
+notify pgrst, 'reload schema';

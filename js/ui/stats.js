@@ -5,11 +5,11 @@ import { listen } from '../core/store.js';
 import { currentPage, go, switchSectionTab } from '../core/router.js';
 // Stats: totals, body weight and per-exercise progress.
 import { $, html, render, on, toast } from '../core/dom.js';
-import { ymd, fmtShort, fmtDuration } from '../core/dates.js';
+import { ymd, fmtShort } from '../core/dates.js';
 import { state, setWeight, deleteWeight, streaks } from '../state.js';
 import { totals } from '../domain/logs.js';
 import { strengthStats, rankSetupKey } from '../domain/ranks.js';
-import { paintStrength, yourRankPanel, openRankCalculator, exerciseRankingList, openStrengthLift, showRankInfo, showHiddenStatsExercises } from './strength.js';
+import { paintStrength, yourRankPanel, openRankCalculator, exerciseRankingList, openStrengthLift, showRankInfo, showHiddenStatsExercises, revealMuscleCard } from './strength.js';
 import { weightTrend } from '../domain/weights.js';
 import { lineChart } from './graph.js';
 import { icons } from './icons.js';
@@ -19,6 +19,7 @@ const MIN_KG = 20, MAX_KG = 350;
 let statsTab = 'rank', statsOwner;
 let showEntries = false;
 let liftQuery = '';
+let showAllRankUps = false;
 let rankCache;
 for (const event of ['gym:logs-updated','gym:plan-updated','gym:account']) listen(event,()=>{rankCache=null;});
 const statsData = () => {
@@ -31,7 +32,7 @@ function tiles() {
   const t = totals(state.logs, ymd().slice(0, 7));
   const { current: st, best } = streaks();
   const tile = (value, label) => html`<div class="tile"><b>${value}</b><span>${label}</span></div>`;
-  return html`<div class="tiles">${tile(t.workouts, 'Workouts')}${tile(t.month, 'This month')}${tile(t.seconds ? fmtDuration(t.seconds) : '–', 'Total time')}${tile(st + (best > st ? ' / ' + best : ''), best > st ? 'Streak / best' : 'Streak')}</div>`;
+  return html`<div class="tiles">${tile(t.workouts, 'Workouts')}${tile(t.month, 'This month')}${tile(t.seconds ? (t.seconds >= 3600 ? Math.round(t.seconds / 3600) + 'h' : Math.max(1, Math.round(t.seconds / 60)) + 'm') : '–', 'Total time')}${tile(st + (best > st ? ' / ' + best : ''), best > st ? 'Streak / best' : 'Streak')}</div>`;
 }
 
 function weightCard() {
@@ -64,7 +65,7 @@ function statsPanel(tab) {
   if (tab === 'calendar') return calendarPanel();
   const stats = statsData();
   if (tab === 'analytics') return analyticsPanel(stats);
-  return yourRankPanel(stats);
+  return yourRankPanel(stats, { workouts: totals(state.logs, '').workouts, allRankUps: showAllRankUps });
 }
 
 function renderIntermediateStats(button) {
@@ -79,7 +80,7 @@ function renderIntermediateStats(button) {
 export function renderStats() {
   // An ownership question in another window must not remove a focused field.
   // Reset account-specific views only once that sign-in is confirmed (or on logout).
-  if (statsOwner !== account.user?.id && !(account.user && !account.ready)) { statsOwner = account.user?.id; statsTab = 'rank'; liftQuery = ''; }
+  if (statsOwner !== account.user?.id && !(account.user && !account.ready)) { statsOwner = account.user?.id; statsTab = 'rank'; liftQuery = ''; showAllRankUps = false; }
   const tabs = [['rank', 'Your rank'], ['calendar', 'Calendar'], ['analytics', 'Analytics'], ['progress', 'Progress']];
   render($('page-stats'), html`<header class="top"><h1>Stats</h1><div class="top-actions">${streakBadge()}<button type="button" class="icon-btn" data-open-settings aria-label="Settings">${icons.settings}</button></div></header>
     <div class="section-tabs app-section-tabs stats-tabs" role="tablist" aria-label="Stats sections">${tabs.map(([id, label]) => html`<button type="button" role="tab" data-stats-tab="${id}" id="stats-tab-${id}" aria-controls="stats-panel" aria-selected="${statsTab === id ? 'true' : 'false'}" tabindex="${statsTab === id ? '0' : '-1'}">${label}</button>`)}</div>
@@ -115,9 +116,10 @@ export function initStats() {
   initProgress(page);
   on(page, 'click', '[data-open-calculator]', openRankCalculator);
   on(page, 'click', '[data-rank-info]', () => showRankInfo(statsData().overall));
-  on(page, 'click', '[data-muscle]', (event, button) => { const card = page.querySelector('[data-rank-muscle="' + button.dataset.muscle + '"]'); if (card) { card.open = true; card.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'center' }); card.querySelector('summary').focus({ preventScroll: true }); } });
+  on(page, 'click', '[data-muscle]', (event, button) => revealMuscleCard(page, button.dataset.muscle));
   on(page, 'keydown', '[data-muscle]', (event, button) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); button.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
   on(page,'click','[data-hidden-stats]',showHiddenStatsExercises);
+  on(page, 'click', '[data-rank-ups-all]', () => { showAllRankUps = !showAllRankUps; renderStats(); });
   on(page, 'click', '[data-strength-lift]', (event, button) => {
     const lift = statsData().exercises.find(entry => rankSetupKey(entry) === button.dataset.strengthKey);
     if (lift) openStrengthLift(lift);

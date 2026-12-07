@@ -247,9 +247,10 @@ test('glass surfaces can be enabled and disabled independently of the bottom bar
   }));
   await open(page);
   await page.locator('#page-today [data-open-settings]').click();
-  await page.getByRole('button', {name: 'Customize appearance'}).click();
+  await page.locator('[data-customize="appearance"]').click();
   // The sections sit straight on the page now, so the preview card shows the surface style.
   const card = page.locator('[data-key="appearance"] .appearance-preview').first();
+  await page.locator('[data-customize-tab="background"]').click();
   const toggle = page.locator('[data-key="appearance"]').getByRole('checkbox', { name: 'Glass surfaces' });
   await expect(toggle).not.toBeChecked();
   const solid = await card.evaluate(el => getComputedStyle(el).backgroundColor);
@@ -259,10 +260,12 @@ test('glass surfaces can be enabled and disabled independently of the bottom bar
   await page.reload();
   await page.locator('#loadingScreen').waitFor({ state: 'detached' });
   await page.locator('#page-today [data-open-settings]').click();
-  await page.getByRole('button', {name: 'Customize appearance'}).click();
+  await page.locator('[data-customize="appearance"]').click();
+  await page.locator('[data-customize-tab="background"]').click();
   await expect(toggle).toBeChecked();
   await toggle.uncheck();
   await expect(page.locator('html')).not.toHaveAttribute('data-glass-surfaces', '');
+  await page.locator('[data-customize-tab="background"]').click();
   const clear = page.locator('[data-key="appearance"]').getByRole('checkbox', { name: 'Clear interface backgrounds' });
   await expect(clear).toBeChecked();
   await expect(card).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -307,7 +310,8 @@ test('workout header stays in place with glass surfaces enabled', async ({ page 
   const todayHeader = page.locator('#page-today .top');
   await expect(todayHeader).toHaveCSS('background-image', 'none');
   await page.locator('#page-today [data-open-settings]').click();
-  await page.getByRole('button', {name: 'Customize appearance'}).click();
+  await page.locator('[data-customize="appearance"]').click();
+  await page.locator('[data-customize-tab="background"]').click();
   await page.getByRole('checkbox', { name: 'Glass surfaces' }).check();
   await expect(page.locator('#page-settings .editor-top')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   expect(await page.locator('#page-settings .editor-top').evaluate(el => getComputedStyle(el, '::before').backdropFilter)).toBe('none');
@@ -335,7 +339,7 @@ test('workout header stays in place with glass surfaces enabled', async ({ page 
   expect(await header.boundingBox()).toEqual(bounds);
 });
 
-test('Coming up groups days by Monday with no row dividers', async ({ page }) => {
+test('Coming up groups days by Monday, merges rest days and has no row dividers', async ({ page }) => {
   await page.route('**/cloud-config.js', route => route.fulfill({
     contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG={};',
   }));
@@ -346,17 +350,19 @@ test('Coming up groups days by Monday with no row dividers', async ({ page }) =>
   });
   await open(page);
   const weeks = page.locator('.up-weeks section');
-  await expect(weeks.locator('h3')).toHaveText(['23 Nov – 29 Nov', '30 Nov – 6 Dec', '7 Dec – 13 Dec']);
+  // One week ahead: Sat–Sun rest, then Monday's Push and Tue–Fri rest.
+  await expect(weeks.locator('h3')).toHaveText(['23 Nov – 29 Nov', '30 Nov – 6 Dec']);
   await expect(page.getByRole('heading', { name: 'Coming up' })).toHaveClass('sr-only');
   await expect(weeks.nth(1)).toHaveCSS('border-top-width', '1px');
-  await expect(weeks.first().locator('.up-row')).toHaveCount(2);
-  await expect(weeks.nth(1).locator('.up-row')).toHaveCount(7);
-  await expect(weeks.nth(2).locator('.up-row')).toHaveCount(5);
+  await expect(weeks.first().locator('.up-row')).toHaveText([/Sat–Sun\s*28–29 Nov\s*Rest\s*2 days/]);
+  await expect(weeks.nth(1).locator('.up-row')).toHaveCount(2);
+  await expect(weeks.nth(1).locator('.up-rest-group')).toContainText('Tue–Fri');
   for (const row of await weeks.locator('.up-row').all()) await expect(row).toHaveCSS('border-bottom-width', '0px');
   await page.locator('[data-more]').click();
-  await expect(weeks.nth(2).locator('.up-row')).toHaveCount(7);
-  await expect(weeks).toHaveCount(5);
-  await expect(weeks.locator('.up-row')).toHaveCount(28);
+  await expect(weeks).toHaveCount(3);
+  await expect(weeks.nth(1).locator('.up-rest-group')).toContainText('Tue–Sun');
+  await expect(weeks.locator('[data-preview]')).toHaveCount(2);
+  await expect(weeks.locator('.up-row')).toHaveCount(5);
   await weeks.nth(1).locator('[data-preview="2026-11-30"]').click();
   await expect(page.locator('#sessionClockLabel')).toHaveText('Preview');
 });

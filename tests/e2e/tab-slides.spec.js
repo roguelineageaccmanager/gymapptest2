@@ -76,9 +76,11 @@ test('floating glass navigation previews and saves its opacity and solid option'
   const openNavigationSettings = async () => {
     await page.locator('.page.active [data-open-settings]').click();
     await page.locator('[data-customize="appearance"]').click();
+    await page.locator('[data-customize-tab="background"]').click();
   };
   await openNavigationSettings();
   const slider = page.getByRole('slider',{name:'Bottom navigation opacity'});
+  await page.locator('[data-customize-tab="background"]').click();
   const toggle = page.getByRole('checkbox',{name:'Glass bottom bar'});
   await expect(slider).toHaveValue('91');
   await slider.press('ArrowLeft');

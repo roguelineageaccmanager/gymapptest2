@@ -1,28 +1,40 @@
 // First-run guided tour: the screen dims, the real button being explained is
 // spotlighted, and a small card says what it does and what to tap next. It moves
 // between tabs by itself. Skip any time; replay it from Settings.
-import { state } from '../state.js';
+// The same spotlight tour shows "What's new" once to people who update.
+import { state, saveSettings } from '../state.js';
 import { go } from '../core/router.js';
+import { emit } from '../core/store.js';
+import { applyTheme, usesGlassSurfaces, glassWithoutBackgrounds } from './theme.js';
 
 const SEEN_KEY = 'gym:tutorial-seen';
+// One key per update tour, stored on this device.
+const WHATS_NEW_KEY = 'whatsNew:dec2026';
 
-// Some steps open a sub-tab first (Stats → Calendar, Meals → Water, Friends → Gym dates…).
+// Some steps open a sub-tab first (Stats → Calendar, Meals → Checklist, Friends → Gym dates…).
 const clickTab = (selector) => () => document.querySelector(selector)?.click();
 const dietTab = (name) => () => [...document.querySelectorAll('#page-diet .section-tabs button')].find(b => b.textContent.trim() === name)?.click();
 const showOverview = dietTab('Overview');
 
-const STEPS = [
-  { page: 'today', target: null, title: 'Welcome!', text: 'Let’s walk through the whole app together, tab by tab. It takes about two minutes, and you can skip any time.' },
+// Signed out: the first steps show how to make an account (it backs everything up and unlocks Friends).
+const signedOut = () => { try { return !Object.keys(localStorage).some(key => key.startsWith('sb-') && key.endsWith('-auth-token')); } catch { return true; } };
+const showSignup = () => document.querySelector('#page-settings [data-auth-mode="signup"]')?.click();
+
+const ALL_STEPS = [
+  { page: 'today', target: null, title: 'Welcome to Gym Tracker!', text: 'Plan your training, log every set, get ranked from Iron to Challenger, track your food and train with friends. Let’s set you up and walk through the app. Skip any time.' },
+  // Account (only when signed out)
+  { account: true, page: 'today', target: '#page-today [data-open-settings]', title: 'First: your account', text: 'Your account backs up your workouts, meals and ranks, and lets you add friends. It’s free. You make it in Settings, behind this gear.' },
+  { account: true, page: 'settings', before: showSignup, target: '#page-settings #authForm', title: 'Create your account', text: 'Fill in your email, a password of at least 8 characters and a username (that’s how friends find you). Tick the age box and tap Create account. Then open the email we send and tap the link to confirm.' },
+  { account: true, page: 'settings', before: () => document.querySelector('#page-settings [data-auth-mode="signin"]')?.click(), target: '#page-settings #authForm', title: 'Already have one?', text: 'Tap Sign in instead. Everything you did on this phone before signing in is kept and moves into your account.' },
   // Today
   { page: 'today', target: '#page-today .week', title: 'Today · your week', text: 'A tick for every day you trained, the letter of the workout planned for each day. Tap a day to look at it.' },
-  { page: 'today', target: '#page-today [data-key="hero"]', title: 'Today · your workout', text: 'Tap View workout, then Start. Type weight and reps, tap the circle when a set is done, and the rest timer starts by itself. A warm-up you can actually load is suggested for the first lift.' },
-  { page: 'today', target: '#page-today [data-key="fuel"]', title: 'Today · food and water', text: 'What you’ve eaten and drunk today against your goals. Tap either one to log more.' },
-  { page: 'today', target: '#page-today [data-key="up-weeks"]', title: 'Today · coming up', text: 'The next two weeks of your plan. Tap a day to preview its workout.' },
+  { page: 'today', target: '#page-today [data-key="hero"]', title: 'Today · your workout', text: 'Your workout for today. Tap Start: type weight and reps, tick the circle when a set is done and the rest timer starts by itself. Use Change setup to switch machine, attachment or grip, and Skip warm-up if you’re already warm.' },
+  { page: 'today', target: '#page-today [data-key="fuel"]', title: 'Today · food and water', text: 'Calories eaten and water drunk today against your goals. Tap either one to open Meals.' },
   { page: 'today', target: '#page-today .top-actions .streak', title: 'Your streak', text: 'Days in a row you followed your plan. Planned rest days count too.' },
   // Plan
   { page: 'plan', target: '.nav-btn[data-page="plan"]', title: 'Plan', text: 'Where you build your training. Everything here shows up on Today.' },
-  { page: 'plan', target: '#page-plan [data-new]', title: 'Plan · make a workout', text: 'Tap New workout, name it (Push, Pull, Legs…) and add exercises from the library. For each one pick equipment, attachment, sets, reps and rest.' },
-  { page: 'plan', target: '#page-plan .plan-week', title: 'Plan · your week', text: 'Pick a workout or Rest for every day. Days say “None” with a small ! until you choose.' },
+  { page: 'plan', target: '#page-plan [data-new]', title: 'Plan · make a workout', text: 'Tap New workout, name it (Push, Pull, Legs…) and add exercises from the library. For each one pick the machine, attachment, grip, sets, reps and rest. A pulsing ! means something still needs picking.' },
+  { page: 'plan', target: '#page-plan .plan-week', title: 'Plan · your week', text: 'Pick a workout or Rest for every day of the week.' },
   { page: 'plan', target: '#page-plan [data-key="rest-controls"]', title: 'Plan · rest day and alert', text: 'Pick a picture for rest days and the sound that tells you your rest is over.' },
   // Stats
   { page: 'stats', before: clickTab('#page-stats [data-stats-tab="rank"]'), target: '#page-stats [data-stats-tab="rank"]', title: 'Stats · your rank', text: 'Every lift earns a rank from Iron to Challenger as you get stronger, per muscle and overall.' },
@@ -30,42 +42,77 @@ const STEPS = [
   { page: 'stats', before: clickTab('#page-stats [data-stats-tab="analytics"]'), target: '#page-stats [data-stats-tab="analytics"]', title: 'Stats · analytics', text: 'Charts of your volume and strength over time, per exercise and muscle.' },
   { page: 'stats', before: clickTab('#page-stats [data-stats-tab="progress"]'), target: '#page-stats [data-stats-tab="progress"]', title: 'Stats · progress', text: 'Your body weight and progress pictures, private unless you share them with friends.' },
   // Meals
-  { page: 'diet', before: showOverview, target: '#page-diet .section-tabs', title: 'Meals · overview', text: 'Add food to breakfast, lunch, dinner or snacks by search, favorites or scanning a package. Calories and macros fill up as you go.' },
-  { page: 'diet', before: showOverview, target: '#page-diet [data-diet-goals]', title: 'Meals · goals', text: 'Set your calorie and macro goals here. Today shows what’s left for the day.' },
-  { page: 'diet', before: dietTab('Water'), target: '#page-diet .section-tabs', title: 'Meals · water', text: 'Tap to add a glass or bottle, and set your daily water goal.' },
+  { page: 'diet', before: showOverview, target: '#page-diet .diet-energy', title: 'Meals · calories', text: 'Calories left for the day, with protein, carbs and fat. Set your goals with Set goal or Edit goal.' },
+  { page: 'diet', before: showOverview, target: '#page-diet [data-meal="Breakfast"] .meal-add', title: 'Meals · add food', text: 'Tap + on a meal. Type what you ate (“2 eggs and toast”) and the AI works out each food, or take a photo of your plate, scan a barcode or nutrition label, or search. Foods you had before come back with one tap.' },
+  { page: 'diet', before: showOverview, target: '#page-diet .meals-water', title: 'Meals · water', text: 'Tap +250, +500 or +750 ml as you drink, or enter any amount.' },
   { page: 'diet', before: dietTab('Checklist'), target: '#page-diet .section-tabs', title: 'Meals · checklist', text: 'Daily things like creatine or vitamins. Tick them off, they reset every day.' },
   // Friends
-  { page: 'crew', before: clickTab('#crew-tab-ranking'), target: '#crew-tab-ranking, #page-crew .crew-intro', title: 'Friends · leaderboard', text: 'Compare ranks with your friends. Sign in from Settings to use everything in Friends.' },
+  { page: 'crew', before: clickTab('#crew-tab-ranking'), target: '#crew-tab-ranking, #page-crew .crew-intro', title: 'Friends · leaderboard', text: 'Compare ranks with your friends and everyone in the app.' },
   { page: 'crew', before: clickTab('#crew-tab-friends'), target: '#crew-tab-friends, #page-crew .crew-intro', title: 'Friends · friends', text: 'Add friends by username, accept requests and open their profiles to see their plan, calendar and meals.' },
   { page: 'crew', before: clickTab('#crew-tab-dates'), target: '#crew-tab-dates, #page-crew .crew-intro', title: 'Friends · gym dates', text: 'Tell friends when you’re going to the gym. They answer Going, Maybe or Can’t, and you check in when you’re there.' },
   { page: 'crew', before: clickTab('#crew-tab-announcements'), target: '#crew-tab-announcements, #page-crew .crew-intro', title: 'Friends · announcements', text: 'News from the app and every update with what’s new. A dot shows when there’s something unread.' },
   // Settings
-  { page: 'today', target: '#page-today [data-open-settings]', title: 'Make it yours', text: 'Settings → Appearance changes the whole look: themes, colors, wallpapers, glass or clear backgrounds. You’ll also find your account, notifications and this tour again.' },
+  { page: 'today', target: '#page-today [data-open-settings]', title: 'Make it yours', text: 'Settings → Customize changes the whole look: themes, wallpapers, colors, glass, and animated stars on the Background tab. You’ll also find your account, notifications and this tour again.' },
   { page: 'today', target: null, title: 'You’re ready', text: 'Start by making your first workout in Plan. Have a great session!' },
 ];
+let STEPS = ALL_STEPS;
 
-let seenMemory = false;
-const seen = () => { try { return seenMemory || localStorage.getItem(SEEN_KEY) === '1'; } catch { return seenMemory; } };
-const markSeen = () => { seenMemory = true; try { localStorage.setItem(SEEN_KEY, '1'); } catch { /* private mode */ } };
+// "Try the stars": everything the star field needs, switched on in one tap.
+const starsOn = () => glassWithoutBackgrounds(state.settings) && state.settings.starBackground === true && state.settings.keepOutlines === true;
+function turnOnStars() {
+  state.settings.wallpaperGlass ??= usesGlassSurfaces(state.settings); // keeps the wallpaper as it looks now
+  Object.assign(state.settings, { glassSurfaces: true, clearBackgrounds: true, keepOutlines: true, starBackground: true });
+  saveSettings();
+  applyTheme();
+  emit('gym:theme-changed');
+}
+const showCustomize = (tab) => () => emit('gym:show-customize', tab);
+
+const WHATS_NEW = [
+  { page: 'today', target: null, title: 'What’s new', text: 'Animated stars, a tidier Customize page, AI food scans and new tools in Plan, Friends and Today. A quick look, skip any time.' },
+  { page: 'settings', before: showCustomize('background'), target: '#page-settings [data-customize-group="glass"]', light: true, title: 'Animated stars and outlines', text: 'Thin outlines around every card and a slow star field behind the app. Find them in Settings → Customize → Background. They need Glass surfaces and Clear interface backgrounds on.', action: { label: 'Try the stars', done: 'Stars are on', on: starsOn, run: turnOnStars } },
+  { page: 'diet', before: showOverview, target: '#page-diet [data-meal="Breakfast"] .meal-add', title: 'Meals · AI scan', text: 'Tap + on a meal and photograph a nutrition label or barcode: the AI reads it for you. The new camera screen has a flashlight for dark kitchens.' },
+  { page: 'plan', target: ['#page-plan [data-key="muscle-sets"]', '#page-plan [data-key="deload"]', '.nav-btn[data-page="plan"]'], title: 'Plan · smarter weeks', text: 'See your weekly sets per muscle, switch on a deload week and drag workouts into a new order. Inside a workout, one switch adds warm-up sets or weight increases to every exercise.' },
+  { page: 'crew', before: clickTab('#crew-tab-dates'), target: ['#crew-tab-dates', '#page-crew .crew-intro'], title: 'Friends · gym dates', text: 'Coming, but after the others? Answer Later. You can also comment under a date to sort out the details.' },
+  { page: 'today', target: ['#page-today [data-key="evening"]', '#page-today [data-key="fuel"]'], title: 'Today · evening check-in', text: 'In the evening Today reminds you of the water and checklist items still open. Tap the time on the card to change it or turn it off.' },
+];
+
+const flag = (key, memory) => ({
+  memory,
+  get() { try { return this.memory || localStorage.getItem(key) === '1'; } catch { return this.memory; } },
+  set() { this.memory = true; try { localStorage.setItem(key, '1'); } catch { /* private mode */ } },
+});
+const tourSeen = flag(SEEN_KEY, false), whatsNewSeen = flag(WHATS_NEW_KEY, false);
+const seen = () => tourSeen.get();
+const markSeen = () => tourSeen.set();
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const el = (tag, className, text) => { const node = document.createElement(tag); node.className = className; if (text != null) node.textContent = text; return node; };
 
 let running = null;
 
-/** Opens the guided tour (from Settings, or once for a new person). */
-export async function openTutorial() {
+// A step's target can list fallbacks: the first one shown on screen is used.
+const findTarget = (selector) => (Array.isArray(selector) ? selector : [selector])
+  .map(s => s && document.querySelector(s)).find(node => node && node.getClientRects().length) || null;
+
+/** Opens the guided tour (from Settings, or once for a new person). Pass a tour
+ *  ({ steps, onClose }) to show other steps in the same spotlight style. */
+export async function openTutorial(tour = null) {
   if (running) return;
-  markSeen();
+  if (!tour) markSeen();
+  STEPS = tour ? tour.steps : ALL_STEPS.filter(step => !step.account || signedOut());
   const root = el('div', 'coach'), hole = el('div', 'coach-hole'), card = el('section', 'coach-card');
   card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-labelledby', 'coachTitle');
   const count = el('small', 'coach-count'), title = el('h3', 'coach-title'), text = el('p', 'coach-text');
   title.id = 'coachTitle';
   const actions = el('div', 'coach-actions'), skip = el('button', 'btn btn-ghost btn-sm', 'Skip tour'), back = el('button', 'btn btn-soft btn-sm', 'Back'), next = el('button', 'btn btn-primary btn-sm', 'Next');
-  [skip, back, next].forEach(button => { button.type = 'button'; });
+  // Some steps let you try the feature right there ("Try the stars").
+  const tryIt = el('button', 'btn btn-secondary btn-block coach-try');
+  [skip, back, next, tryIt].forEach(button => { button.type = 'button'; });
+  tryIt.hidden = true;
   const dots = el('div', 'coach-dots');
   STEPS.forEach(() => dots.append(el('i', '')));
   actions.append(skip, back, next);
-  card.append(count, title, text, dots, actions);
+  card.append(count, title, text, tryIt, dots, actions);
   root.append(hole, card);
   document.body.append(root);
   const returnFocus = document.activeElement;
@@ -116,7 +163,7 @@ export async function openTutorial() {
     if (switching) { root.classList.add('switching'); await wait(220); if (ticket !== showing) return; go(step.page); await wait(400); }
     if (step.before) { step.before(); await wait(200); }
     if (ticket !== showing) return;
-    target = step.target ? document.querySelector(step.target) : null;
+    target = step.target ? findTarget(step.target) : null;
     const box = target?.getBoundingClientRect();
     if (box && (box.top < 70 || box.bottom > (window.visualViewport?.height || innerHeight) - 90)) target.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
     await settle(target);
@@ -125,7 +172,10 @@ export async function openTutorial() {
     count.textContent = `${at + 1} of ${STEPS.length}`;
     title.textContent = step.title; text.textContent = step.text;
     back.hidden = at === 0;
-    next.textContent = at === STEPS.length - 1 ? 'Let’s go' : at === 0 ? 'Show me' : 'Next';
+    next.textContent = at === STEPS.length - 1 ? (tour ? 'Done' : 'Let’s go') : at === 0 ? 'Show me' : 'Next';
+    tryIt.hidden = !step.action;
+    if (step.action) { const done = step.action.on(); tryIt.textContent = done ? step.action.done : step.action.label; tryIt.disabled = done; }
+    root.classList.toggle('coach-light', !!step.light);
     [...dots.children].forEach((dot, i) => dot.classList.toggle('on', i === at));
     place();
     root.classList.add('ready');
@@ -139,6 +189,7 @@ export async function openTutorial() {
     root.classList.add('closing');
     setTimeout(() => root.remove(), 200);
     running = null;
+    tour?.onClose?.();
     go('today');
     returnFocus?.focus?.({ preventScroll: true });
   };
@@ -147,7 +198,7 @@ export async function openTutorial() {
     else if (event.key === 'ArrowRight') { event.preventDefault(); if (at < STEPS.length - 1) show(at + 1); }
     else if (event.key === 'ArrowLeft') { event.preventDefault(); if (at > 0) show(at - 1); }
     else if (event.key === 'Tab') { // keep focus inside the tour card
-      const items = [skip, back, next].filter(button => !button.hidden);
+      const items = [tryIt, skip, back, next].filter(button => !button.hidden && !button.disabled);
       const i = items.indexOf(document.activeElement);
       event.preventDefault();
       items[(i + (event.shiftKey ? -1 : 1) + items.length) % items.length].focus();
@@ -156,6 +207,15 @@ export async function openTutorial() {
   next.addEventListener('click', () => { if (at === STEPS.length - 1) close(); else show(at + 1); });
   back.addEventListener('click', () => show(at - 1));
   skip.addEventListener('click', close);
+  tryIt.addEventListener('click', () => {
+    const step = STEPS[at];
+    if (!step.action || tryIt.disabled) return;
+    step.action.run();
+    tryIt.textContent = step.action.done; tryIt.disabled = true;
+    next.focus({ preventScroll: true });
+    // The page underneath changed (new switches): follow the spotlighted card.
+    setTimeout(() => { target = step.target ? findTarget(step.target) : null; place(); }, 80);
+  });
   // Tapping the spotlighted spot or the dim area moves on, like a coach would.
   root.addEventListener('click', (event) => { if (event.target === root || event.target === hole) next.click(); });
   window.addEventListener('resize', place); window.visualViewport?.addEventListener('resize', place);
@@ -165,13 +225,29 @@ export async function openTutorial() {
   await show(0);
 }
 
-/** Shows the tour once for someone opening the app for the first time. */
+/** The tour of this update (stars first). Shown once per device; replay with Settings → Patch notes. */
+export function openWhatsNew() {
+  whatsNewSeen.set();
+  return openTutorial({ steps: WHATS_NEW, onClose: showCustomize(null) });
+}
+
+/** Shows the tour once for someone opening the app for the first time, or
+ *  What's new once for someone who already knows the app. */
 export function maybeShowTutorial() {
   // Automated browser tests start every run as a "new person"; they skip the tour.
-  if (seen() || navigator.webdriver) return;
-  // Anyone with workouts, history or a signed-in account already knows the app.
-  let signedIn = false;
-  try { signedIn = Object.keys(localStorage).some(key => key.startsWith('sb-') && key.endsWith('-auth-token')); } catch { /* private mode */ }
-  if (signedIn || Object.keys(state.workouts || {}).length || Object.keys(state.logs || {}).length) { markSeen(); return; }
-  setTimeout(() => { if (!seen() && !document.querySelector('#sheetRoot .sheet-backdrop')) void openTutorial(); }, 900);
+  if (navigator.webdriver) return;
+  const quiet = () => !running && !document.querySelector('#sheetRoot .sheet-backdrop');
+  if (!seen()) {
+    // Anyone with workouts, history or a signed-in account already knows the app.
+    let signedIn = false;
+    try { signedIn = Object.keys(localStorage).some(key => key.startsWith('sb-') && key.endsWith('-auth-token')); } catch { /* private mode */ }
+    if (signedIn || Object.keys(state.workouts || {}).length || Object.keys(state.logs || {}).length) markSeen();
+    else {
+      // New here: the intro tour already covers what's new.
+      whatsNewSeen.set();
+      setTimeout(() => { if (!seen() && quiet()) void openTutorial(); }, 900);
+      return;
+    }
+  }
+  if (!whatsNewSeen.get()) setTimeout(() => { if (!whatsNewSeen.get() && quiet()) void openWhatsNew(); }, 1200);
 }

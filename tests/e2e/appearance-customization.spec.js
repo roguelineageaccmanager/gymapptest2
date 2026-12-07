@@ -4,8 +4,9 @@ test('custom wallpaper and transparent controls persist across sections',async({
  await open(page);
  const settings=page.locator('#page-today [data-open-settings]');
  await settings.click();
- await page.getByRole('button',{name:'Customize appearance'}).click();
+ await page.locator('[data-customize="appearance"]').click();
  const card=page.locator('[data-key="appearance"]');
+ await page.locator('[data-customize-tab="background"]').click();
  await page.getByLabel('Glass surfaces',{exact:true}).check();
  await expect(page.getByLabel('Clear interface backgrounds')).toBeChecked();
  await page.getByLabel('Clear interface backgrounds').uncheck();
@@ -18,6 +19,7 @@ test('custom wallpaper and transparent controls persist across sections',async({
  await page.keyboard.press('Home');
  await expect(card).toHaveCSS('background-image','none');
  await expect(card).toHaveCSS('background-color',/0\)$/);
+ await page.locator('[data-customize-tab="theme"]').click();
  await page.locator('[data-save-theme]').scrollIntoViewIfNeeded();
  expect((await page.locator('#page-settings .editor-top').boundingBox()).y).toBeLessThan(0);
  await page.reload();
@@ -40,10 +42,12 @@ test('theme library, Back navigation and separate calendar settings',async({page
   await expect(page.locator('.preview-screen')).toHaveCSS('background-image',/linear-gradient/);
   await page.locator('[data-theme-set="forest"]').click();
   await expect(page.locator('html')).not.toHaveAttribute('data-wallpaper','');
+  await page.locator('[data-customize-tab="background"]').click();
   await page.getByLabel('Clear interface backgrounds').check();
   await expect(page.locator('.preview-card')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   await page.goBack();
-  await page.locator('[data-customize="calendar"]').click();
+  await page.locator('[data-customize="appearance"]').click();
+  await page.locator('[data-customize-tab="calendar"]').click();
   await page.getByRole('radio',{name:'Boxes'}).click();
   await page.getByRole('slider',{name:'Calendar outline opacity'}).focus();
   await page.keyboard.press('End');

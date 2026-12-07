@@ -5,7 +5,9 @@ import { CATALOG } from '../../js/domain/catalog.js';
 import {
   sanitizeExercise, sanitizeWorkout, sanitizeWorkouts, sanitizeSchedule, upgradeExercises,
   removeStockPresets, mergePlans, workoutSummary, displaySets, fingerprint, STOCK_PRESETS, emptySchedule, planHashes, stableStringify, deepPlain,
+  copyName, moveWorkout, deloadSets, deloadWorkout, topReps, progressionHint, supersetLinks, weeklyMuscleSets,
 } from '../../js/domain/plan.js';
+import { planLosses, hasPlanLoss } from '../../js/domain/plan-safety.js';
 
 describe('sanitizeExercise', () => {
   it('uses forearms for Meow Curls in the catalog and older saved routines', () => {
@@ -172,5 +174,54 @@ describe('routine names', () => {
     const long = 'A very long routine name that goes past forty characters';
     expect(Object.keys(sanitizeWorkouts({ 'Legs ': [{ name: 'Squat' }], [long]: [{ name: 'Dips' }], 'A|B': [{ name: 'Row' }] }))).toEqual(['Legs ', long, 'A|B']);
     expect(Object.keys(sanitizeWorkouts({ '   ': [{ name: 'x' }], __proto__: [] }))).toEqual([]);
+  });
+});
+
+describe('plan ideas (Dec 2026)', () => {
+  it('keeps the progression rule and superset mark through sanitizeExercise, including "off"', () => {
+    expect(sanitizeExercise({ name: 'Bench', progressKg: 2.5, supersetNext: true })).toMatchObject({ progressKg: 2.5, supersetNext: true });
+    expect(sanitizeExercise({ name: 'Bench', progressKg: 0, supersetNext: false })).toMatchObject({ progressKg: 0, supersetNext: false });
+    const junk = sanitizeExercise({ name: 'Bench', progressKg: -1, supersetNext: 'yes' });
+    expect(junk).not.toHaveProperty('progressKg');
+    expect(junk).not.toHaveProperty('supersetNext');
+    expect(sanitizeExercise({ name: 'Bench', progressKg: 50 })).not.toHaveProperty('progressKg');
+  });
+  it('keeps new fields through a merge with an older client that drops them', () => {
+    const remote = { workouts: { A: [{ name: 'X', sets: 3 }] } };
+    const local = { workouts: { A: [{ name: 'X', sets: 3, progressKg: 2.5, supersetNext: true }] } };
+    expect(mergePlans(remote, local, null).workouts.A[0]).toMatchObject({ progressKg: 2.5, supersetNext: true });
+    const older = { workouts: { A: [{ name: 'X', sets: 4 }] }, itemUpdatedAt: { workouts: { A: 2 } } };
+    expect(mergePlans(older, { ...local, itemUpdatedAt: { workouts: { A: 1 } } }, null).workouts.A[0]).toMatchObject({ sets: 4, progressKg: 2.5, supersetNext: true });
+  });
+  it('does not count new fields, reordering or duplicating as plan loss', () => {
+    const before = { workouts: { Push: [{ name: 'Bench' }, { name: 'Dips' }], Pull: [{ name: 'Row' }] }, schedule: { 0: 'Push' } };
+    const after = { workouts: moveWorkout({ ...before.workouts, Push: [{ name: 'Bench', progressKg: 2.5, supersetNext: true }, { name: 'Dips' }], 'Push copy': [{ name: 'Bench' }] }, 'Pull', -1), schedule: { 0: 'Push' } };
+    expect(hasPlanLoss(planLosses(before, after))).toBe(false);
+  });
+  it('names copies and moves routines', () => {
+    expect(copyName('Push', { Push: [] })).toBe('Push copy');
+    expect(copyName('Push', { Push: [], 'Push copy': [] })).toBe('Push copy 2');
+    expect(Object.keys(moveWorkout({ A: 1, B: 2, C: 3 }, 'C', -1))).toEqual(['A', 'C', 'B']);
+    expect(Object.keys(moveWorkout({ A: 1, B: 2 }, 'A', -1))).toEqual(['A', 'B']);
+  });
+  it('suggests about 60% of sets in a deload week without changing the routine', () => {
+    expect([deloadSets({ sets: 3 }), deloadSets({ sets: 1 }), deloadSets({ sets: 5 }), deloadSets({ sets: 6, unilateral: true })]).toEqual([2, 1, 3, 4]);
+    const routine = [{ name: 'Bench', sets: 4 }];
+    expect(deloadWorkout(routine)[0].sets).toBe(2);
+    expect(routine[0].sets).toBe(4);
+  });
+  it('suggests the next weight only after every set reached the top of the range', () => {
+    expect(topReps('8–12 reps')).toBe(12);
+    expect(progressionHint({ target: '8–12' }, [])).toBeNull();
+    expect(progressionHint({ progressKg: 2.5, target: '8–12' }, [{ w: '60', r: '12' }, { w: '60', r: '13' }])).toMatchObject({ next: 62.5, ready: true });
+    expect(progressionHint({ progressKg: 2.5, target: '8–12' }, [{ w: '60', r: '12' }, { w: '60', r: '9' }])).toMatchObject({ next: 60, ready: false });
+    expect(progressionHint({ progressKg: 2.5, target: '8–12' }, [])).toMatchObject({ next: null });
+  });
+  it('links superset pairs and counts weekly sets per muscle', () => {
+    expect(supersetLinks([{ supersetNext: true }, {}, { supersetNext: true }])).toEqual([{ out: true, in: false }, { out: false, in: true }, { out: false, in: false }]);
+    const counts = weeklyMuscleSets({ Push: [{ name: 'Barbell Bench Press', cat: 'chest', sets: 3 }, { name: 'Curl', cat: 'biceps', sets: 4, unilateral: true }] }, { 0: 'Push', 3: 'Push' });
+    expect(counts.find(c => c.muscle === 'Chest').sets).toBe(6);
+    expect(counts.find(c => c.muscle === 'Biceps').sets).toBe(4);
+    expect(counts.find(c => c.muscle === 'Quads').sets).toBe(0);
   });
 });

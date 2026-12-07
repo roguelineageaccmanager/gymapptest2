@@ -9,7 +9,7 @@ test('Diet uses themed meal and recent-food pickers', async ({page}) => {
   ])));
   await open(page);
   await tab(page,'diet');
-  await expect(page.getByRole('tablist',{name:'Meals sections'}).getByRole('tab')).toHaveText(['Overview','Water','Checklist']);
+  await expect(page.getByRole('tablist',{name:'Meals sections'}).getByRole('tab')).toHaveText(['Overview','Checklist']);
   await page.locator('[data-diet-goals]').click();
   await page.getByLabel('Energy (kcal)').fill('2200');
   await sheetAction(page,'Save goals');
@@ -24,7 +24,7 @@ test('Diet uses themed meal and recent-food pickers', async ({page}) => {
   await expect(breakfast).toContainText('Oats');
 });
 
-test('water logging, undo and daily goal persist with compact tabs',async({page})=>{
+test('water logging, undo and daily goal persist on Overview with compact tabs',async({page})=>{
   await open(page);await tab(page,'diet');
   const tabs=page.getByRole('tablist',{name:'Meals sections'});
   for(const width of [320,390,768]){
@@ -32,19 +32,18 @@ test('water logging, undo and daily goal persist with compact tabs',async({page}
     const boxes=await tabs.getByRole('tab').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
     expect(boxes.every(b=>b.y===boxes[0].y && b.right<=width && b.height>=44)).toBe(true);
   }
-  await tabs.getByRole('tab',{name:'Water'}).click();
   await page.getByRole('button',{name:'+ 250 ml',exact:true}).click();
   await page.getByLabel('Custom amount in ml').fill('330');
   await page.locator('[data-custom-water] button').click();
   await expect(page.locator('.water-total strong')).toHaveText('580');
   await page.getByRole('button',{name:/Undo last drink/}).click();
-  await page.locator('[data-edit-water-goal]').click();
-  await page.getByLabel('Goal (ml)',{exact:true}).fill('2400');
-  await sheetAction(page,'Save');
+  await page.locator('[data-diet-goals]').first().click();
+  await page.getByLabel('Water (ml)',{exact:true}).fill('2400');
+  await sheetAction(page,'Save goals');
   await expect(page.getByRole('progressbar',{name:'Daily water goal'})).toHaveAttribute('max','2400');
   await page.getByRole('button',{name:'Previous day'}).click();
   await expect(page.locator('.water-total strong')).toHaveText('0');
-  await page.reload();await tab(page,'diet');await tabs.getByRole('tab',{name:'Water'}).click();
+  await page.reload();await tab(page,'diet');
   await expect(page.locator('.water-total strong')).toHaveText('250');
   await expect(page.getByRole('progressbar',{name:'Daily water goal'})).toHaveAttribute('max','2400');
 });

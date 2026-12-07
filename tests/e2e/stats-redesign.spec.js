@@ -39,7 +39,12 @@ test('ranked bodygraph opens muscle and exercise history, with real ranks and ke
   await expect(page.locator('[data-rank-muscle=hips] summary')).toContainText('Glutes');
   await expect(page.locator('.rank-body [data-muscle=hips]').first()).toHaveAccessibleName(/Glutes/);
   await expect(page.locator('[data-rank-muscle=hips] [data-strength-lift="Hip Abduction"]')).toHaveCount(1);
+  // Unranked muscles fold into one line; tapping one on the body opens it there.
+  await expect(page.locator('[data-unranked-fold] [data-rank-muscle=adductors]')).toHaveCount(1);
+  await page.locator('.rank-body [data-muscle=adductors]').first().dispatchEvent('click');
   await expect(page.locator('[data-rank-muscle=adductors]')).toBeVisible();
+  await expect(page.locator('[data-rank-muscle=adductors]')).toHaveAttribute('open', '');
+  await expect(page.locator('[data-score-chart-wait]')).toContainText('after 3 workouts');
   expect(await page.locator('.rank-body').evaluateAll(els=>els.map(el=>el.getAttribute('viewBox')))).toEqual(['-65 -15 1130 2090','-65 -15 1130 2090']);
   expect(await page.locator('.body-outline').evaluateAll(els=>els.every(el=>!el.hasAttribute('transform')))).toBe(true);
   expect(await page.locator('.body-outline path').first().evaluate(p=>p.getBBox().height)).toBeGreaterThan(2000);
@@ -79,6 +84,13 @@ test('ranked bodygraph opens muscle and exercise history, with real ranks and ke
   await expect(page.locator('.strength-exercises')).toContainText('Your exercises');
   await page.screenshot({ path: test.info().outputPath('analytics.png'), animations: 'disabled', fullPage: true });
 });
+test('analytics shows the summary and weight, without comparisons or records', async ({ page }) => {
+  await seed(page); await open(page); await tab(page, 'stats'); await page.locator('[data-stats-tab=analytics]').click();
+  await expect(page.locator('#monthCard, #volumeCard, #e1rmCard')).toHaveCount(0);
+  await expect(page.locator('#recordsCard')).toHaveCount(0);
+  await expect(page.locator('[data-weight-average]')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
 test('fixed rank colors ignore old customizations, guide stays ordered and calculator leaves history alone', async ({ page }) => {
   await seed(page); await page.addInitScript(()=>localStorage.setItem('gymSettings',JSON.stringify({rankColors:{gold:'#ff3344'},statsFinish:'flat'})));
   await open(page); await tab(page,'stats'); await page.locator('[data-stats-tab=rank]').click();
@@ -114,6 +126,7 @@ test('body color saves across reload and presets change the body without recolor
   await page.locator('[data-customize="appearance"]').click();
   await page.locator('[data-theme-set=crimson]').click();
   await expect(page.locator('html')).toHaveCSS('--body-color', '#70404c');
+  await page.locator('[data-customize-tab="colors"]').click();
   await page.locator('[data-color-group="Workout, streak and bodygraph"] summary').click();
   await page.locator('[data-body-color]').fill('#563849');
   await page.locator('[data-body-color]').dispatchEvent('change');
