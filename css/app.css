@@ -3846,3 +3846,4 @@ html:root .tiles.rank-coverage { margin-top: 14px; }
 :root[data-keep-outlines] .rank-coverage .tile { outline: 0 !important; box-shadow: none !important; }
 html:root :is(#page-stats, [data-slide-page="page-stats"]) .rank-coverage .tile { border-radius: 0 !important; border: 0 !important; background: transparent !important; }
 html:root :is(#page-stats, [data-slide-page="page-stats"]) .rank-coverage .tile + .tile { border-left: 1px solid var(--keep-outline, var(--line)) !important; }
+html:root :is(#page-stats, [data-slide-page="page-stats"]) .rank-coverage .tile + .tile { border-left: 0 !important; }
