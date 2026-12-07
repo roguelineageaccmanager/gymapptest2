@@ -3237,3 +3237,12 @@ html:root #toast, .toast-stack .toast-ghost { border-radius: 28px; }
    phones draw a thick overlay bar here that ignores sizing. */
 :is(.ex-title h3, .plan-exercise-top h1, .plan-exercise-open .row-main b, .catalog-pick .row-main b, .strength-detail .sheet-head h2, .rank-exercise > span:nth-child(2) > b) { scrollbar-width: none; }
 :is(.ex-title h3, .plan-exercise-top h1, .plan-exercise-open .row-main b, .catalog-pick .row-main b, .strength-detail .sheet-head h2, .rank-exercise > span:nth-child(2) > b)::-webkit-scrollbar { display: none; }
+/* Tab slides stay smooth: the moving strip gets its own layer, and the pages sliding
+   out skip the expensive glass blur and looping animations while they move. */
+.tab-slide-stage > div { will-change: transform; }
+.tab-slide-tile { contain: layout paint; }
+.tab-slide-stage * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; animation: none !important; }
+/* Every day in a month is the same size: rows share one height (the tallest day's,
+   e.g. one with a rank, workout time and meals), and each day fills its row. */
+.cal-grid { container-type: inline-size; grid-auto-rows: minmax(calc((100cqw - 30px) / 7), 1fr); }
+.cal-grid > .cal-cell { aspect-ratio: auto; min-width: 0; align-self: stretch; }
