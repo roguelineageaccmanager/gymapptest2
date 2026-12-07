@@ -57,7 +57,7 @@ test('cable wrist extensions can save and clear their attachment', async ({ page
   await page.locator('[data-add="Cable Wrist Extension"]').click();
   await openPlanExercise(page,'Cable Wrist Extension');
   const attachment = page.locator('[data-ex="Cable Wrist Extension"] [data-choice=attachment]');
-  await expect(attachment).toHaveText('None');
+  await expect(attachment).toHaveText('Choose…');
   await attachment.click();
   await option(page, 'Straight bar').click();
   await expect(attachment).toHaveText('Straight bar');
