@@ -145,8 +145,7 @@ JAVA
 # In-app updater (GitHub builds only; Google Play doesn't allow apps to install APKs).
 if [ "$DISTRIBUTION" = github ]; then
   cp "$ROOT/tools/android/ApkUpdaterPlugin.java" "$PKG_DIR/"
-  sed -i 's#        registerPlugin(WorkoutStatusPlugin.class);#        registerPlugin(ApkUpdaterPlugin.class);
-&#' "$PKG_DIR/MainActivity.java"
+  sed -i '/registerPlugin(WorkoutStatusPlugin.class);/i\        registerPlugin(ApkUpdaterPlugin.class);' "$PKG_DIR/MainActivity.java"
   grep -q 'registerPlugin(ApkUpdaterPlugin.class)' "$PKG_DIR/MainActivity.java" || { echo "ERROR: updater plugin not registered" >&2; exit 1; }
 fi
 
@@ -181,8 +180,7 @@ grep -q "fileprovider" "$MANIFEST" || { echo "ERROR: manifest has no fileprovide
 UPDATE_PATH=''
 if [ "$DISTRIBUTION" = github ]; then
   # The installer intent needs this permission, and the file provider shares only the update folder.
-  grep -q "REQUEST_INSTALL_PACKAGES" "$MANIFEST" || sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />#' "$MANIFEST"
+  grep -q "REQUEST_INSTALL_PACKAGES" "$MANIFEST" || sed -i '0,/<application/s##<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <application#' "$MANIFEST"
   grep -q "REQUEST_INSTALL_PACKAGES" "$MANIFEST" || { echo "ERROR: could not add REQUEST_INSTALL_PACKAGES to the manifest" >&2; exit 1; }
   UPDATE_PATH='    <cache-path name="updates" path="updates/" />'
 fi
