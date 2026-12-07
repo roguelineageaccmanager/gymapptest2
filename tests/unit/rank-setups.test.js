@@ -62,7 +62,8 @@ it('ranks only the row variation assigned to the split while keeping both histor
  expect(bodyRegions(stats).find(group => group.id === 'midback').exercises.map(lift => lift.name)).toEqual([oneArm]);
  expect(sharedRankSnapshot(stats).exercises.map(lift => lift.name)).toEqual([oneArm]);
  expect(strengthStats(logs, weights, workouts, '2026-01-03', {0:'Old'}).overall.score).toBe(rankSet(twoArm,150,8,80).score);
- expect(strengthStats(logs, weights, workouts, '2026-01-03', {}).overall).toBeNull();
+ // No weekly plan: every saved workout counts, so the lifts are still ranked.
+ expect(strengthStats(logs, weights, workouts, '2026-01-03', {}).overall).not.toBeNull();
 });
 
 it('keeps same-name legacy side settings and rep sets out of incompatible current setups', () => {
