@@ -84,16 +84,10 @@ test('ranked bodygraph opens muscle and exercise history, with real ranks and ke
   await expect(page.locator('.strength-exercises')).toContainText('Your exercises');
   await page.screenshot({ path: test.info().outputPath('analytics.png'), animations: 'disabled', fullPage: true });
 });
-test('analytics shows month comparison, weekly volume, records and an e1RM chart per exercise', async ({ page }) => {
+test('analytics shows the summary, records and no month comparison', async ({ page }) => {
   await seed(page); await open(page); await tab(page, 'stats'); await page.locator('[data-stats-tab=analytics]').click();
-  await expect(page.locator('#monthCard [data-month-metric=workouts]')).toBeVisible();
-  await expect(page.locator('#volumeCard [data-volume-mode=sets]')).toHaveAttribute('aria-selected', 'true');
-  await page.locator('#volumeCard [data-volume-mode=volume]').click();
-  await expect(page.locator('#volumeCard [data-volume-mode=volume]')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('#recordsCard [data-e1rm-show="Barbell Bench Press"]')).toContainText('80 kg × 8');
-  await page.locator('#recordsCard [data-e1rm-show="Barbell Bench Press"]').click();
-  await expect(page.locator('#e1rmPick')).toHaveValue('Barbell Bench Press');
-  await expect(page.locator('#e1rmCard [data-chart-point]')).toHaveCount(2);
+  await expect(page.locator('#monthCard, #volumeCard, #e1rmCard')).toHaveCount(0);
+  await expect(page.locator('#recordsCard [data-record="Barbell Bench Press"]')).toContainText('80 kg × 8');
   await expect(page.locator('[data-weight-average]')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
