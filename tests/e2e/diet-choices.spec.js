@@ -37,9 +37,9 @@ test('water logging, undo and daily goal persist on Overview with compact tabs',
   await page.locator('[data-custom-water] button').click();
   await expect(page.locator('.water-total strong')).toHaveText('580');
   await page.getByRole('button',{name:/Undo last drink/}).click();
-  await page.locator('[data-edit-water-goal]').click();
-  await page.getByLabel('Goal (ml)',{exact:true}).fill('2400');
-  await sheetAction(page,'Save');
+  await page.locator('[data-diet-goals]').first().click();
+  await page.getByLabel('Water (ml)',{exact:true}).fill('2400');
+  await sheetAction(page,'Save goals');
   await expect(page.getByRole('progressbar',{name:'Daily water goal'})).toHaveAttribute('max','2400');
   await page.getByRole('button',{name:'Previous day'}).click();
   await expect(page.locator('.water-total strong')).toHaveText('0');
