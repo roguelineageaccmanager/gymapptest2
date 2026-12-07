@@ -26,6 +26,15 @@ describe('account preferences', () => {
     expect(cleanSettings({ deloadWeek: 'on' })).toEqual({});
     expect(mergePreferences(editPreferences({}, { deloadWeek: true }, 10), editPreferences({}, { restTimers: false }, 20)).values).toEqual({ deloadWeek: true, restTimers: false });
   });
+  it('keeps the experimental outline and star switches as boolean account preferences, off by default', () => {
+    expect(cleanSettings({})).toEqual({});
+    expect(cleanSettings({ keepOutlines: true, starBackground: false })).toEqual({ keepOutlines: true, starBackground: false });
+    expect(cleanSettings({ keepOutlines: 'yes', starBackground: 1 })).toEqual({});
+    const outlines = editPreferences({}, { keepOutlines: true }, 10);
+    const stars = editPreferences({}, { starBackground: true }, 20);
+    expect(mergePreferences(outlines, stars).values).toEqual({ keepOutlines: true, starBackground: true });
+    expect(mergePreferences(stars, editPreferences(stars, { starBackground: false }, 30)).values).toEqual({ starBackground: false });
+  });
   it('keeps rest timers as an independent boolean account preference', () => {
     expect(cleanSettings({ restTimers: false })).toEqual({ restTimers: false });
     expect(cleanSettings({ restTimers: 'false' })).toEqual({});

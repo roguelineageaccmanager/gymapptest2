@@ -1282,3 +1282,7 @@ Requested by the owner; build after the usage limit resets. Don't run the full C
 - Rest-day card: daily recovery tip and the next planned workout.
 - Resume banner (`.resume-banner`) for an unsaved new-session draft edited in the last 24 h (not the running one).
 - Updated e2e tests: mobile-refresh "compact week" and v441 "Coming up groups days". Checked locally with Python Playwright at 375x812 (dark, light, boxes); full CI not run.
+
+## Outline theme experiment (branch polish-theme, 7 Dec 2026)
+- Settings > Appearance > Glass and transparency shows Keep outlines and Animated stars only while Glass surfaces and Clear interface backgrounds are both on (`glassWithoutBackgrounds` in js/ui/theme.js). Account preferences `keepOutlines`/`starBackground` (booleans, default off) set `data-keep-outlines`/`data-star-background` on the root.
+- Outlines: 1px `outline` at -1px offset in a 17% mix of the text color (`--line` is transparent in this app), on cards, rows, buttons, fields and unselected chips; none inside outlined cards, on text buttons/tabs or on the flush Appearance groups. Primary buttons get readable text. Stars: body::before/::after dot layers, opacity-only twinkle, static with reduced motion (unless Full visual effects is on). Either switch blurs the page behind open sheets (9px). CSS at the end of css/app.css. Not yet published; sw hash not bumped.
