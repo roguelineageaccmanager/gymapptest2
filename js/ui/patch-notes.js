@@ -5,11 +5,15 @@ import { openSheet } from './sheet.js';
 export function showPatchNotes() {
   return openSheet({ title: 'Patch notes', className: 'patch-notes-sheet', body: html`
     <section class="release-notes"><h3>v${APP_VERSION}</h3><ul>
+      <li>Warm-up sets line up with your working sets: same columns for the weight, reps and check. Everything in a warm-up row sits on one line, and Skip sits above the checks.</li>
+      <li>Messages stay on screen: long ones (like moving or removing an exercise with a long name) show two lines and lead with what changed, and older messages no longer slide off the edge.</li>
+      <li>Long exercise names scroll without the big scrollbar.</li>
+    </ul></section><details class="release-notes"><summary>v5.1.1</summary><ul>
       <li>Update in the app again: tap Update and Android asks to install. No trip to GitHub. (Once more from GitHub for this version, then it’s automatic.)</li>
       <li>Meals show on every profile, your own included. Someone’s meals appear once they log food in an up-to-date app.</li>
       <li>More cable fly versions: seated, decline bench, and one-arm low-to-high and high-to-low.</li>
       <li>Single-Arm Bayesian Cable Curl added. Search also finds Smith Incline Chest Press, Plate-Loaded Dip Machine, Chest Press JM Press, Recline Curl and Side-Lying Rotations.</li>
-    </ul></section><details class="release-notes"><summary>v5.1.0</summary><ul>
+    </ul></details><details class="release-notes"><summary>v5.1.0</summary><ul>
       <li>Profiles are public: tap anyone on the leaderboard to see their stats, plan and meals, and add them as a friend. Turn off Public profile in Settings to keep yours to friends.</li>
       <li>Gym dates: plan a day and time with the new picker. Each date shows who’s going, who said maybe and who can’t.</li>
       <li>Notifications, on by default: new versions of the app, and when friends plan to train.</li>
