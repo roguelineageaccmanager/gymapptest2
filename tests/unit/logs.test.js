@@ -8,6 +8,13 @@ import {
 const session = (day, time, w = '50', r = '8') => ({ day, time, duration: 3600, exercises: [{ name: 'Bench', target: '8', sets: [{ w, r, done: true }] }] });
 
 describe('sanitizeLogs', () => {
+  it('counts a weighted "Lying Hamstring" (a stretch picked by mistake) as Lying Leg Curl', () => {
+    const day = sanitizeLogs({ '2026-12-05': [{ day: 'Legs', time: '2026-12-05T10:00:00.000Z', exercises: [
+      { name: 'Lying Hamstring', sets: [{ w: '40', r: '9', done: true }] },
+      { name: 'Lying Hamstring', sets: [{ w: '', r: '30', done: true }] },
+    ] }] })['2026-12-05'][0];
+    expect(day.exercises.map(e => e.name)).toEqual(['Lying Leg Curl', 'Lying Hamstring']);
+  });
   it('drops malformed sessions and sets', () => {
     const out = sanitizeLogs({ '2026-01-01': 'x', '2026-01-02': [null, { day: 'Push', exercises: [{ name: 'Bench', sets: [null, { w: 5 }] }] }] });
     expect(Object.keys(out)).toEqual(['2026-01-02']);
