@@ -335,7 +335,7 @@ test('workout header stays in place with glass surfaces enabled', async ({ page 
   expect(await header.boundingBox()).toEqual(bounds);
 });
 
-test('Coming up groups days by Monday with no row dividers', async ({ page }) => {
+test('Coming up groups days by Monday, merges rest days and has no row dividers', async ({ page }) => {
   await page.route('**/cloud-config.js', route => route.fulfill({
     contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG={};',
   }));
@@ -346,17 +346,19 @@ test('Coming up groups days by Monday with no row dividers', async ({ page }) =>
   });
   await open(page);
   const weeks = page.locator('.up-weeks section');
-  await expect(weeks.locator('h3')).toHaveText(['23 Nov – 29 Nov', '30 Nov – 6 Dec', '7 Dec – 13 Dec']);
+  // One week ahead: Sat–Sun rest, then Monday's Push and Tue–Fri rest.
+  await expect(weeks.locator('h3')).toHaveText(['23 Nov – 29 Nov', '30 Nov – 6 Dec']);
   await expect(page.getByRole('heading', { name: 'Coming up' })).toHaveClass('sr-only');
   await expect(weeks.nth(1)).toHaveCSS('border-top-width', '1px');
-  await expect(weeks.first().locator('.up-row')).toHaveCount(2);
-  await expect(weeks.nth(1).locator('.up-row')).toHaveCount(7);
-  await expect(weeks.nth(2).locator('.up-row')).toHaveCount(5);
+  await expect(weeks.first().locator('.up-row')).toHaveText([/Sat–Sun\s*28–29 Nov\s*Rest\s*2 days/]);
+  await expect(weeks.nth(1).locator('.up-row')).toHaveCount(2);
+  await expect(weeks.nth(1).locator('.up-rest-group')).toContainText('Tue–Fri');
   for (const row of await weeks.locator('.up-row').all()) await expect(row).toHaveCSS('border-bottom-width', '0px');
   await page.locator('[data-more]').click();
-  await expect(weeks.nth(2).locator('.up-row')).toHaveCount(7);
-  await expect(weeks).toHaveCount(5);
-  await expect(weeks.locator('.up-row')).toHaveCount(28);
+  await expect(weeks).toHaveCount(3);
+  await expect(weeks.nth(1).locator('.up-rest-group')).toContainText('Tue–Sun');
+  await expect(weeks.locator('[data-preview]')).toHaveCount(2);
+  await expect(weeks.locator('.up-row')).toHaveCount(5);
   await weeks.nth(1).locator('[data-preview="2026-11-30"]').click();
   await expect(page.locator('#sessionClockLabel')).toHaveText('Preview');
 });

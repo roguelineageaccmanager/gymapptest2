@@ -1262,3 +1262,13 @@ Requested by the owner; build after the usage limit resets. Don't run the full C
 - 5.1.0 release checks: keep the manual food draft when Open Food Facts has no product, keep the update pill above the header controls, and check the four Friends tabs at mobile widths. The first-exercise scroll test now taps the measured row directly because Playwright's locator tap could scroll it a second time before dispatching the touch.
 
 - 5.1.1 (7 Dec 2026): the in-app APK updater is back for the GitHub build only (tools/android/ApkUpdaterPlugin.java, REQUEST_INSTALL_PACKAGES, registered by tools/build-apk.sh when ANDROID_DISTRIBUTION=github). Play builds never get it and still link to Google Play. Owner wants one-tap updates. Own profile shows a Meals tab from the local diary.
+
+## Today tab ideas (Dec 2026, branch ideas-today)
+
+- Coming up shows 7 days by default (Show more doubles: 14, 28, 56); consecutive rest days in a week share one row (`.up-rest-group`); rows are single-line.
+- Week strip marks past planned days without a log or bypass as `missed` (dashed, struck-through dot); a weekly goal ring (`.week-goal`) shows "Trained X of Y planned days" with a Done/Planned/Missed key.
+- Today's workout card: `[data-start-now]` Start workout (opens the session with `autoStart`, which now skips the plain "Start workout?" confirm; the "another workout is running" confirm stays) beside `#startToday` View workout; each exercise shows its last best set.
+- Saved workout card: time in gym, completed sets, new bests (heavier completed weight than any earlier day) and rank movement versus the last earlier ranked day.
+- Rest-day card: daily recovery tip and the next planned workout.
+- Resume banner (`.resume-banner`) for an unsaved new-session draft edited in the last 24 h (not the running one).
+- Updated e2e tests: mobile-refresh "compact week" and v441 "Coming up groups days". Checked locally with Python Playwright at 375x812 (dark, light, boxes); full CI not run.
