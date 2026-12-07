@@ -3671,3 +3671,20 @@ html:root :is(#page-crew, [data-slide-page="page-crew"]) .leaderboard-controls {
 .gd-reply button { min-width: 0; padding: 0 2px; font-size: 13px; white-space: nowrap; }
 .gd-answer[data-status="late"] .gd-answer-label { color: var(--accent-text, var(--text)); }
 :is(#page-crew, [data-slide-page="page-crew"]) .gd-actions { margin-bottom: 4px; }
+
+/* One camera screen for meal, label and barcode photos (Dec 2026). */
+html:root .food-camera-frame { position: relative; overflow: hidden; border-radius: 20px; background: #000; aspect-ratio: 3 / 4; max-height: min(58dvh, 520px); margin: 0 auto; width: 100%; }
+html:root .food-camera-frame .food-camera-preview { width: 100%; height: 100%; max-height: none; object-fit: cover; border-radius: 0; background: #000; display: block; }
+html:root .food-camera-frame .food-camera-preview[hidden] { display: none; }
+.food-camera-guide { position: absolute; inset: 12% 10%; border: 2px solid rgba(255,255,255,.85); border-radius: 18px; box-shadow: 0 0 0 999px rgba(0,0,0,.28); pointer-events: none; }
+.food-camera-frame.barcode .food-camera-guide { inset: 36% 8%; border-radius: 12px; }
+.food-camera-frame.meal .food-camera-guide { inset: 10%; border-radius: 50%; }
+.food-camera-status { margin: 10px 2px 4px; text-align: center; }
+.food-camera-controls { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-top: 6px; }
+.food-camera-controls .food-camera-torch { justify-self: start; width: 48px; height: 48px; }
+.food-camera-controls .food-camera-torch.on { background: #ffd34f; color: #1a1a1a; border-color: #ffd34f; }
+.food-camera-shutter { justify-self: center; display: grid; place-items: center; width: 74px; height: 74px; padding: 0; border-radius: 50%; border: 4px solid var(--text); background: transparent; cursor: pointer; }
+.food-camera-shutter span { width: 58px; height: 58px; border-radius: 50%; background: var(--text); transition: transform .12s var(--ease); }
+.food-camera-shutter:active span { transform: scale(.9); }
+.food-camera-shutter:disabled { opacity: .4; }
+html:root .food-camera-controls .food-camera-torch[hidden] { display: none; }

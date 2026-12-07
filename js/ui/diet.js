@@ -92,14 +92,28 @@ async function takeFoodPhoto(mode) {
   try {
     return await openSheet({
       title: 'Food camera',
-      body: html`<video class="food-camera-preview" aria-label="Camera preview" autoplay muted playsinline hidden></video>
-        <p data-camera-status class="muted small" role="status">Opening camera…</p>
-        <button type="button" class="btn btn-primary btn-block" data-capture-food disabled>Take photo</button>`,
+      className: 'food-camera-sheet',
+      body: html`<div class="food-camera-frame ${mode === 'barcode' ? 'barcode' : mode === 'label' ? 'label' : 'meal'}"><video class="food-camera-preview" aria-label="Camera preview" autoplay muted playsinline hidden></video><span class="food-camera-guide" aria-hidden="true"></span></div>
+        <p data-camera-status class="muted small food-camera-status" role="status">Opening camera…</p>
+        <div class="food-camera-controls"><button type="button" class="icon-btn food-camera-torch" data-camera-torch aria-label="Flashlight" aria-pressed="false" hidden>${icons.bolt}</button>
+          <button type="button" class="food-camera-shutter" data-capture-food aria-label="Take photo" disabled><span aria-hidden="true"></span></button><span class="food-camera-spacer" aria-hidden="true"></span></div>`,
       actions: [{ label: 'Cancel' }],
       onMount(sheet, close) {
         const video = sheet.querySelector('video');
         const status = sheet.querySelector('[data-camera-status]');
         const shutter = sheet.querySelector('[data-capture-food]');
+        const torch = sheet.querySelector('[data-camera-torch]');
+        let torchOn = false;
+        torch.onclick = async () => {
+          const track = stream?.getVideoTracks()[0];
+          if (!track) return;
+          try {
+            await track.applyConstraints({ advanced: [{ torch: !torchOn }] });
+            torchOn = !torchOn;
+            torch.setAttribute('aria-pressed', String(torchOn));
+            torch.classList.toggle('on', torchOn);
+          } catch { torch.hidden = true; status.textContent = 'This phone does not allow the flashlight here.'; }
+        };
         const isOpen = () => !signal.aborted && !sheet.closest('.sheet-backdrop')?.inert;
         const closeCamera = () => { stop(); close(); };
         stopWatchingAccount = listen('gym:account', closeCamera);
@@ -142,6 +156,8 @@ async function takeFoodPhoto(mode) {
             await video.play();
             if (!isOpen()) return;
             video.hidden = false;
+            // The flashlight button shows only on phones whose camera reports one (most Android phones).
+            try { torch.hidden = !stream.getVideoTracks()[0]?.getCapabilities?.().torch; } catch { torch.hidden = true; }
             status.textContent = mode==='barcode' ? 'Frame the entire barcode with space at both ends.' : mode==='label' ? 'Fill the frame with the nutrition table. Tilt the pack to reduce glare.' : 'Frame one food, then take the photo.';
             shutter.disabled = false;
           } catch {
@@ -372,10 +388,11 @@ async function editFood(meal, existing, scan=false, initialPhoto, mode='manual',
   const stopAccount=listen('gym:account',()=>{if(key()!==accountKey)lifetime.abort();});
   const title = {describe:'Describe your meal',barcode:'Scan barcode',label:foodVisionReady()?'AI scan':'Scan nutrition label',photo:'Scan meal photo',search:'Search foods',saved:'Recent & saved',manual:existing?'Edit food':'Create food'}[mode] || (scan?'Scan food':existing?'Edit food':'Add food');
   await openSheet({title, settleHistory:true, subtitle:meal, className:'food-sheet', body:html`
-    ${scan ? html`<div class="btn-row"><button type="button" class="btn btn-soft" data-take-meal-photo>${icons.camera} Take photo</button>
-      <button type="button" class="btn btn-soft" data-choose-meal-photo>${icons.image} Choose photo</button></div>
+    ${scan ? html`<div class="scan-hero"><span class="scan-hero-icon" aria-hidden="true">${icons.camera}</span>
+      <div class="scan-hero-text"><b>${foodVisionReady()?'AI meal scan':'Photograph one food'}</b><small>${foodVisionReady()?'Snap your plate. The AI lists each food for you to check.':'The scan runs on this device.'}</small></div>
+      <div class="scan-hero-actions"><button type="button" class="btn btn-primary" data-take-meal-photo>${icons.camera} Take photo</button><button type="button" class="btn btn-soft" data-choose-meal-photo>Choose photo</button></div></div>
       <input type="file" accept="image/*" name="photo" hidden>
-      <img hidden alt="Selected meal" class="diet-photo"><p class="muted small">${foodVisionReady()?'Take a photo of your plate. The AI lists each food; you check them before logging.':'Choose a photo of one food. The scan runs on this device.'}</p><p data-scan-status role="status" class="muted small"></p>
+      <img hidden alt="Selected meal" class="diet-photo"><p data-scan-status role="status" class="muted small"></p>
       <div class="diet-ai" data-ai-box hidden><button type="button" class="btn btn-primary btn-block" data-ai-meal>Estimate again</button>
         <div data-ai-question></div><p class="muted small" data-ai-status role="status"></p>
         <div class="diet-ai-extras" data-ai-extras hidden><button type="button" class="chip" data-add-oil>+ Oil, 1 tbsp</button><button type="button" class="chip" data-add-sauce>+ Sauce</button></div></div>` : ''}
@@ -492,6 +509,11 @@ async function editFood(meal, existing, scan=false, initialPhoto, mode='manual',
         if(!packageFile)return;
         // Labels: the AI reads them far better than on-device text recognition; it falls back here on failure.
         let fellBack=false;
+        if(kind==='barcode'&&!local&&foodVisionReady()){
+          recognition?.abort();recognition=new AbortController();
+          if(await aiBarcode(trigger))return;
+          fellBack=true;
+        }
         if(kind==='label'&&!local&&foodVisionReady()&&await aiConsent('The label photo is sent to read the values.')){
           const outcome=await aiLabel(trigger);
           if(outcome!=='fallback')return;
@@ -527,7 +549,7 @@ async function editFood(meal, existing, scan=false, initialPhoto, mode='manual',
           status.textContent='Check the values, enter the product name and confirm your amount.';
         }catch(error){
           if(!active()||error?.name==='AbortError')return;
-          if(kind==='barcode'&&!local&&foodVisionReady()&&await aiBarcode(trigger))return;
+          if(kind==='barcode'&&!local&&!fellBack&&foodVisionReady()&&await aiBarcode(trigger))return;
           if(active())status.textContent=error.message;
         }
       }
