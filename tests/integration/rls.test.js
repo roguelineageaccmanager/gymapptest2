@@ -184,7 +184,7 @@ describe('gym dates', () => {
     const seen = (await fof.client.from('gym_date_rsvps').select('user_id').eq('date_id', d.id)).data.map((r) => r.user_id).sort();
     expect(seen).toEqual([host.id, friend.id].sort());
     const counts = (await fof.client.rpc('gym_date_counts', { ids: [d.id] })).data;
-    expect(counts).toEqual([{ date_id: d.id, going: 2, maybe: 1, here: 0 }]);
+    expect(counts).toEqual([{ date_id: d.id, going: 2, maybe: 1, here: 0, late: 0 }]);
     expect((await stranger.client.rpc('gym_date_counts', { ids: [d.id] })).data).toEqual([]);
   });
 

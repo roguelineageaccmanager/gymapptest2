@@ -261,6 +261,7 @@ test('glass surfaces can be enabled and disabled independently of the bottom bar
   await page.locator('#loadingScreen').waitFor({ state: 'detached' });
   await page.locator('#page-today [data-open-settings]').click();
   await page.locator('[data-customize="appearance"]').click();
+  await page.locator('[data-customize-tab="background"]').click();
   await expect(toggle).toBeChecked();
   await toggle.uncheck();
   await expect(page.locator('html')).not.toHaveAttribute('data-glass-surfaces', '');

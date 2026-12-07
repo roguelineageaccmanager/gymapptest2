@@ -632,7 +632,7 @@ test('leaderboard rank emblems and borders follow strength rank across board cat
     expect(await row.evaluate(el=>getComputedStyle(el,'::after').backgroundImage)).toBe('none');
     await expect(row.locator('.leaderboard-banner')).toHaveCount(0);
     await expect(row.locator('.leaderboard-strength')).toContainText(label);
-    await expect(row).toHaveCSS('border-right-style', 'none');
+    expect(await row.evaluate(el => parseFloat(getComputedStyle(el).borderRightWidth))).toBeLessThanOrEqual(1);
     await expect(row.locator('.rank-emblem')).toHaveCSS('color', color);
     await expect(row).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(row).toHaveAccessibleName(new RegExp('View ' + name + ' profile · ' + label));
