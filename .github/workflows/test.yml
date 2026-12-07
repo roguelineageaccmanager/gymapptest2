@@ -50,9 +50,10 @@ jobs:
           name: focused-account-and-undo-results
           path: test-results/
 
-  test:
+  # Lint, unit and database tests: a couple of minutes.
+  checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -66,6 +67,25 @@ jobs:
       - name: Start local Supabase
         run: npx supabase start
       - run: npm run test:db
+
+  # The browser suite runs as four shards side by side (about a quarter of the time each).
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - name: Start local Supabase
+        run: npx supabase start
       - name: Prepare browser
         run: |
           if command -v google-chrome >/dev/null 2>&1; then
@@ -74,14 +94,26 @@ jobs:
           else
             npx playwright install --with-deps chromium
           fi
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
         env:
           CI: 'true'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
         with:
-          name: playwright-results
+          name: playwright-results-${{ matrix.shard }}
           path: test-results/
+
+  # The required "test" check: passes only when the checks and every browser shard passed.
+  test:
+    if: always()
+    needs: [checks, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All tests passed
+        run: |
+          echo "checks: ${{ needs.checks.result }}, e2e: ${{ needs.e2e.result }}"
+          test "${{ needs.checks.result }}" = success && test "${{ needs.e2e.result }}" = success
 
   # Catches a broken Android project setup on pull requests, before main.
   android-project:

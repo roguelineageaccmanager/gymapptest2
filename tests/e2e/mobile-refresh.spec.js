@@ -427,9 +427,13 @@ for (const channel of ['github','play']) {
     },channel);
     await open(page);
     await page.locator('.page.active [data-open-settings]').click();
-    await expect(page.locator('[data-apply-android-update]')).toHaveAttribute('href',channel==='play'
-      ?'https://play.google.com/store/apps/details?id=com.roguelineage.rattracker'
-      :'https://github.com/roguelineageaccmanager/gymapptest2/releases/tag/latest');
+    if(channel==='play'){
+      await expect(page.locator('[data-apply-android-update]')).toHaveAttribute('href','https://play.google.com/store/apps/details?id=com.roguelineage.rattracker');
+    }else{
+      // The GitHub build installs updates in the app, so Settings shows the Update button, not a link.
+      await expect(page.locator('[data-apply-update]')).toBeVisible();
+      await expect(page.locator('[data-apply-android-update]')).toHaveCount(0);
+    }
   });
 }
 
