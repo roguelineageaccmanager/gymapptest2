@@ -80,6 +80,16 @@ public class WorkoutStatusPlugin extends Plugin {
         }
         call.resolve();
     }
+    @PluginMethod public void scheduleChecklistReminder(PluginCall call) {
+        long at = call.getLong("at", 0L), now = System.currentTimeMillis();
+        if (at <= now || at > now + 2L * 24 * 3600000L) { call.reject("Invalid reminder time"); return; }
+        ChecklistReminderReceiver.schedule(getContext(), at, bounded(call.getString("title", "Evening check-in")), bounded(call.getString("body", "")));
+        call.resolve();
+    }
+    @PluginMethod public void cancelChecklistReminder(PluginCall call) {
+        ChecklistReminderReceiver.cancel(getContext());
+        call.resolve();
+    }
     private static String bounded(String value) {
         return value == null ? "" : value.substring(0, Math.min(value.length(), 100));
     }

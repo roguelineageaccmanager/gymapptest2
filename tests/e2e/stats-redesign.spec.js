@@ -84,10 +84,10 @@ test('ranked bodygraph opens muscle and exercise history, with real ranks and ke
   await expect(page.locator('.strength-exercises')).toContainText('Your exercises');
   await page.screenshot({ path: test.info().outputPath('analytics.png'), animations: 'disabled', fullPage: true });
 });
-test('analytics shows the summary, records and no month comparison', async ({ page }) => {
+test('analytics shows the summary and weight, without comparisons or records', async ({ page }) => {
   await seed(page); await open(page); await tab(page, 'stats'); await page.locator('[data-stats-tab=analytics]').click();
   await expect(page.locator('#monthCard, #volumeCard, #e1rmCard')).toHaveCount(0);
-  await expect(page.locator('#recordsCard [data-record="Barbell Bench Press"]')).toContainText('80 kg × 8');
+  await expect(page.locator('#recordsCard')).toHaveCount(0);
   await expect(page.locator('[data-weight-average]')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

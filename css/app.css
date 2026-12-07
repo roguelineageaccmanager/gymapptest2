@@ -3563,11 +3563,6 @@ html:root #page-today .ready-start { background: var(--selected-bg, var(--accent
 #page-today .up-row.rest .up-name small { color: var(--dim); }
 
 /* Cleanup (Dec 2026): Today checklist, session back arrow, routine drag grip, Stats summary card. */
-.today-checklist { padding: 6px 14px 10px; }
-.today-checklist-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 4px 0; background: none; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.today-checklist-head b { flex: 1; font-size: 15px; }
-.today-checklist-head small { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
-.today-checklist-head .chev { display: inline-flex; color: var(--muted); }
 html:root .session-heading #sessionBack { order: -1; flex: none; margin-left: -10px; width: 40px; height: 40px; }
 .routine-item { display: flex; align-items: stretch; gap: 4px; }
 .routine-item > .routine { flex: 1; min-width: 0; }
@@ -3580,8 +3575,6 @@ html:root :is(#page-stats, [data-slide-page="page-stats"]) .tiles { padding: 6px
 .record-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
 
 /* Today checklist uses the Meals checklist look; deload sits on its own card. */
-html:root .today-checklist { padding: 6px 12px 12px; }
-html:root .today-checklist .check-list { margin: 4px 0 0; }
 html:root #page-plan .plan-deload { margin: 0 0 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
 html:root .routine-item { position: relative; gap: 0; }
 html:root .routine-item > .routine-drag { position: absolute; left: 4px; top: 0; bottom: 0; z-index: 2; width: 32px; height: auto; min-height: 0; margin: 0; display: flex; align-items: center; justify-content: center; background: none; border: 0; box-shadow: none; }
@@ -3596,3 +3589,14 @@ html:root .routine-settings .routine-toggle b { display: block; font-size: 15px;
 html:root .routine-settings .routine-toggle small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
 html:root .routine-settings .routine-step { min-height: 44px; padding: 4px 0; border-top: 1px solid var(--line); background: none; }
 html:root .routine-settings .routine-step-value { font-weight: 700; color: var(--text); }
+
+/* Meals spacing (Dec 2026): one even gap between cards, centered meal headers, softer strike-through. */
+html:root #diet-panel .diet-day { display: grid; gap: 12px; }
+html:root #diet-panel .diet-day > * { margin-top: 0; margin-bottom: 0; }
+html:root #diet-panel .meal-card { padding: 14px 16px; }
+html:root #diet-panel .meal-card > .card-head { margin: 0; min-height: 48px; align-items: center; }
+html:root #diet-panel .meal-card > .card-head + * { margin-top: 10px; }
+html:root .meal-title { align-content: center; }
+html:root .meal-check-row input:checked + span { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1.5px; text-decoration-color: color-mix(in srgb, var(--muted) 80%, transparent); }
+html:root .check-list .meal-check-row:has(input:checked) { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+html:root .water-log .card-head small { align-self: center; }
