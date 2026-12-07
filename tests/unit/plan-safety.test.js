@@ -66,3 +66,11 @@ it('respects catalogue muscle groups before broad name guesses', () => {
   expect(movement('Reverse Cable Bicep Curls').muscle).toBe('forearms');
   expect(movement('Meow Curls').muscle).toBe('forearms');
 });
+
+it('a renamed exercise is not a loss for the sync check, but the upload proof still names it', () => {
+  const before = { workouts: { Lower: [{ name: 'Romanian Deadlift' }, { name: 'Lying Hamstring' }] } };
+  const after = { workouts: { Lower: [{ name: 'Romanian Deadlift' }, { name: 'Lying Leg Curl' }] } };
+  expect(planLosses(before, after, { ignoreRenames: true }).exercises).toEqual({});
+  expect(planLosses(before, after).exercises).toEqual({ Lower: ['Lying Hamstring'] });
+  expect(planLosses(before, { workouts: { Lower: [{ name: 'Romanian Deadlift' }] } }, { ignoreRenames: true }).exercises).toEqual({ Lower: ['Lying Hamstring'] });
+});
