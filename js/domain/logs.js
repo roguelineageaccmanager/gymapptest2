@@ -3,7 +3,7 @@ import { attachmentFor, gripFor } from './attachments.js';
 import { looksUnilateral } from './catalog.js';
 import { rankModelEntry } from './rank-models.js';
 import { isSecondsTarget } from './measurement.js';
-import { sameExercise, exerciseName, exerciseId } from './exercises.js';
+import { sameExercise, exerciseName, exerciseId, storedExerciseName } from './exercises.js';
 // Workout history: { "YYYY-MM-DD": [ { day, exercises: [{ name, target, sets: [{ w, r, done }] }], time, duration } ] }
 // Pure functions, no DOM or storage.
 import { mondayIndex, addDays, ymd, parseYmd } from '../core/dates.js';
@@ -114,6 +114,7 @@ function countProgress(exercise){
 }
 
 function cleanExercise(e) {
+  e = { ...e, name: storedExerciseName(e.name) };
   const sideRows = usesSideRows(e);
   // Empty side slots have meaning. Compacting them pairs different rounds together.
   const cleanRows = rows => Array.from(rows, row => cleanSet(row) || (sideRows ? {w:'',r:'',done:false} : null)).filter(Boolean);

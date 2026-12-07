@@ -13,7 +13,7 @@ describe('sanitizeExercise', () => {
     expect(sanitizeExercise({ name: 'Meow Curls', cat: 'biceps', sets: 2, rest: 60 })).toMatchObject({ cat: 'forearms', sets: 2, rest: 60 });
   });
   it('clamps and defaults fields from untrusted data', () => {
-    expect(sanitizeExercise({ name: '  Bench ', sets: 100000000, rest: 'x' })).toEqual({ name: 'Bench', cat: 'other', sets: 40, target: '8–12', rest: 90, note: '' });
+    expect(sanitizeExercise({ name: '  Bench ', sets: 100000000, rest: 'x' })).toEqual({ name: 'Bench', cat: 'other', sets: 40, target: '8–12', rest: 180, note: '' });
     expect(sanitizeExercise(null)).toBeNull();
     expect(sanitizeExercise({ name: 42 })).toBeNull();
     expect(sanitizeExercise({ name: 'Leg Press' }).rest).toBe(180);
@@ -151,7 +151,7 @@ describe('mergePlans (three-way, per routine and day)', () => {
 
   it('sanitizes routines coming from the cloud', () => {
     const m = mergePlans({ workouts: { Bad: [null, { name: 'ok', sets: 1e9 }] } }, {}, null);
-    expect(m.workouts.Bad).toEqual([{ name: 'ok', cat: 'other', sets: 40, target: '8–12', rest: 90, note: '' }]);
+    expect(m.workouts.Bad).toEqual([{ name: 'ok', cat: 'other', sets: 40, target: '8–12', rest: 180, note: '' }]);
   });
 
   it('compares JSON regardless of key order', () => {

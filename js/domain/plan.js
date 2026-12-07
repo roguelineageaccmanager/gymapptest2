@@ -3,6 +3,7 @@ import { attachmentFor, gripFor } from './attachments.js';
 import { addDays, isYmd, mondayIndex, parseYmd, ymd } from '../core/dates.js';
 import { cut } from '../core/text.js';
 import { UNILATERAL_PATTERN } from './catalog.js';
+import { storedExerciseName } from './exercises.js';
 
 export const MAX_SETS = 20;
 
@@ -20,7 +21,7 @@ export const REST_DEFAULTS = {
   'Leg Press': 180, 'Seated Leg Curl': 120, 'Leg Extensions': 120,
   'Hip Abduction Machine': 75, 'Hip Adduction Machine': 75, 'Standing Calf Raises': 60,
 };
-export const DEFAULT_REST = 90;
+export const DEFAULT_REST = 180;
 export const DEFAULT_TARGET = '8–12';
 export const DEFAULT_SETS = 2; // per side for one-sided moves
 
@@ -85,7 +86,7 @@ export const isSafeImage = (v) => typeof v === 'string' && v.length < 2000000 &&
  */
 export function sanitizeExercise(e) {
   if (!e || typeof e !== 'object') return null;
-  const name = text(e.name, 80);
+  const name = storedExerciseName(text(e.name, 80));
   if (!name) return null;
   const out = {
     name,

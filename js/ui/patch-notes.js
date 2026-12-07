@@ -5,11 +5,27 @@ import { openSheet } from './sheet.js';
 export function showPatchNotes() {
   return openSheet({ title: 'Patch notes', className: 'patch-notes-sheet', body: html`
     <section class="release-notes"><h3>v${APP_VERSION}</h3><ul>
+      <li>Warm-up sets line up with your working sets: same columns for the weight, reps and check. Everything in a warm-up row sits on one line, and “Skip warm-up” sits next to the exercise note.</li>
+      <li>Change setup is on every exercise that has other setups: pick another version (like Smith or chest press JM Press), the attachment, the grip, or one or both arms. A swap replaces the exercise; sets you already ticked stay.</li>
+      <li>A swap made in a routine now also replaces the exercise in a workout you had already opened.</li>
+      <li>New exercises rest 3:00 by default.</li>
+      <li>The exercise header is tidier: rest time next to the muscle, then setup and target on one line.</li>
+      <li>Friends’ calendars show the rank they had on each workout day, like your own calendar (once they have this version).</li>
+      <li>Your own profile shows your workout calendar too, like other people see it.</li>
+      <li>Meals: a past day keeps the goal it had, so changing your goal (like for a bulk) does not change how earlier days compare.</li>
+      <li>Messages stay on screen: long ones (like moving or removing an exercise with a long name) show two lines and lead with what changed, and older messages no longer slide off the edge.</li>
+      <li>Long exercise names scroll without the big scrollbar.</li>
+      <li>JM Press has two versions to pick: Smith machine and chest press machine.</li>
+      <li>Friends shows a small dot for requests, like Plan, with a cleaner icon.</li>
+      <li>“Lying Hamstring” in routines and workouts is now Lying Leg Curl, so it has a rank. The partner stretch that had that name is now called Lying Hamstring Stretch. This rename no longer stops your plan from syncing.</li>
+      <li>Jumping between tabs slides past every tab in between, and the slide is smoother. While signed in, syncing no longer cuts the slide off.</li>
+      <li>Calendar days are all the same size, also next to days with a rank and workout time.</li>
+    </ul></section><details class="release-notes"><summary>v5.1.1</summary><ul>
       <li>Update in the app again: tap Update and Android asks to install. No trip to GitHub. (Once more from GitHub for this version, then it’s automatic.)</li>
       <li>Meals show on every profile, your own included. Someone’s meals appear once they log food in an up-to-date app.</li>
       <li>More cable fly versions: seated, decline bench, and one-arm low-to-high and high-to-low.</li>
       <li>Single-Arm Bayesian Cable Curl added. Search also finds Smith Incline Chest Press, Plate-Loaded Dip Machine, Chest Press JM Press, Recline Curl and Side-Lying Rotations.</li>
-    </ul></section><details class="release-notes"><summary>v5.1.0</summary><ul>
+    </ul></details><details class="release-notes"><summary>v5.1.0</summary><ul>
       <li>Profiles are public: tap anyone on the leaderboard to see their stats, plan and meals, and add them as a friend. Turn off Public profile in Settings to keep yours to friends.</li>
       <li>Gym dates: plan a day and time with the new picker. Each date shows who’s going, who said maybe and who can’t.</li>
       <li>Notifications, on by default: new versions of the app, and when friends plan to train.</li>

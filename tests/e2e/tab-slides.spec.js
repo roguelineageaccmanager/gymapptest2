@@ -157,7 +157,7 @@ test('distant main tabs slide straight to the chosen page', async ({page}) => {
   expect(navBox.y + navBox.height).toBeLessThan(height);
   await tab(page, 'plan');
   await expect(page.locator('.tab-slide-stage')).toHaveCount(0);
-  // A distant tab slides straight in: only the page being left moves out, nothing in between.
+  // A distant tab slides past every tab in between, so the jump shows where it went.
   const motion = await page.evaluate(() => {
     const navigate = name => document.querySelector(`.nav-btn[data-page="${name}"]`).click();
     navigate('crew');
@@ -172,8 +172,8 @@ test('distant main tabs slide straight to the chosen page', async ({page}) => {
     return {pageNames, moving, active, opacity, inert, reverse};
   });
   expect(motion).toEqual({
-    pageNames: ['page-plan'], moving: true,
-    active: 'page-crew', opacity: '1', inert: true, reverse: ['page-crew'],
+    pageNames: ['page-plan', 'page-stats', 'page-diet'], moving: true,
+    active: 'page-crew', opacity: '1', inert: true, reverse: ['page-crew', 'page-diet', 'page-stats'],
   });
   await expect(page.locator('.tab-slide-stage')).toHaveCount(0);
   await page.emulateMedia({reducedMotion:'reduce'});

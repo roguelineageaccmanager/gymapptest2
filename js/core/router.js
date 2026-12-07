@@ -165,9 +165,16 @@ function slidePanels({ departed, destination, direction, duration, outgoingTop, 
   tiles.forEach(({ content }, index) => {
     if (offsets[index]) content.style.transform = `translateY(${offsets[index]}px)`;
   });
-  const timing = { duration, easing: motionCurve };
+  // Past several tabs: ease in as well as out, so the tabs in between can be seen.
+  const timing = { duration, easing: departed.length > 1 ? 'cubic-bezier(.55,0,.25,1)' : motionCurve };
   const incoming = playMotion(destination, [translation(distance + offsetX), translation(0)], timing);
   const outgoing = playMotion(strip, [translation(offsetX), translation(-distance)], { ...timing, fill: 'forwards' });
+  // Tab copies take a phone a moment to draw: hold the first frame until they are
+  // painted, so the slide does not jump ahead and skip the tabs in between.
+  if (!section && departed.length > 1) {
+    incoming.pause(); outgoing.pause();
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (stage.isConnected) { incoming.play(); outgoing.play(); } }));
+  }
   const scrollY = window.scrollY;
   const settle = () => { if (stage.isConnected) cancelSlide(); };
   const onScroll = () => { if (window.scrollY !== scrollY) settle(); };
@@ -215,7 +222,7 @@ export function switchSectionTab(next, update, panelId, renderIntermediate) {
       departed.push({ panel: renderIntermediate(tabs[index]) });
     }
   }
-  const duration = sectionSwipe ? 230 : 245 + 60 * Math.max(0, departed.length - 1);
+  const duration = sectionSwipe ? 230 : 245 + 70 * Math.max(0, departed.length - 1);
   const destination = document.getElementById(panelId);
   if (!outgoing || !destination) return;
   // Keep form IDs on the live panel and retain SVG IDs that have no live match.
@@ -259,8 +266,15 @@ export function go(name, { fromBack = false, fromSwipe = false } = {}) {
   if (changed) {
     const direction = Math.sign(distance);
     if (slide) {
-      // Straight to the chosen tab, like one swipe; the tabs in between are skipped.
-      slidePanels({ departed: [{ panel: leaving, live: true }], destination: document.getElementById('page-' + name), direction, duration: 260, outgoingTop });
+      // The slide passes every tab in between (copies of how they last looked), so a jump
+      // from Today to Friends shows Plan, Stats and Meals going by (owner's request, 7 Dec 2026).
+      const departed = [{ panel: leaving, live: true }];
+      for (let index = fromIndex + direction; index !== toIndex; index += direction) {
+        const page = document.getElementById('page-' + TABS[index]);
+        if (page && !page.childElementCount) pages[TABS[index]]?.render?.(); // never opened yet
+        if (page?.childElementCount) departed.push({ panel: page.cloneNode(true) });
+      }
+      slidePanels({ departed, destination: document.getElementById('page-' + name), direction, duration: 280 + 170 * (departed.length - 1), outgoingTop });
     } else if (fromIndex < 0 || toIndex < 0) animateViewArrival(document.getElementById('page-' + name), toIndex < 0 ? 1 : -1);
   }
   if (focusWasInPage) {
@@ -284,7 +298,16 @@ export function refresh(name) {
 export function initNav() {
   document.querySelectorAll('.nav-btn').forEach((b) => b.addEventListener('click', () => go(b.dataset.page)));
   const settleMotion = () => { cancelSlide(); cancelArrival(); };
-  for (const event of ['resize', 'blur', 'gym:account']) window.addEventListener(event, settleMotion);
+  for (const event of ['resize', 'blur']) window.addEventListener(event, settleMotion);
+  // Only a different account stops a slide: sync status updates (sent on every
+  // sync while signed in) used to cut the tab slide off after its first frame.
+  let accountId = null;
+  window.addEventListener('gym:account', () => {
+    import('../cloud/sync.js').then(({ account }) => {
+      const id = account.user?.id || null;
+      if (id !== accountId) { accountId = id; settleMotion(); }
+    }).catch(() => {});
+  });
   window.addEventListener('pointerdown', cancelArrival, { capture: true, passive: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden) settleMotion(); });
   setupSwipe();

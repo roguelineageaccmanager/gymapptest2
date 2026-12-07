@@ -1264,7 +1264,7 @@ test('an exercise can be dragged by its grip to a new place', async ({ page }) =
   await page.mouse.move(g.x + g.width / 2, t.y + 5, { steps: 4 });
   await page.mouse.up();
   expect(await page.locator('[data-ex]').evaluateAll((els) => els.map((e) => e.dataset.ex))).toEqual(['Plank', 'Pull-up', 'Dips']);
-  await expect(page.locator('#toast')).toContainText('Plank moved to position 1');
+  await expect(page.locator('#toast')).toContainText('Moved to position 1: Plank');
   await expect(page.locator('[data-ex="Plank"] [data-drag]')).toBeVisible();
   await page.locator('#toast .toast-action').click();
   expect(await page.locator('[data-ex]').evaluateAll(els => els.map(el => el.dataset.ex))).toEqual(['Pull-up', 'Dips', 'Plank']);
@@ -1310,7 +1310,7 @@ test('late Crew answers wait behind an Undo the user got meanwhile', async ({ br
   await answer;
   await pa.waitForTimeout(300);
   await expect(pa.locator('#toast .toast-action')).toBeFocused();
-  await expect(pa.locator('#toast')).toContainText('Dips removed');
+  await expect(pa.locator('#toast')).toContainText('Removed Dips');
   expect(errors.flat()).toEqual([]);
 });
 
@@ -1329,7 +1329,7 @@ test('a background sync keeps the newer Undo focused', async ({ page }) => {
   await expect.poll(() => inFlight, { timeout: 20000 }).toBe(0);
   await page.waitForTimeout(500);
   await expect(page.locator('#toast .toast-action')).toBeFocused();
-  await expect(page.locator('#toast')).toContainText('Dips removed');
+  await expect(page.locator('#toast')).toContainText('Removed Dips');
 });
 
 test('a late answer is shown at once when nothing newer came in between', async ({ page }) => {
@@ -1418,7 +1418,7 @@ test('an Undo toast is hidden under a dialog and comes back after it, and a tap 
   await page.evaluate(async () => { const { toast } = await import('/js/core/dom.js'); toast('Request sent to @b.'); toast('Request sent to @c.'); });
   await sheetAction(page, 'Cancel');
   await expect(page.locator('#toast .toast-action')).toBeVisible();
-  expect(seen).toContain('Plank removed. Undo'); // read again when it came back
+  expect(seen).toContain('Removed Plank. Undo'); // read again when it came back
   await page.locator('#toast .toast-action').click();
   await expect(page.locator('[data-ex="Plank"]')).toHaveCount(1);
   await expect.poll(() => seen.includes('Request sent to @b.') && seen.includes('Request sent to @c.'), { timeout: 15000 }).toBe(true);
