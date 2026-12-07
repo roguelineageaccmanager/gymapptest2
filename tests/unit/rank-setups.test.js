@@ -1,6 +1,6 @@
 import {it,expect} from 'vitest';
 import {rankSet,strengthStats,movement,rankSetupKey} from '../../js/domain/ranks.js';
-import {sharedRankSnapshot,sharedRankStats} from '../../js/domain/shared-ranks.js';
+import {sharedRankSnapshot,sharedRankStats,sharedRankDays} from '../../js/domain/shared-ranks.js';
 import {bodyRegions} from '../../js/domain/body-regions.js';
 import {sanitizeLogs} from '../../js/domain/logs.js';
 const weights=[{date:'2026-01-01',weight:80}];
@@ -235,4 +235,13 @@ it('recalculates old backup sessions from their saved sets using current LP', ()
   expect(result.history).toEqual([{date,w:score}]);
   expect(result.exercises[0].rank.score).toBe(score);
   expect(backup[0].exercises[0].score).toBe(999);
+});
+
+it('shares the overall rank of each trained day for friends' calendars',()=>{
+ const stats=strengthStats({'2026-01-02':[{exercises:[exercise('cuff',10)]}],'2026-01-05':[{exercises:[exercise('cuff',20)]}]},weights);
+ const days=sharedRankDays(sharedRankSnapshot(stats));
+ expect([...days.keys()]).toEqual(['2026-01-02','2026-01-05']);
+ expect(days.get('2026-01-05')).toBe(stats.history.at(-1).w);
+ expect(sharedRankDays({version:1,exercises:[],days:{'bad':5,'2026-01-01':5000}}).size).toBe(0);
+ expect(sharedRankDays(null).size).toBe(0);
 });
