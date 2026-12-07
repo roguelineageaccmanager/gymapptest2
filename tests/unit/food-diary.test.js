@@ -52,3 +52,14 @@ it('keeps label columns separate when OCR misses a cell',()=>{
 it('ignores a damaged reference-intake footnote and protein marketing text',()=>{
   expect(parseLabel('al : io (8400 KJ 2000 kcal\nProteinreich 22 g\n| | Fat/ Lipides 0 g',0)).toEqual({fat:0});
 });
+
+it('keeps the goal a past day had after the goal changes', async () => {
+  const { goalsOn, recordGoalChange } = await import('../../js/domain/food-diary.js');
+  const history = recordGoalChange({}, { kcal: 2500 }, { kcal: 3900 }, '2026-12-07');
+  expect(goalsOn(history, { kcal: 3900 }, '2026-12-06', '2026-12-07')).toEqual({ kcal: 2500 });
+  expect(goalsOn(history, { kcal: 3900 }, '2026-12-07', '2026-12-07')).toEqual({ kcal: 3900 });
+  const later = recordGoalChange(history, { kcal: 3900 }, { kcal: 3000 }, '2026-12-20');
+  expect(goalsOn(later, { kcal: 3000 }, '2026-12-10', '2026-12-21')).toEqual({ kcal: 3900 });
+  expect(goalsOn(later, { kcal: 3000 }, '2026-01-01', '2026-12-21')).toEqual({ kcal: 2500 });
+  expect(goalsOn(null, { kcal: 3000 }, '2026-01-01', '2026-12-21')).toEqual({ kcal: 3000 });
+});
