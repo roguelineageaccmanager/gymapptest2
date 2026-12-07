@@ -4,7 +4,7 @@ import { $, html, render, on, busyAttr } from '../core/dom.js';
 import { ymd, fmtLong, fmtShort, mondayIndex, addDays, startOfWeek, DOW, MONTHS, fmtClock } from '../core/dates.js';
 import { go, refresh } from '../core/router.js';
 import { state, restImage } from '../state.js';
-import { workoutSummary, workoutBadge, scheduleOn, displaySets, estimateMinutes } from '../domain/plan.js';
+import { workoutSummary, workoutBadge, scheduleOn, displaySets, estimateMinutes, deloadWorkout } from '../domain/plan.js';
 import { exerciseDisplayName } from '../domain/exercises.js';
 import { openSession, getActive } from './session.js';
 import { pickWorkout, openDay, rankOn } from './calendar.js';
@@ -84,13 +84,14 @@ function hero() {
       <div class="rest-footer"><h2>Rest day</h2>
       <div class="btn-row"><button type="button" class="btn train-anyway" aria-haspopup="dialog" data-log-any>Train anyway</button></div></div></section>`;
   }
-  const list = state.workouts[name] || [];
+  const deload = !!state.settings.deloadWeek;
+  const list = deload ? deloadWorkout(state.workouts[name]) : state.workouts[name] || [];
   const sets = list.reduce((n, e) => n + displaySets(e), 0), minutes = estimateMinutes(list);
   const last = lastDone(name, today);
   const facts = [list.length + (list.length === 1 ? ' exercise' : ' exercises'), sets + (sets === 1 ? ' set' : ' sets'), Number.isFinite(minutes) ? '≈ ' + minutes + ' min' : '', last ? 'last ' + fmtShort(last) : 'first time'].filter(Boolean);
   const shown = list; // three rows show; the rest scroll inside the list
   return html`<section class="card hero-card workout-ready" data-key="hero">
-    <div class="ready-head"><p class="eyebrow">Today’s workout</p><h2 class="hero-title">${name}</h2>
+    <div class="ready-head"><p class="eyebrow">${deload ? 'Today’s workout · Deload week' : 'Today’s workout'}</p><h2 class="hero-title">${name}</h2>
       <p class="ready-facts">${facts.join(' · ')}</p></div>
     ${shown.length ? html`<ol class="ready-list${shown.length > 3 ? ' scrolls' : ''}"${shown.length > 3 ? html` tabindex="0" aria-label="${shown.length} exercises, scroll for more"` : ''}>${shown.map(e => html`<li><span>${exerciseDisplayName(e.name)}</span><small>${displaySets(e)} × ${e.target || '—'}</small></li>`)}</ol>` : ''}
     <button type="button" class="btn btn-primary btn-block" data-start="${name}" data-key="hero-action" id="startToday"${busyAttr(!list.length)}>View workout ${icons.chevron}</button></section>`;

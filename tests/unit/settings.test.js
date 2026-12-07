@@ -21,6 +21,11 @@ describe('account preferences', () => {
     const b = editPreferences({}, { restVibration: false }, 20);
     expect(mergePreferences(a, b).values).toEqual({ restSound: 'silent', restVibration: false });
   });
+  it('keeps the deload week switch as a boolean account preference', () => {
+    expect(cleanSettings({ deloadWeek: true })).toEqual({ deloadWeek: true });
+    expect(cleanSettings({ deloadWeek: 'on' })).toEqual({});
+    expect(mergePreferences(editPreferences({}, { deloadWeek: true }, 10), editPreferences({}, { restTimers: false }, 20)).values).toEqual({ deloadWeek: true, restTimers: false });
+  });
   it('keeps rest timers as an independent boolean account preference', () => {
     expect(cleanSettings({ restTimers: false })).toEqual({ restTimers: false });
     expect(cleanSettings({ restTimers: 'false' })).toEqual({});

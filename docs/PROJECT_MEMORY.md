@@ -1262,3 +1262,13 @@ Requested by the owner; build after the usage limit resets. Don't run the full C
 - 5.1.0 release checks: keep the manual food draft when Open Food Facts has no product, keep the update pill above the header controls, and check the four Friends tabs at mobile widths. The first-exercise scroll test now taps the measured row directly because Playwright's locator tap could scroll it a second time before dispatching the touch.
 
 - 5.1.1 (7 Dec 2026): the in-app APK updater is back for the GitHub build only (tools/android/ApkUpdaterPlugin.java, REQUEST_INSTALL_PACKAGES, registered by tools/build-apk.sh when ANDROID_DISTRIBUTION=github). Play builds never get it and still link to Google Play. Owner wants one-tap updates. Own profile shows a Meals tab from the local diary.
+
+## Plan ideas (branch ideas-plan, 2026-12-07)
+- Plan tab shows a pulsing "!" (`.attn-pop.attn-pulse.nav-attn`, js/ui/plan-attention.js) instead of the dot, from start-up (painted on the first gym:account event); the tab gets an aria-label with the count.
+- Weekday rows show "N exercises · M sets" in a `<small>` (the `<b>` still holds only the routine name; e2e relies on it).
+- Weekly sets per muscle card (`weeklyMuscleSets` in js/domain/plan.js, body-region labels, per side for one-sided moves) lists groups at 0 sets.
+- My workouts: up/down buttons (`data-move-workout`, `moveWorkout`); key order is this phone's and mergePlans keeps it.
+- Duplicate workout: copy icon in the editor header (`data-duplicate`, default name from `copyName`).
+- Exercise fields `progressKg` (0–20, 0 = off) and `supersetNext` (boolean, false = off) survive sanitizeExercise and mergePlans' older-client preservation; plan-safety only compares names. Shared routines (server whitelist) do not carry them yet: needs a migration, skipped.
+- Progression hint: `progressionHint(exercise, comparableRows(...))`; shown in the row summary ("next X kg") and in the exercise editor.
+- Deload week: `settings.deloadWeek` (account preference); Today hero and new sessions use `deloadWorkout` (~60% of sets, min 1), saved routines unchanged.
