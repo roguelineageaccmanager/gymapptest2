@@ -34,7 +34,8 @@ test('streak badges count rest days, open details on every tab and return focus'
 
 test('compact years persist, count only gym dates and retain accessible date/history actions', async ({ page }) => {
   await open(page); await page.locator('.page.active [data-open-settings]').click();
-  await page.locator('[data-customize="calendar"]').click();
+  await page.locator('[data-customize="appearance"]').click();
+  await page.locator('[data-customize-tab="calendar"]').click();
   await page.locator('[data-calendar-view=years]').click();
   await page.goBack(); await page.goBack(); await tab(page, 'calendar');
   await expect(page.locator('.activity-year')).toHaveCount(3);
@@ -52,7 +53,8 @@ test('compact years persist, count only gym dates and retain accessible date/his
   await page.reload(); await page.locator('#loadingScreen').waitFor({ state: 'detached' }); await tab(page, 'calendar');
   await expect(page.locator('.activity-year')).toHaveCount(3);
   await page.locator('.page.active [data-open-settings]').click();
-  await page.locator('[data-customize="calendar"]').click();
+  await page.locator('[data-customize="appearance"]').click();
+  await page.locator('[data-customize-tab="calendar"]').click();
   await expect(page.locator('[data-calendar-view=years]')).toHaveAttribute('aria-checked', 'true');
   await page.locator('[data-calendar-view=months]').click(); await page.goBack(); await page.goBack();
   await expect(page.locator('.activity-year')).toHaveCount(0); await expect(page.locator('.cal-month').first()).toBeVisible();
@@ -75,7 +77,8 @@ test('yearly keyboard movement follows day rows and week columns and preserves i
 
 test('a bypass protects the streak without painting a gym attendance square', async ({ page }) => {
   await open(page); await page.locator('.page.active [data-open-settings]').click();
-  await page.locator('[data-customize="calendar"]').click();
+  await page.locator('[data-customize="appearance"]').click();
+  await page.locator('[data-customize-tab="calendar"]').click();
   await page.locator('[data-calendar-view=years]').click();
   await page.goBack(); await page.goBack(); await tab(page, 'calendar');
   await page.locator('[data-calendar-date="2026"]').click();
@@ -144,7 +147,8 @@ test('long histories load older years in batches and keep the new year reachable
 test('the compact date chooser keeps its input and Open day action above a keyboard-sized viewport', async ({ page }) => {
   await open(page);
   await page.locator('.page.active [data-open-settings]').click();
-  await page.locator('[data-customize="calendar"]').click();
+  await page.locator('[data-customize="appearance"]').click();
+  await page.locator('[data-customize-tab="calendar"]').click();
   await page.locator('[data-calendar-view=years]').click();
   await page.goBack(); await page.goBack(); await tab(page, 'calendar');
   await page.locator('[data-calendar-date="2026"]').tap();

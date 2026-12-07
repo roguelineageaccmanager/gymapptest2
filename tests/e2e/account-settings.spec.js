@@ -5,11 +5,13 @@ test('compact calendar preferences follow the account across phones without repl
   const user = await makeUser(uniqueName('calprefs'));
   const first = await (await newPhone(browser)).newPage(), second = await (await newPhone(browser)).newPage();
   await open(first); await signIn(first, user);
-  await first.locator('[data-customize="calendar"]').click();
+  await first.locator('[data-customize="appearance"]').click();
+  await first.locator('[data-customize-tab="calendar"]').click();
   await first.locator('[data-calendar-view=years]').click();
   await expect.poll(async () => (await user.client.auth.getUser()).data.user.user_metadata.tracker_preferences?.values.calendarView).toBe('years');
   await open(second); await signIn(second, user);
-  await second.locator('[data-customize="calendar"]').click();
+  await second.locator('[data-customize="appearance"]').click();
+  await second.locator('[data-customize-tab="calendar"]').click();
   await expect(second.locator('[data-calendar-view=years]')).toHaveAttribute('aria-checked', 'true');
   await second.locator('[data-calendar-view=months]').click();
   await expect.poll(async () => (await user.client.auth.getUser()).data.user.user_metadata.tracker_preferences?.values.calendarView).toBe('months');
@@ -23,10 +25,12 @@ test('appearance follows an account across phones, including offline changes and
   const secondContext = await newPhone(browser), second = await secondContext.newPage();
   await open(first); await signIn(first, user);
   await first.locator('[data-customize="appearance"]').click();
+  await first.locator('[data-customize-tab="colors"]').click();
   await first.locator('[data-button-color]').evaluate(el => { el.value = '#345678'; el.dispatchEvent(new Event('change', { bubbles: true })); });
   await expect.poll(async () => (await user.client.auth.getUser()).data.user.user_metadata.tracker_preferences?.values.buttonColor).toBe('#345678');
   await open(second); await signIn(second, user);
   await second.locator('[data-customize="appearance"]').click();
+  await second.locator('[data-customize-tab="colors"]').click();
   await expect(second.locator('[data-button-color]')).toHaveValue('#345678');
   await secondContext.setOffline(true);
   await second.locator('[data-streak-color]').evaluate(el => { el.value = '#884466'; el.dispatchEvent(new Event('change', { bubbles: true })); });

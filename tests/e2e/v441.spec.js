@@ -247,9 +247,10 @@ test('glass surfaces can be enabled and disabled independently of the bottom bar
   }));
   await open(page);
   await page.locator('#page-today [data-open-settings]').click();
-  await page.getByRole('button', {name: 'Customize appearance'}).click();
+  await page.locator('[data-customize="appearance"]').click();
   // The sections sit straight on the page now, so the preview card shows the surface style.
   const card = page.locator('[data-key="appearance"] .appearance-preview').first();
+  await page.locator('[data-customize-tab="background"]').click();
   const toggle = page.locator('[data-key="appearance"]').getByRole('checkbox', { name: 'Glass surfaces' });
   await expect(toggle).not.toBeChecked();
   const solid = await card.evaluate(el => getComputedStyle(el).backgroundColor);
@@ -259,10 +260,11 @@ test('glass surfaces can be enabled and disabled independently of the bottom bar
   await page.reload();
   await page.locator('#loadingScreen').waitFor({ state: 'detached' });
   await page.locator('#page-today [data-open-settings]').click();
-  await page.getByRole('button', {name: 'Customize appearance'}).click();
+  await page.locator('[data-customize="appearance"]').click();
   await expect(toggle).toBeChecked();
   await toggle.uncheck();
   await expect(page.locator('html')).not.toHaveAttribute('data-glass-surfaces', '');
+  await page.locator('[data-customize-tab="background"]').click();
   const clear = page.locator('[data-key="appearance"]').getByRole('checkbox', { name: 'Clear interface backgrounds' });
   await expect(clear).toBeChecked();
   await expect(card).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -307,7 +309,8 @@ test('workout header stays in place with glass surfaces enabled', async ({ page 
   const todayHeader = page.locator('#page-today .top');
   await expect(todayHeader).toHaveCSS('background-image', 'none');
   await page.locator('#page-today [data-open-settings]').click();
-  await page.getByRole('button', {name: 'Customize appearance'}).click();
+  await page.locator('[data-customize="appearance"]').click();
+  await page.locator('[data-customize-tab="background"]').click();
   await page.getByRole('checkbox', { name: 'Glass surfaces' }).check();
   await expect(page.locator('#page-settings .editor-top')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   expect(await page.locator('#page-settings .editor-top').evaluate(el => getComputedStyle(el, '::before').backdropFilter)).toBe('none');

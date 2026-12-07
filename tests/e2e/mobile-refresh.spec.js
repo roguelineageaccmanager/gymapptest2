@@ -404,6 +404,7 @@ test('Gym Tracker uses neutral buttons and saves the update section color and la
     return version.right < button.left && Math.abs(version.y + version.height / 2 - button.y - button.height / 2) < 2;
   })).toBe(true);
   await page.locator('[data-customize="appearance"]').click();
+  await page.locator('[data-customize-tab="colors"]').click();
   await page.locator('[data-color-group="Buttons and fields"] > summary').click();
   for (const [selector, color] of [['[data-button-color]', '#000000'], ['[data-update-color]', '#223344']]) {
     await page.locator(selector).evaluate((el, value) => { el.value = value; el.dispatchEvent(new Event('change', { bubbles: true })); }, color);
@@ -685,6 +686,7 @@ test('compact controls and custom button text persist without a dedicated Train 
   await page.locator('.page.active [data-open-settings]').click();
   await page.locator('[data-customize="appearance"]').click();
   await expect(page.locator('[data-train-color]')).toHaveCount(0);
+  await page.locator('[data-customize-tab="colors"]').click();
   await page.locator('[data-button-text-color]').evaluate(el => { el.value = '#ff88cc'; el.dispatchEvent(new Event('change', { bubbles: true })); });
   await page.goBack();
   await expect(page.locator('[data-backup-file]')).toHaveCSS('color', 'rgb(255, 136, 204)');
@@ -744,7 +746,9 @@ test('streaks, workout icons and visible navigation use shared colors', async ({
   await createWorkout(page, 'Upper', ['Dips']);
   await page.locator('.page.active [data-open-settings]').click();
   await page.locator('[data-customize="appearance"]').click();
+  await page.locator('[data-customize-tab="background"]').click();
   await page.getByLabel('Clear Plan and leaderboard icon backgrounds').uncheck();
+  await page.locator('[data-customize-tab="colors"]').click();
   for (const [selector, color] of [['[data-button-color]', '#343456'], ['[data-selected-color]', '#6733aa']]) {
     await page.locator(selector).evaluate((el, value) => { el.value = value; el.dispatchEvent(new Event('change', { bubbles: true })); }, color);
   }
@@ -758,6 +762,7 @@ test('streaks, workout icons and visible navigation use shared colors', async ({
   }
   await page.locator('.page.active [data-open-settings]').click();
   await page.locator('[data-customize="appearance"]').click();
+  await page.locator('[data-customize-tab="colors"]').click();
   await page.locator('[data-streak-color]').evaluate(el => { el.value = '#aa6644'; el.dispatchEvent(new Event('change', { bubbles: true })); });
   await page.goBack();
   await page.goBack();
@@ -842,6 +847,7 @@ test('appearance preview shows live samples without saving unfinished picker cha
   await open(page);
   await page.locator('.page.active [data-open-settings]').click();
   await page.locator('[data-customize="appearance"]').click();
+  await page.locator('[data-customize-tab="colors"]').click();
   await page.locator('[data-color-group="Buttons and fields"] > summary').click();
   await page.locator('[data-color-group="Screen"] > summary').click();
   const preview = page.locator('.preview-screen');
@@ -862,6 +868,7 @@ test('appearance preview shows live samples without saving unfinished picker cha
   await page.locator('.page.active [data-open-settings]').click();
   await page.locator('[data-customize="appearance"]').click();
   await expect(preview.locator('.btn')).toHaveCSS('background-color', 'rgb(53, 70, 120)');
+  await page.locator('[data-customize-tab="colors"]').click();
   await page.locator('[data-reset-background]').click();
   await expect(preview.locator('.btn')).not.toHaveCSS('background-color', 'rgb(53, 70, 120)');
 });
@@ -883,6 +890,7 @@ test('preview covers each custom color and keeps its navigation separate from re
     await expect(page.locator(target)).toHaveCSS(property, 'rgb(136, 68, 102)');
     await preview.evaluate(el => el.removeAttribute('style'));
   }
+  await page.locator('[data-customize-tab="colors"]').click();
   await page.locator('[data-border-color]').evaluate(el => { el.value = '#884466'; el.dispatchEvent(new Event('input', {bubbles:true})); });
   await expect(preview).toHaveCSS('--glow-color', '#884466');
   await expect(page.locator('.nav-btn')).toHaveCount(5);
@@ -894,6 +902,7 @@ test('appearance preview scrolls with the grouped color controls', async ({ page
   await open(page);
   await page.locator('.page.active [data-open-settings]').click();
   await page.locator('[data-customize="appearance"]').click();
+  await page.locator('[data-customize-tab="colors"]').click();
   for (const group of await page.locator('.color-group > summary').all()) await group.click();
   await page.locator('[data-button-color]').scrollIntoViewIfNeeded();
   const sample = page.locator('.appearance-preview');
@@ -910,6 +919,7 @@ test('dedicated bottom navigation colors affect every real tab and persist', asy
   await open(page);
   await page.locator('.page.active [data-open-settings]').click();
   await page.locator('[data-customize="appearance"]').click();
+  await page.locator('[data-customize-tab="colors"]').click();
   for (const [selector, color] of [['[data-nav-color]', '#884466'], ['[data-nav-text-color]', '#ffffff']]) {
     await page.locator(selector).evaluate((el, value) => { el.value = value; el.dispatchEvent(new Event('change', { bubbles: true })); }, color);
   }
@@ -931,6 +941,7 @@ test('color groups start collapsed and keep the preview visible in Appearance', 
   await page.locator('[data-customize="appearance"]').click();
   await expect(page.locator('.color-group[open]')).toHaveCount(0);
   await expect(page.locator('.preview-slot')).toBeVisible();
+  await page.locator('[data-customize-tab="colors"]').click();
   const summary = page.locator('[data-color-group="Bottom navigation"] > summary');
   await summary.click();
   await expect(page.locator('.preview-slot')).toBeVisible();
@@ -968,7 +979,8 @@ test('today highlights a rest dash without drawing a circle around it', async ({
 test('week style can switch between circles and compact boxes and survives reload', async ({ page }) => {
   await open(page);
   await page.locator('.page.active [data-open-settings]').click();
-  await page.locator('[data-customize="calendar"]').click();
+  await page.locator('[data-customize="appearance"]').click();
+  await page.locator('[data-customize-tab="calendar"]').click();
   await page.getByRole('radio', { name: 'Boxes', exact: true }).click();
   await page.goBack();
   await page.goBack();
@@ -979,7 +991,8 @@ test('week style can switch between circles and compact boxes and survives reloa
   await page.reload();
   await expect(page.locator('.week-boxes')).toBeVisible();
   await page.locator('.page.active [data-open-settings]').click();
-  await page.locator('[data-customize="calendar"]').click();
+  await page.locator('[data-customize="appearance"]').click();
+  await page.locator('[data-customize-tab="calendar"]').click();
   await page.getByRole('radio', { name: 'Circles and dashes', exact: true }).click();
   await page.goBack();
   await page.goBack();
