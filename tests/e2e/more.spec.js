@@ -1418,7 +1418,7 @@ test('an Undo toast is hidden under a dialog and comes back after it, and a tap 
   await page.evaluate(async () => { const { toast } = await import('/js/core/dom.js'); toast('Request sent to @b.'); toast('Request sent to @c.'); });
   await sheetAction(page, 'Cancel');
   await expect(page.locator('#toast .toast-action')).toBeVisible();
-  expect(seen).toContain('Plank removed. Undo'); // read again when it came back
+  expect(seen).toContain('Removed Plank. Undo'); // read again when it came back
   await page.locator('#toast .toast-action').click();
   await expect(page.locator('[data-ex="Plank"]')).toHaveCount(1);
   await expect.poll(() => seen.includes('Request sent to @b.') && seen.includes('Request sent to @c.'), { timeout: 15000 }).toBe(true);
