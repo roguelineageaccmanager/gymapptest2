@@ -942,14 +942,18 @@ test('color groups start collapsed and keep the preview visible in Appearance', 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('Today shows two weeks of upcoming days and still expands', async ({ page }) => {
+test('Today shows one compact week of upcoming days and still expands', async ({ page }) => {
   await open(page);
   await createWorkout(page, 'Push', ['Dips']);
   await tab(page, 'today');
-  await expect(page.locator('.up-row')).toHaveCount(14);
+  // Nothing is scheduled: the next seven rest days collapse into one row per calendar week.
+  expect(await page.locator('.up-row').count()).toBeLessThanOrEqual(2);
+  await expect(page.locator('.up-row.rest').first()).toContainText('Rest');
+  await expect(page.locator('#page-today [data-preview]')).toHaveCount(0);
   await expect(page.locator('#page-today .top')).toHaveCSS('border-top-width', '0px');
   await page.locator('[data-more]').click();
-  await expect(page.locator('.up-row')).toHaveCount(28);
+  expect(await page.locator('.up-row').count()).toBeLessThanOrEqual(3);
+  await expect(page.locator('.up-rest-group').first()).toContainText('days');
 });
 
 test('today highlights a rest dash without drawing a circle around it', async ({ page }) => {

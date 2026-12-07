@@ -243,7 +243,8 @@ export function openSession(day, date = ymd(), { key = null, fresh = false, auto
   else renderRest();
   if (addedFromPlan) saveDraft();
   $('sessionTitle').focus({ preventScroll: true });
-  if (autoStart && !s.started && !s.retro) start({ quiet: true });
+  // Today's one-tap Start already asked to start: skip the plain confirmation.
+  if (autoStart && !s.started && !s.retro) start({ quiet: true, confirmed: true });
   emit('gym:active-changed');
 }
 
@@ -672,7 +673,7 @@ function closeSession(fromBack) {
   returnFocus = null;
 }
 
-async function start({ quiet = false } = {}) {
+async function start({ quiet = false, confirmed = false } = {}) {
   if (!s || s.preview || s.started || starting) return false;
   const current = s;
   starting = true;
@@ -690,7 +691,7 @@ async function start({ quiet = false } = {}) {
       const mins = Math.round((Date.now() - other.startedAt) / 60000);
       const ok = await confirmDialog(`${other.day} has been running for ${mins} min. Its sets stay saved as a draft, but its timer stops.`, { title: 'Start this workout instead?', ok: 'Start this one', cancel: 'Keep the other' });
       if (!ok || s !== current) return false;
-    } else {
+    } else if (!confirmed) {
       const ok = await confirmDialog('', { title: 'Start workout?', ok: 'Start workout' });
       if (!ok || s !== current) return false;
     }
