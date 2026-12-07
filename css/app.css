@@ -3364,7 +3364,7 @@ html:root .sheet .diet-food-card > .field .input { background: var(--surface); }
 .scan-hero:has(~ [data-package-preview]:not([hidden])) { padding: 8px; }
 .scan-hero:has(~ [data-package-preview]:not([hidden])) :is(.scan-hero-icon, .scan-hero-text) { display: none; }
 [data-package-preview] { display: grid; gap: 8px; margin-bottom: 10px; }
-[data-package-preview] .package-crop-photo { width: 100%; border-radius: 14px; }
+[data-package-preview] .package-crop-photo { width: 100%; border-radius: 4px; }
 [data-package-preview] > .btn-row { display: flex; gap: 16px; }
 [data-package-preview] > .btn { min-height: 46px; }
 [data-package-status]:not(:empty) { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: var(--control-bg, var(--surface-2, var(--surface))); font-size: 14px; }
