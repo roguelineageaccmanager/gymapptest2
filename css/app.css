@@ -3784,10 +3784,14 @@ html:root[data-keep-outlines] :is(#page-today .ready-start, #diet-panel .meal-ad
 @keyframes star-fall-b { from { transform: translateY(0); } to { transform: translateY(281px); } }
 
 /* Settings: every group sits on its own card (Owner, Customization, appearance sections). */
-html:root #page-settings .settings-destinations { gap: 0; padding: 6px 16px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); }
+html:root:not([data-no-backgrounds]) #page-settings .settings-destinations { background: var(--surface); }
+html:root #page-settings .settings-destinations { gap: 0; padding: 6px 16px; border: 1px solid var(--line); border-radius: 20px; }
+:root[data-keep-outlines] #page-settings .settings-destinations { outline: 1px solid var(--keep-outline); outline-offset: -1px; }
 html:root #page-settings .settings-destinations h2 { padding: 10px 0 4px; }
 html:root #page-settings .settings-destinations button + button { border-top: 1px solid var(--line); border-radius: 0; }
-html:root [data-key="appearance"] > .theme-section { background: var(--surface) !important; border: 1px solid var(--line) !important; border-radius: 20px; padding: 16px !important; min-width: 0; }
+html:root:not([data-no-backgrounds]) [data-key="appearance"] > .theme-section { background: var(--surface) !important; }
+html:root [data-key="appearance"] > .theme-section { border: 1px solid var(--line) !important; border-radius: 20px; padding: 16px !important; min-width: 0; }
+:root[data-keep-outlines] [data-key="appearance"] > .theme-section:not(:focus-visible) { outline: 1px solid var(--keep-outline) !important; outline-offset: -1px; }
 html:root [data-key="appearance"] .theme-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 html:root [data-key="appearance"] .theme-tile { min-width: 0; overflow: hidden; overflow-wrap: anywhere; }
 /* The leaderboard header sits flush on the page: no square frame around it. */
