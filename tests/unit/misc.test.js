@@ -47,6 +47,9 @@ describe('rest timer', () => {
     expect(restState(ex, { back: now - 10_000 }, now - 10_000, now)).toMatchObject({ remaining: 20, reason: 'switch' });
     expect(restState(ex, {}, 0, now).ready).toBe(true);
     expect(restState({ cat: 'forearms', rest: 60 }, { biceps: now }, now, now).remaining).toBe(60);
+    // Finishing an exercise owes its full rest to the next one, even for another muscle.
+    expect(restState({ cat: 'triceps', rest: 90 }, { chest: now - 40_000 }, now - 40_000, now, { at: now - 40_000, rest: 180 })).toMatchObject({ remaining: 140, reason: 'next' });
+    expect(restState({ cat: 'triceps', rest: 90 }, { chest: now - 40_000 }, now - 10_000, now, { at: now - 40_000, rest: 180 })).toMatchObject({ remaining: 20, reason: 'switch' });
   });
 
   it('rounds to the chosen plate step, or not at all', () => {

@@ -2214,7 +2214,7 @@ html:root .confirmation-sheet .sheet-actions .btn-primary { background: var(--se
 .friend-month { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; padding: 5px 3px; }
 .friend-month h4 { margin: 0 0 6px; text-align: center; }
 
-#toast { touch-action:pan-x; }
+#toast, .toast-ghost { touch-action: none; }
 .hold-clock { font-size:.82rem; }
 .hold-clock button { min-height:44px; min-width:44px; cursor:pointer; color:inherit; background:var(--surface); border:0; border-radius:.6rem; }
 .copy-last, .hold-clock output { display:block; font-size:.8rem; }
@@ -3266,3 +3266,7 @@ html:root #toast, .toast-stack .toast-ghost { border-radius: 28px; }
 .attn-note { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 12px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); font-size: 13px; line-height: 1.35; }
 .attn-note .attn-pop { margin: 1px 0 0; }
 @media (prefers-reduced-motion: reduce) { .attn-pulse { animation: none; } }
+
+/* The update pill waits while a workout is open, so it never covers the exercise
+   list; it shows again when the workout closes (Settings still lists the update). */
+html:root body.session-open .update-banner { display: none; }
