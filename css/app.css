@@ -2824,7 +2824,7 @@ input[type=range] { --track: color-mix(in srgb, var(--fill-color) 22%, transpare
 .day-macros { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 2px 0 10px; font-size: 12px; color: var(--muted); }
 .day-macros b { color: var(--text); font-variant-numeric: tabular-nums; }
 
-/* Plan: a small "!" dot next to anything that still needs a choice, and a dot on the Plan tab. */
+/* Plan: a small "!" dot next to anything that still needs a choice (the Plan tab's "!" is under Plan ideas below). */
 .attn-pop { flex: none; align-self: center; display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: 6px; border-radius: 50%;
   background: var(--accent); color: var(--accent-ink, #fff); font-size: 11px; font-weight: 900; line-height: 1;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); animation: attn-pop .5s var(--ease) both; }
@@ -2832,8 +2832,6 @@ input[type=range] { --track: color-mix(in srgb, var(--fill-color) 22%, transpare
 .attn-pop + .chev { margin-left: 8px; }
 .week-slot.unset b.muted { color: var(--accent-text, var(--accent)); opacity: 1; }
 .nav-btn.needs-attention { position: relative; }
-.nav-btn.needs-attention::after { content: ''; position: absolute; top: 5px; left: calc(50% + 7px); width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
-.nav-btn.needs-attention.active::after { background: var(--accent-ink, #fff); }
 @media (prefers-reduced-motion: reduce) { .attn-pop { animation: none; } }
 
 /* Exercise editor: the sets stepper is one even control (no darker middle block),
@@ -3384,3 +3382,42 @@ html:root .food-sheet .diet-nutrients-basis { grid-column: 1 / -1; margin: 4px 0
 .package-preview.ai-scan > .btn-row, .package-preview.ai-scan > [data-crop-hint], .package-preview.ai-scan > [data-read-package], .package-preview.ai-scan > [data-read-local] { display: none !important; }
 html:root .scan-hero-actions .btn { display: inline-flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; padding-inline: 10px; font-size: 15px; }
 html:root .scan-hero-actions .btn svg { flex: none; }
+
+/* Plan ideas (Dec 2026) */
+/* Plan tab: the same pulsing "!" as the field marks, in place of the old dot. */
+.nav-btn .nav-attn { position: absolute; top: 1px; left: calc(50% + 6px); width: 16px; height: 16px; margin: 0; font-size: 10px; pointer-events: none; }
+.nav-btn .nav-attn[hidden] { display: none; }
+.nav-btn.active .nav-attn { background: var(--nav-selected-ink, var(--selected-ink, var(--accent-ink))); color: var(--nav-selected-bg, var(--selected-bg, var(--accent))); }
+/* Weekday summary: "6 exercises · 18 sets". */
+#page-plan .week-slot .week-slot-summary { font-size: 11px; font-weight: 400; color: var(--muted); margin-top: 1px; }
+/* Weekly sets per muscle. */
+#page-plan .plan-muscles { padding: 12px 14px; margin: 8px 0 10px; }
+#page-plan .plan-muscles h3 { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.muscle-sets { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.muscle-sets li { display: inline-flex; align-items: baseline; gap: 5px; padding: 4px 9px; border-radius: 999px; background: var(--control-bg, var(--surface-2)); border: 1px solid var(--line); color: var(--button-text, var(--control-ink, var(--text))); font-size: 12px; }
+.muscle-sets b { font-variant-numeric: tabular-nums; font-weight: 800; }
+.muscle-sets-warn { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 0; font-size: 12px; line-height: 1.4; color: var(--text); }
+.muscle-sets-warn .attn-pop { width: 16px; height: 16px; margin: 0; font-size: 10px; }
+/* Deload week switch. */
+#page-plan .plan-deload { flex-direction: row-reverse; justify-content: space-between; gap: 12px; margin: 0 0 4px; padding: 10px 14px; border-radius: 18px; color: var(--text); }
+#page-plan .plan-deload > span { flex: 1; min-width: 0; }
+#page-plan .plan-deload b { display: block; font-size: 14px; font-weight: 600; }
+#page-plan .plan-deload small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
+/* My workouts: move up/down beside each routine. */
+#page-plan .routine-item { display: flex; align-items: center; gap: 4px; min-width: 0; }
+#page-plan .routine-item > .routine { flex: 1; min-width: 0; }
+.routine-move { display: flex; flex-direction: column; gap: 4px; flex: none; }
+.routine-move .icon-btn { width: 36px; height: 34px; border-radius: 10px; }
+.routine-move .icon-btn .icon { width: 18px; height: 18px; }
+.routine-move .icon-btn[aria-disabled="true"] { opacity: .35; }
+/* Supersets: paired rows share one tinted block with an accent edge. */
+#page-plan .plan-summary-row.ss-out, #page-plan .plan-summary-row.ss-in { background: color-mix(in srgb, var(--accent) 9%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
+#page-plan .plan-summary-row.ss-out { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+#page-plan .plan-summary-row.ss-in { margin-top: -6px; border-top-left-radius: 0; border-top-right-radius: 0; }
+.ss-tag { display: inline-block; margin: 0 0 2px; padding: 1px 6px; border-radius: 6px; background: var(--selected-bg, var(--accent)); color: var(--selected-ink, var(--accent-ink)); font-size: 10px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; }
+/* Exercise editor: progression rule and superset switch. */
+.plan-extras { display: grid; gap: 10px; margin-block: 4px 14px; }
+.plan-extras .progress-hint { margin: 6px 2px 0; font-size: 12px; color: var(--muted); }
+.plan-extras .progress-hint.ready { color: var(--accent-text, var(--text)); font-weight: 600; }
+#page-plan .plan-extras .superset-toggle { justify-self: start; justify-content: flex-start; width: auto; margin: 0; }
+.plan-extras .superset-toggle span { overflow-wrap: anywhere; }
