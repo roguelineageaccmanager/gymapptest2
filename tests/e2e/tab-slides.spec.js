@@ -338,7 +338,7 @@ test('short swipes inside Stats switch its sections without switching main tabs'
   await expect(page.getByRole('tab', {name:'Your rank'})).toHaveAttribute('aria-selected','true');
 });
 
-test('distant Stats tabs slide through the intermediate panels in both directions', async ({page}) => {
+test('distant Stats tabs slide straight to the target without building the panels between', async ({page}) => {
   await page.route('**/cloud-config.js', route => route.fulfill({
     contentType:'text/javascript', body:'window.GYM_CLOUD_CONFIG={};',
   }));
@@ -352,30 +352,15 @@ test('distant Stats tabs slide through the intermediate panels in both direction
     const outgoingPanel = document.getElementById('stats-panel');
     select('progress');
     const stage = document.querySelector('.tab-slide-stage');
-    const strip = stage.firstElementChild;
-    const animation = strip.getAnimations()[0];
-    animation.pause();
-    await animation.ready;
-    const center = stage.getBoundingClientRect().left + stage.clientWidth / 2;
-    const panelsAtCenter = [1, 2].map(index => {
-      const tile = strip.children[index];
-      for (let time = 0; time < animation.effect.getTiming().duration; time += 5) {
-        animation.currentTime = time;
-        const rect = tile.getBoundingClientRect();
-        if (rect.left < center && rect.right > center) return tile.querySelector('[data-calendar-panel]') ? 'Calendar' : tile.querySelector('h2')?.textContent;
-      }
-      return null;
-    });
     const forward = stagedPanels();
     const reused = stage.querySelector('[data-stats-panel=rank]') === outgoingPanel;
     const active = selected();
     const inert = stage.inert && stage.getAttribute('aria-hidden') === 'true';
     select('rank');
-    return {forward, panelsAtCenter, active, inert, reused, reverse:stagedPanels()};
+    return {forward, active, inert, reused, reverse:stagedPanels()};
   });
   expect(motion).toEqual({
-    forward:['rank','calendar','analytics'], panelsAtCenter:['Calendar','Body weight'],
-    active:'progress', inert:true, reused:true, reverse:['progress','analytics','calendar'],
+    forward:['rank'], active:'progress', inert:true, reused:true, reverse:['progress'],
   });
   await expect(page.locator('.tab-slide-stage')).toHaveCount(0);
   await expect(page.getByRole('tab', {name:'Your rank'})).toHaveAttribute('aria-selected','true');

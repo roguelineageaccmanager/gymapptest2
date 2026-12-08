@@ -4179,3 +4179,15 @@ html:root[data-star-background] .sheet::before { opacity: .65; }
 @media (prefers-reduced-motion: no-preference) {
   :root[data-star-background] .sheet::after { animation: star-fall-b 52s linear infinite, star-twinkle 9s ease-in-out -4s infinite alternate; }
 }
+/* Performance (5.3): no live blur over moving stars. A blur over an animated
+   background is redrawn every frame, which made sheets and the Stats tab lag on phones. */
+html:root body .sheet-backdrop { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: rgba(0, 0, 0, .72) !important; }
+html:root body .sheet-backdrop .sheet { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html:root[data-star-background] body .sheet-backdrop .sheet { background: color-mix(in srgb, var(--surface) 86%, #000 9%) !important; }
+/* The page's stars stop while a sheet covers it; the sheet has its own. */
+html:root.sheet-open[data-star-background] body::before,
+html:root.sheet-open[data-star-background] body::after,
+html:root.sheet-open[data-star-background] body #page-stats .rank-in-view::before,
+html:root.sheet-open[data-star-background] body #page-stats .rank-in-view::after { animation-play-state: paused !important; }
+/* A hidden toast keeps no blur layer. */
+html:root body #toast:not(.show) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
