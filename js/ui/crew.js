@@ -17,7 +17,7 @@ import { loadProfilePictures } from '../cloud/profile-pictures.js';
 import { loadProfileBanners } from '../cloud/profile-banners.js';
 import { memberStatus, paintProfileBanners, profileAvatar, presenceAvatar } from './profile-banner.js';
 import { openMemberProfile } from './profile.js';
-import { gymDatesPanel, initGymDates, refreshGymDates, openInvites } from './gym-dates.js';
+import { gymDatesPanel, gymDatesTeaser, initGymDates, refreshGymDates, openInvites } from './gym-dates.js';
 import { announcementsPanel, initAnnouncements, refreshAnnouncements, paintAnnouncementDots, unreadAnnouncements } from './announcements.js';
 import * as social from '../cloud/social.js';
 import { openSheet } from './sheet.js';
@@ -147,6 +147,13 @@ function updateBadge() {
 }
 
 // ---------- rendering ----------
+/** Friends ordered like the leaderboard: highest strength score first, unranked last by name. */
+function byRank(friends) {
+  const score = x => (Array.isArray(crew.leaderboard) && crew.leaderboard.find(row => row.user_id === x.userId))?.rank_score ?? -1;
+  return [...friends].sort((a, b) => score(b) - score(a) || String(a.username).localeCompare(String(b.username)));
+}
+/** Small green check after the name when the person saved a workout today. */
+const trainedMark = row => row?.last_workout_on === ymd() ? html`<span class="trained-today" title="Trained today"><span class="sr-only">, trained today</span></span>` : '';
 const SECTIONS = [['ranking', 'Leaderboard'], ['friends', 'Friends'], ['dates', 'Gym dates'], ['announcements', 'Announcements']];
 
 function crewPanel(tab) {
@@ -165,8 +172,11 @@ function renderIntermediateCrew(button) {
 export function renderCrew() {
   const page = $('page-crew');
   page.classList.remove('chat-view');
+  const unread = account.user && unreadAnnouncements();
+  // Signed in: add a friend and announcements sit in the header instead of taking a tab.
+  const extra = (view) => view === 'crew' ? html`<button type="button" class="icon-btn crew-bell" id="crew-tab-announcements" data-crew-tab="announcements" aria-pressed="${crew.tab === 'announcements' ? 'true' : 'false'}" aria-label="Announcements${unread ? ', new posts' : ''}">${icons.announcement}${unread ? html`<span class="ann-dot" aria-hidden="true"></span>` : ''}</button>` : '';
   const head = (view) => html`<header class="top" data-view="${view}"><h1>Friends</h1>
-    <div class="top-actions">${streakBadge()}<button type="button" class="icon-btn" data-open-settings aria-label="Settings">${icons.settings}</button></div></header>`;
+    <div class="top-actions">${extra(view)}${streakBadge()}<button type="button" class="icon-btn" data-open-settings aria-label="Settings">${icons.settings}</button></div></header>`;
   if (!cloudConfigured()) {
     render(page, html`${head('none')}<div class="card empty"><h2>Accounts are not available</h2><p>This version of the app was built without accounts, so sign in to use Friends.</p></div>`);
     return;
@@ -185,7 +195,7 @@ export function renderCrew() {
   const incoming = crew.friendships?.incoming.length || 0;
   render(page, html`${head('crew')}
     <div class="segmented app-section-tabs" role="tablist" aria-label="Friends sections">
-      ${SECTIONS.map(([id, label]) => html`<button type="button" role="tab" id="crew-tab-${id}" aria-controls="crew-panel" aria-selected="${crew.tab === id ? 'true' : 'false'}" tabindex="${crew.tab === id ? '0' : '-1'}" data-crew-tab="${id}">${label}${id === 'friends' && incoming ? html`<span class="dot-badge" aria-hidden="true">${incoming}</span><span class="sr-only">, ${incoming} new</span>` : ''}${id === 'dates' && openInvites() ? html`<span class="dot-badge" aria-hidden="true">${openInvites()}</span><span class="sr-only">, ${openInvites()} new</span>` : ''}${id === 'announcements' && unreadAnnouncements() ? html`<span class="ann-dot" aria-hidden="true"></span><span class="sr-only">, new posts</span>` : ''}</button>`)}
+      ${SECTIONS.filter(([id]) => id !== 'announcements').map(([id, label]) => html`<button type="button" role="tab" id="crew-tab-${id}" aria-controls="crew-panel" aria-selected="${crew.tab === id ? 'true' : 'false'}" tabindex="${crew.tab === id ? '0' : '-1'}" data-crew-tab="${id}">${label}${id === 'friends' && incoming ? html`<span class="dot-badge" aria-hidden="true">${incoming}</span><span class="sr-only">, ${incoming} new</span>` : ''}${id === 'dates' && openInvites() ? html`<span class="dot-badge" aria-hidden="true">${openInvites()}</span><span class="sr-only">, ${openInvites()} new</span>` : ''}</button>`)}
     </div>
     ${crew.error || retrying ? html`<div class="notice error" data-key="crew-error"><span>${crew.error || 'Loading…'}</span> <button type="button" class="link-btn inline" data-retry${busyAttr(retrying)}>${retrying ? 'Trying…' : 'Try again'}</button></div>` : ''}
     <div id="crew-panel" data-key="crew-${crew.tab}" role="tabpanel" aria-labelledby="crew-tab-${crew.tab}">
@@ -213,13 +223,13 @@ function friendsPanel() {
         <button type="button" class="btn btn-primary btn-sm" data-accept="${x.id}"${busyAttr(pending.has(x.id))} aria-label="Accept request from ${x.username}">Accept</button>
         <button type="button" class="btn btn-ghost btn-sm" data-decline="${x.id}" data-user="${x.userId}" data-name="${x.username}"${busyAttr(pending.has(x.id))} aria-label="Decline request from ${x.username}">Decline</button></div>`)}</div>` : ''}
     <h2 class="section-title" data-key="friends-title">Friends ${f.friends.length ? html`<span class="muted">${f.friends.length}</span>` : ''}</h2>
-    ${f.friends.length ? html`<div class="list friend-cards" data-key="friends-list">${f.friends.map((x) => {
+    ${f.friends.length ? html`<div class="list friend-cards" data-key="friends-list">${byRank(f.friends).map((x) => {
       const next = crew.nextWorkouts.find(w => w.user_id === x.userId);
       const status = activityLabel(activityFor(x.userId));
       const score = Array.isArray(crew.leaderboard) && crew.leaderboard.find(row => row.user_id === x.userId);
       const rank = score?.rank_score != null ? rankFromScore(score.rank_score) : null;
       return html`
-      <div class="row friend-row friend-card${rank ? ' has-strength-rank' : ''}" data-key="friend-${x.id}"${rank ? html` data-rank-color="${rank.color}"` : ''}><button type="button" class="friend-profile-link" data-view-profile="${x.userId}" aria-label="View ${x.username} profile">${presenceAvatar(x.username, 'md', x.userId, status)}<span class="row-main"><b>${x.username}${roleBadge(x.userId)}</b>
+      <div class="row friend-row friend-card${rank ? ' has-strength-rank' : ''}" data-key="friend-${x.id}"${rank ? html` data-rank-color="${rank.color}"` : ''}><button type="button" class="friend-profile-link" data-view-profile="${x.userId}" aria-label="View ${x.username} profile">${presenceAvatar(x.username, 'md', x.userId, status)}<span class="row-main"><b>${x.username}${roleBadge(x.userId)}${trainedMark(score)}</b>
         ${memberStatus(x.userId, status, next)}
         </span>
         <span class="leaderboard-strength friend-strength" title="${rank ? rankText(score.rank_score) : 'Unranked'}">${rankBadge(rank)}<span class="leaderboard-score">${rank ? html`<b>${rank.name}</b><small>${rank.lp} LP</small>` : html`<b>—</b>`}</span></span></button></div>`;
@@ -272,7 +282,7 @@ export function leaderboardRow(r, rank, score, board, activity, next) {
   return html`
     <button type="button" class="row leaderboard-row${strengthRank ? ' has-strength-rank' : ''}" data-position="${rank}" data-key="rank-${r.user_id}" data-view-profile="${r.user_id}" data-name="${r.username}" data-rank-color="${strengthRank?.color || 'var(--line)'}" aria-label="View ${r.username} profile · ${score == null ? 'Unranked' : scoreText(score, board)}">
       <span class="rank" aria-label="${rank ? 'Rank ' + rank : 'Unranked'}" title="${rank ? 'Rank ' + rank : 'Unranked'}">${rank || '–'}</span>${presenceAvatar(r.username, 'md', r.user_id, status)}
-      <span class="leaderboard-identity"><span class="row-main"><b>${r.username}${roleBadge(r.user_id)}</b>
+      <span class="leaderboard-identity"><span class="row-main"><b>${r.username}${roleBadge(r.user_id)}${trainedMark(r)}</b>
         ${memberStatus(r.user_id, status, next)}</span></span>
       <span class="leaderboard-strength" title="${strengthLabel}">${rankBadge(strengthRank)}<span class="leaderboard-score">${board === 'rank' && strengthRank ? html`<b>${strengthRank.name}</b><small>${strengthRank.lp} LP</small>` : html`<b>${score == null ? '—' : scoreText(score, board)}</b>`}</span></span>
     </button>`;
@@ -293,9 +303,11 @@ function rankingPanel() {
   const unranked = visible.filter((r) => scoreFor(r, crew.leaderboardBoard) == null);
   const row = (r, rank, score) => leaderboardRow(r, rank, score, crew.leaderboardBoard,
     activityFor(r.user_id), r.user_id === me() ? nextPlannedWorkout(state) : crew.nextWorkouts.find(w => w.user_id === r.user_id));
+  const mine = ranked.findIndex(x => x.row.user_id === me());
   return html`
+    ${todayStrip()}
     <section class="card leaderboard-controls" data-key="leaderboard-controls">
-      <h2>Leaderboard</h2>
+      <h2>Leaderboard${mine >= 0 ? html`<small class="leaderboard-you">You're #${mine + 1} of ${ranked.length}</small>` : ''}</h2>
       <button type="button" class="board-picker" data-leaderboard-picker aria-label="Choose leaderboard" aria-haspopup="dialog"><span><b>${boards.find(([id]) => id === crew.leaderboardBoard)[1]}</b></span>${icons.chevron}</button>
 
     </section>
@@ -303,6 +315,22 @@ function rankingPanel() {
       ${ranked.map((x, i) => row(x.row, i + 1, x.score))}
       ${unranked.map(r => row(r, 0, null))}
     </div>`;
+}
+
+// Above the leaderboard: who is training now, friend requests and the next gym date.
+function todayStrip() {
+  const friends = crew.friendships?.friends || [];
+  const training = friends.filter(f => activityLabel(activityFor(f.userId)).startsWith('In workout'));
+  const incoming = crew.friendships?.incoming.length || 0;
+  const date = gymDatesTeaser();
+  if (!training.length && !incoming && !date) return '';
+  return html`<section class="crew-today" data-key="crew-today" aria-label="Today with friends">
+    ${training.length ? html`<button type="button" class="teaser crew-live" data-crew-jump="friends" data-key="crew-live"><span class="crew-live-avatars" aria-hidden="true">${training.slice(0, 3).map(f => profileAvatar(f.username, 'sm', f.userId))}</span>
+      <span class="teaser-copy"><small>Training now</small><b>${training.slice(0, 2).map(f => f.username).join(', ')}${training.length > 2 ? ' +' + (training.length - 2) : ''}</b></span><span class="chev">${icons.chevron}</span></button>` : ''}
+    ${incoming ? html`<button type="button" class="teaser crew-requests" data-crew-jump="friends" data-key="crew-requests"><span class="teaser-icon">${icons.users}</span>
+      <span class="teaser-copy"><small>Friend requests</small><b>${incoming} waiting for you</b></span><span class="chev">${icons.chevron}</span></button>` : ''}
+    ${date}
+  </section>`;
 }
 
 // ---------- events ----------
@@ -337,6 +365,24 @@ async function removeOrBlock(id, _userId, name, kind) {
 
 export function initCrew() {
   const page = $('page-crew');
+  // Pull down at the top of Friends to reload friends, the leaderboard and gym dates.
+  let pullStart = null, pulled = 0, pull = null;
+  const atTop = () => (document.scrollingElement?.scrollTop || 0) <= 0 && page.scrollTop <= 0;
+  page.addEventListener('touchstart', e => { pullStart = account.user && atTop() && !document.querySelector('#sheetRoot .sheet-backdrop') ? e.touches[0].clientY : null; pulled = 0; }, { passive: true });
+  page.addEventListener('touchmove', e => {
+    if (pullStart == null) return;
+    pulled = Math.max(0, Math.min(110, e.touches[0].clientY - pullStart));
+    if (!pull && pulled > 12) { pull = document.createElement('div'); pull.className = 'crew-pull'; pull.setAttribute('aria-hidden', 'true'); page.prepend(pull); }
+    if (pull) { pull.style.setProperty('--pull', pulled + 'px'); pull.classList.toggle('ready', pulled >= 80); }
+  }, { passive: true });
+  page.addEventListener('touchend', async () => {
+    const go = pulled >= 80 && pull; pullStart = null; pulled = 0;
+    if (!pull) return;
+    const el = pull; pull = null;
+    if (!go) { el.remove(); return; }
+    el.classList.add('loading');
+    try { await Promise.all([refreshCrew(), loadTabData()]); } finally { el.remove(); }
+  });
   initAnnouncements(page);
   initGymDates(page, { friends: () => crew.friendships?.friends || [] });
   on(page, 'click', '[data-view-profile]', (e, button) => {
@@ -375,8 +421,19 @@ export function initCrew() {
         if (await action.run()) refreshCrew();
       } }] });
   });
+  on(page, 'click', '[data-gd-open]', () => emit('gym:open-dates'));
+  on(page, 'click', '[data-crew-jump]', (e, b) => { crew.tab = b.dataset.crewJump; renderCrew(); loadTabData(); $('crew-tab-' + crew.tab)?.focus({ preventScroll: true }); });
+  on(page, 'click', '[data-add-friend-open]', () => {
+    if (crew.tab !== 'friends') { crew.tab = 'friends'; renderCrew(); loadTabData(); }
+    const input = $('friendName'); input?.scrollIntoView({ block: 'center', behavior: 'smooth' }); input?.focus({ preventScroll: true });
+  });
   on(page, 'click', '[data-crew-tab]', (e, b) => {
     if(!SECTIONS.some(([id])=>id===b.dataset.crewTab))return;
+    if (b.dataset.crewTab === 'announcements') {
+      crew.tab = crew.tab === 'announcements' ? 'ranking' : 'announcements'; renderCrew(); loadTabData();
+      $('crew-tab-announcements')?.focus({ preventScroll: true });
+      return;
+    }
     switchSectionTab(b, () => { crew.tab = b.dataset.crewTab; renderCrew(); }, 'crew-panel', renderIntermediateCrew);
     $('crew-tab-' + crew.tab)?.focus({ preventScroll: true });
     loadTabData();

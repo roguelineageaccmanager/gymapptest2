@@ -33,7 +33,7 @@ test('the floating workout header stays centered and visible while logging sets'
   const header = page.locator('.session-top');
   const list = page.locator('#sessionList');
   await expect(header).toHaveCSS('border-radius', '22px');
-  await expect(header).toHaveCSS('backdrop-filter', 'blur(12px)');
+  await expect(header).toHaveCSS('backdrop-filter', 'blur(6px)');
   const initial = await header.boundingBox();
   expect(initial.y).toBeGreaterThanOrEqual(8);
   expect(initial.x).toBeGreaterThan(0);
@@ -289,12 +289,13 @@ test('glass surfaces can be enabled and disabled independently of the bottom bar
   }
   await streak.click();
   const dialog = page.getByRole('dialog', { name: 'Your streak' });
-  await expect(dialog).toHaveCSS('backdrop-filter', 'blur(12px)');
-  await expect(dialog.locator('..')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.32)');
+  // No live blur under sheets (it redrew every frame over the moving stars); a darker scrim instead.
+  await expect(dialog).toHaveCSS('backdrop-filter', 'none');
+  await expect(dialog.locator('..')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.72)');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await plan.locator('.week-slot').first().click();
-  await expect(page.locator('.choice-sheet')).toHaveCSS('backdrop-filter', 'blur(12px)');
+  await expect(page.locator('.choice-sheet')).toHaveCSS('backdrop-filter', 'none');
 });
 
 test('workout header stays in place with glass surfaces enabled', async ({ page }) => {
@@ -327,7 +328,7 @@ test('workout header stays in place with glass surfaces enabled', async ({ page 
   const list = page.locator('#sessionList');
   const first = list.locator('.ex-card').first();
   await expect(header.locator('#sessionClockLabel')).toHaveText('Preview');
-  await expect(header).toHaveCSS('backdrop-filter', 'blur(12px)');
+  await expect(header).toHaveCSS('backdrop-filter', 'blur(6px)');
   await expect(first).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(first).toHaveCSS('background-image', 'none');
   const bounds = await header.boundingBox();

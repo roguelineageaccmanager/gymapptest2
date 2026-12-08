@@ -17,7 +17,7 @@ import { state, saveLogs, saveLastUsed, markSessionsDeleted, createWorkout, setW
 import { sanitizeWorkout, capitalizedWorkoutName, rowCount, REST_DEFAULTS, DEFAULT_REST, defang, deloadWorkout } from '../domain/plan.js';
 import { bestCompletedWeight, trimSets, loggedWorkingSets, usesSideRows, workingSetProgress, sessionKey, newSessionId } from '../domain/logs.js';
 import { restState, muscleGroup } from '../domain/rest-timer.js';
-import { categoryLabel, CATALOG } from '../domain/catalog.js';
+import { CATALOG } from '../domain/catalog.js';
 import { confirmDialog, openSheet, promptDialog } from './sheet.js';
 import { defaultExerciseSetup, pickWorkoutExercise } from './exercise-picker.js';
 import { ITEMS, TIMES, NOTE_MAX, sanitizeEntry, sanitizeNutrition, entrySummary } from '../domain/nutrition.js';
@@ -244,7 +244,7 @@ export function openSession(day, date = ymd(), { key = null, fresh = false, auto
   if (addedFromPlan) saveDraft();
   $('sessionTitle').focus({ preventScroll: true });
   // Today's one-tap Start already asked to start: skip the plain confirmation.
-  if (autoStart && !s.started && !s.retro) start({ quiet: true, confirmed: true });
+  if (autoStart && !s.started && !s.retro) start({ quiet: true });
   emit('gym:active-changed');
 }
 
@@ -433,8 +433,7 @@ function renderSession(resume) {
       <article class="ex-card" data-index="${i}" ${setup ? html`aria-label="${exerciseDisplayName(e.name)}"` : html`aria-labelledby="ex-title-${i}"`}>
         <div class="ex-head">
           <div class="ex-title">
-            <p class="ex-cat">${categoryLabel(e.cat)}${e.rest ? html` · <span class="ex-rest">${icons.clock}${fmtClock(e.rest)}</span>` : ''}</p>
-            <h3 id="ex-title-${i}">${workoutExerciseTitle(baseLift(e.name), e.unilateral)}</h3>
+            <div class="ex-name-row"><h3 id="ex-title-${i}">${workoutExerciseTitle(baseLift(e.name), e.unilateral)}</h3>${e.rest ? html`<span class="ex-rest" title="Rest between sets">${icons.clock}${fmtClock(e.rest)}</span>` : ''}</div>
             ${exerciseMeta(e, setup, target)}
           </div>
           <span class="ex-count"><span aria-hidden="true">0/0</span><span class="sr-only"></span></span>
@@ -679,10 +678,9 @@ async function start({ quiet = false, confirmed = false } = {}) {
   starting = true;
   try {
     if (!s.quick && !s.existing && s.exercises.some(needsAttachment)) {
-      toast('Choose an attachment in Plan before starting.');
       const incomplete=Object.entries(state.workouts).map(([name,items])=>[name,items.filter(needsAttachment)]).filter(([,items])=>items.length);
-      const edit=await openSheet({title:'Choose attachments',body:html`${incomplete.map(([name,items])=>html`<button type="button" class="row row-btn" data-fix-routine="${name}"><span class="row-main"><b>${name}</b><small>${items.map(e=>exerciseDisplayName(e.name)).join(', ')}</small></span>${icons.chevron}</button>`)}`,
-        onMount(sheet,close){on(sheet,'click','[data-fix-routine]',(_,button)=>close(button.dataset.fixRoutine));},actions:[{label:'Cancel'}],settleHistory:true});
+      const edit=await openSheet({title:'Choose attachments',subtitle:'Pick the attachment for these exercises in Plan, then start.',className:'attach-needed-sheet',body:html`${incomplete.map(([name,items])=>html`<button type="button" class="row row-btn" data-fix-routine="${name}"><span class="row-main"><b>${name}</b><small>${items.map(e=>exerciseDisplayName(e.name)).join(', ')}</small></span>${icons.chevron}</button>`)}`,
+        onMount(sheet,close){on(sheet,'click','[data-fix-routine]',(_,button)=>close(button.dataset.fixRoutine));},actions:[{label:'Not now',tone:'ghost'}],settleHistory:true});
       if(edit && s===current){closeSession(false);emit('gym:edit-running-plan',edit);}
       return false;
     }
@@ -991,7 +989,7 @@ export function initSession() {
                 <image class="session-emblem-spin" href="snake-loading.gif" width="140" height="140" filter="url(#session-emblem-tint)"/>
               </svg>
           </div>
-          <button type="button" class="btn btn-soft btn-sm" id="sessionEditPlan" hidden>Edit plan</button>
+          <button type="button" class="session-edit-plan" id="sessionEditPlan" aria-label="Edit plan" hidden>${icons.edit}<span>Plan</span></button>
           <div class="session-clock"><span id="sessionClock">0:00</span><small id="sessionClockLabel">Not started</small></div>
         </div>
 
@@ -1097,7 +1095,7 @@ export function initSession() {
     const {movement, versions, family, attachments, grips} = setupChoices(exercise);
     const here = versions.find(v => sameVersion(v, exercise))?.name;
     const limb = family?.limb === 'leg' ? 'leg' : 'arm';
-    const choices = (name, items, selected) => html`<div class="setup-choices">${items.map(([value, label, note]) => html`<label><input type="radio" name="${name}" value="${value}"${selected === value ? ' checked' : ''}><span>${label}${note ? html`<small>${note}</small>` : ''}</span></label>`)}</div>`;
+    const choices = (name, items, selected) => html`<div class="setup-choices setup-${name}">${items.map(([value, label, note]) => html`<label><input type="radio" name="${name}" value="${value}"${selected === value ? ' checked' : ''}><span><b>${label}</b>${note ? html`<small>${note}</small>` : ''}</span></label>`)}</div>`;
     const result = await openSheet({ title:'Change setup', className:'setup-sheet',
       body:html`${versions.length > 1 ? html`<fieldset><legend>Version</legend>${choices('version', versions.map(v => [v.name, exerciseFamily(v.name)?.name || exerciseDisplayName(v.name), equipmentLabel(v.equipment, movement)]), here)}</fieldset>` : ''}
         ${attachments.length ? html`<fieldset data-this-version><legend>Attachment</legend>${choices('attachment', attachments.map(key => [key, ATTACHMENTS[key]]), exercise.attachment || 'none')}</fieldset>` : ''}
@@ -1297,12 +1295,16 @@ export function initSession() {
           );
         }
         haptic(15);
-        // Starting the timer is an explicit, confirmed action.
-        s.doneAt[muscleGroup(ex.cat)] = Date.now();
-        s.anyAt = Date.now();
+        // Starting the timer is an explicit, confirmed action. One arm at a time: the
+        // first side goes straight into the other side, so the rest starts after both.
         s.selected = ex.name;
-        s.wasWaiting = true;
-        s.finished = card.classList.contains('complete') && ex.rest ? { at: s.anyAt, rest: ex.rest } : null;
+        const otherSideNext = ex.unilateral && row.sectionRowIndex % 2 === 0 && !card.classList.contains('complete');
+        if (!otherSideNext) {
+          s.doneAt[muscleGroup(ex.cat)] = Date.now();
+          s.anyAt = Date.now();
+          s.wasWaiting = true;
+          s.finished = card.classList.contains('complete') && ex.rest ? { at: s.anyAt, rest: ex.rest } : null;
+        }
         if (!wasComplete && card.classList.contains('complete')) {
           const session = s;
           const next = card.nextElementSibling;

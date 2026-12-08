@@ -306,6 +306,8 @@ function placeToastStack() {
   if (!stack || !el) return;
   const box = el.classList.contains('show') ? el.getBoundingClientRect() : null;
   stack.style.setProperty('--stack-top', (box ? box.bottom + 8 : parseFloat(getComputedStyle(el).top) || 12) + 'px');
+  // An older message without a button tucks behind the new one, showing only its lower edge.
+  stack.style.setProperty('--peek-top', (box ? box.bottom - 44 : 12) + 'px'); if (box) stack.style.setProperty('--peek-w', Math.round(box.width) + 'px');
 }
 function pushDownCurrent(el) {
   if (!current || !el.classList.contains('show') || el.classList.contains('under-sheet')) return;
@@ -318,7 +320,7 @@ function pushDownCurrent(el) {
   if (button) { button.removeAttribute('aria-keyshortcuts'); button.onclick = () => { ghost.remove(); action?.onClick?.(); }; }
   swipeAway(ghost, () => ghost, () => ghost.remove());
   stack.prepend(ghost);
-  while (stack.children.length > 2) stack.lastElementChild.remove();
+  while (stack.children.length > 1) stack.lastElementChild.remove();
   setTimeout(() => { ghost.classList.add('leaving'); setTimeout(() => ghost.remove(), 220); }, Math.min(left, 10000));
 }
 const nextWaiting = () => { const w = waiting.shift(); if (w) toast(w.message, { ...w.options, waited: true }); };
@@ -343,7 +345,8 @@ export function toast(message, options = {}) {
   // A background message waits while an Undo is on screen; the user's own
   // next result replaces it (they have moved on).
   // A background message also waits while an error is still to be read; none is dropped.
-  const busy = el.classList.contains('show') && (el.classList.contains('has-action') || Date.now() < errorUntil);
+  // Background messages queue behind whatever is showing, one at a time, instead of stacking.
+  const busy = el.classList.contains('show') && (background || el.classList.contains('has-action') || Date.now() < errorUntil);
   // Behind a dialog nothing can be seen: a message waits until it closes
   // (an Undo is kept, hidden, so it can be used afterwards).
   if ((!action || action.shortcut === false) && ((background && busy) || el.classList.contains('under-sheet'))) {
