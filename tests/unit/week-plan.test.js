@@ -21,6 +21,12 @@ describe('this week plans', () => {
     expect(weekSchedule(plan, W, now)).toEqual({ 0: null, 1: 'Push', 2: null, 3: null, 4: null, 5: 'Legs', 6: null });
   });
 
+  it('plans weeks ahead without changing this week', () => {
+    const plan = pickWeekDay(cleanWeekPlan({ on: true }), 4, 'Legs', new Date(2026, 11, 22, 9));
+    expect(weekSchedule(plan, W, now)[4]).toBe(null);
+    expect(weekSchedule(plan, W, new Date(2026, 11, 21, 9))[4]).toBe('Legs');
+  });
+
   it('starts every new week empty', () => {
     const plan = pickWeekDay(cleanWeekPlan({ on: true }), 2, 'Pull', now);
     const next = new Date(2026, 11, 15, 9);
@@ -42,11 +48,12 @@ describe('this week plans', () => {
   });
 
   it('keeps only the most recent weeks and cleans bad input', () => {
-    const weeks = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`2026-10-${String(i + 1).padStart(2, '0')}`, { 0: 'Push', 9: 'x', 2: 5 }]));
+    const weeks = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`2026-10-${String(i + 1).padStart(2, '0')}`, { 0: 'Push', 9: 'x', 2: 5 }]));
     const plan = cleanWeekPlan({ on: 'yes', weeks: { ...weeks, nope: {} }, fixed: { 1: 'Pull' } });
     expect(plan.on).toBe(false);
     expect(Object.keys(plan.weeks)).toHaveLength(KEEP_WEEKS);
-    expect(plan.weeks['2026-10-10']).toEqual({ 0: 'Push' });
+    expect(plan.weeks['2026-10-20']).toEqual({ 0: 'Push' });
+    expect(plan.weeks['2026-10-01']).toBe(undefined);
     expect(plan.fixed).toEqual({ 0: null, 1: 'Pull', 2: null, 3: null, 4: null, 5: null, 6: null });
     expect(cleanWeekPlan([])).toBe(null);
   });
