@@ -27,14 +27,14 @@ async function postDate(user, minutes, gym) {
 test('switching crew tabs keeps focus on the tabs', async ({ browser }) => {
   const { pa, errors } = await friendsPair(browser, 'tb');
   await tab(pa, 'crew');
-  await pa.locator('[data-crew-tab="announcements"]').focus();
+  await pa.locator('[data-crew-tab="dates"]').focus();
   const trail = [];
   await pa.exposeFunction('trail', (x) => trail.push(x));
   await pa.evaluate(() => document.addEventListener('focusin', (e) => window.trail(e.target.textContent.trim().slice(0, 20))));
   await pa.keyboard.press('ArrowLeft');
-  await expect(pa.locator('[data-crew-tab="dates"]')).toBeFocused();
-  await expect(pa.locator('[data-crew-tab="dates"]')).toHaveAttribute('aria-selected', 'true');
-  expect(trail).toEqual(['Gym dates']);
+  await expect(pa.locator('[data-crew-tab="friends"]')).toBeFocused();
+  await expect(pa.locator('[data-crew-tab="friends"]')).toHaveAttribute('aria-selected', 'true');
+  expect(trail).toEqual(['Friends']);
   expect(errors.flat()).toEqual([]);
 });
 

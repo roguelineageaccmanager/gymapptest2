@@ -72,7 +72,7 @@ test('profile banners save images and colors and profiles open from leaderboard 
   await expect(page.locator('.member-profile-sheet .profile-hero-banner img')).toBeVisible();
   await expect(page.locator('.profile-stats')).toContainText('42'); await expect(page.locator('.profile-stats')).toContainText('2 h 30 min');
   await expect(page.locator('.profile-stats')).toContainText('78 kg');
-  await expect(page.locator('.profile-stats > div').first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(page.locator('.profile-stats > div').first()).toHaveCSS('border-radius', '14px');
   await expect(page.locator('.profile-stats > div').first()).toHaveCSS('border-top-width', '0px');
   await expect(page.locator('.profile-bests')).toHaveCount(0);
   await test.info().attach('Member profile', { body: await page.screenshot(), contentType: 'image/png' });

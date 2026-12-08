@@ -183,7 +183,7 @@ h1 { font: 800 32px/1.05 var(--display); letter-spacing: -0.02em; }
 .banner-note { font-size: 13px; color: var(--muted); background: var(--surface-2); border-radius: var(--r-md); padding: 10px 12px; margin-bottom: 12px; }
 
 /* ---------- buttons ---------- */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 18px; border-radius: var(--r-md); border: 1px solid transparent; font-weight: 700; font-size: 15px; transition: transform .1s ease, background .15s ease, opacity .15s ease; text-decoration: none; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: var(--r-md); border: 1px solid transparent; font-weight: 700; font-size: 15px; transition: transform .1s ease, background .15s ease, opacity .15s ease; text-decoration: none; }
 
 .btn:disabled { opacity: .45; }
 .btn-primary { background: var(--control-bg, var(--surface)); color: var(--button-text, var(--control-ink, var(--text))); border-color: var(--line); }
@@ -4135,11 +4135,9 @@ html:root body #toast.show { transform: translate(-50%, 0); }
 :where(html:root body) .top { padding-block: 6px 4px; }
 :where(html:root body) .card { padding: 14px; margin-bottom: 10px; }
 :where(html:root body) .section-title { margin: 18px 2px 8px; }
-:where(html:root body) .btn { min-height: 42px; font-size: 14px; }
-:where(html:root body) .btn-sm { min-height: 34px; }
-:where(html:root body) .input { min-height: 42px; padding-block: 8px; }
+:where(html:root body) .input { min-height: 44px; padding-block: 8px; }
 html:root body .section-tabs.app-section-tabs { padding: 3px; }
-html:root body .section-tabs.app-section-tabs button { min-height: 38px; padding-block: 4px; }
+html:root body .section-tabs.app-section-tabs button { min-height: 44px; padding-block: 4px; }
 /* Today */
 html:root body #page-today .week { padding-block: 4px; }
 html:root body #page-today .hero-card { padding: 14px; }
@@ -4159,7 +4157,6 @@ html:root body #page-stats .rank-calculator-launch { padding: 12px 14px; }
 /* Meals */
 html:root body #page-diet .meal-card { padding: 10px 14px; }
 html:root body #page-diet .meal-card .card-head { min-height: 40px; }
-html:root body #page-diet .water-quick .btn, html:root body #page-diet .water-quick button { min-height: 38px; }
 html:root body #page-diet .diet-energy, html:root body #page-diet .water-log { padding: 10px 14px; }
 /* Lists inside sheets: the profile split and similar routine lists get room between cards. */
 html:root body .profile-workouts .routine-list { gap: 8px; }
@@ -4235,7 +4232,7 @@ html:root body .update-banner:not([hidden]) { z-index: 210; }
 #session, #session * { scrollbar-width: none; }
 #session::-webkit-scrollbar, #session *::-webkit-scrollbar { display: none; width: 0; height: 0; }
 /* Set checkmarks (5.3): a soft ring when open, a filled circle with a bold tick when done. */
-html:root body #session #sessionList .check span { width: 28px; height: 28px; border: 1.5px solid color-mix(in srgb, var(--text) 32%, transparent); background: color-mix(in srgb, var(--text) 4%, transparent); color: transparent; transition: background .18s ease, border-color .18s ease, transform .18s var(--ease, ease); }
+html:root body #session #sessionList .check span { width: 28px; height: 28px; border: 2px solid color-mix(in srgb, var(--text) 32%, transparent); background: color-mix(in srgb, var(--text) 4%, transparent); color: transparent; transition: background .18s ease, border-color .18s ease, transform .18s var(--ease, ease); }
 html:root body #session #sessionList .check:hover span { border-color: color-mix(in srgb, var(--text) 55%, transparent); }
 html:root body #session #sessionList .check input:checked + span { background: var(--selected-bg, var(--accent)) !important; border-color: transparent !important; color: var(--selected-ink, var(--accent-ink, #111)) !important; box-shadow: 0 0 0 4px color-mix(in srgb, var(--selected-bg, var(--accent)) 18%, transparent); }
 html:root body #session #sessionList .check input:disabled + span { opacity: .45; }
