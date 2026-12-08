@@ -6,7 +6,7 @@ test('Leaderboard is first and display names save safely',async({page})=>{
  const updates=[];
  await page.route('**/rest/v1/rpc/change_display_name',r=>{const value=r.request().postDataJSON();updates.push(value);return r.fulfill({contentType:'application/json',body:'null'});});
  await open(page);await page.evaluate(async id=>{const {account}=await import('/js/cloud/sync.js');account.user={id,email:'local@example.test'};account.ready=true;account.profile={username:'leonard_2'};(await import('/js/cloud/client.js')).supabase.auth.getSession=async()=>({data:{session:{user:{id},access_token:'test'}}});},uid);
- await tab(page,'crew');await expect(page.locator('[data-crew-tab]')).toHaveText(['Leaderboard','Friends','Gym dates']);await expect(page.locator('#crew-tab-ranking')).toHaveAttribute('aria-selected','true');
+ await tab(page,'crew');await expect(page.locator('[role=tab][data-crew-tab]')).toHaveText(['Leaderboard','Friends','Gym dates']);await expect(page.locator('#crew-tab-ranking')).toHaveAttribute('aria-selected','true');
  await page.locator('.page.active [data-open-settings]').click();await page.locator('[data-edit-names]').click();await page.locator('[data-change-display-name]').click();await fillPrompt(page,'Leo <b>Gym</b>');
  expect(updates).toEqual([{name:'Leo <b>Gym</b>',expected_user:uid}]);await expect(page.locator('.sheet-backdrop.open')).toHaveCount(0);
 });

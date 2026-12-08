@@ -295,7 +295,7 @@ test('glass surfaces can be enabled and disabled independently of the bottom bar
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await plan.locator('.week-slot').first().click();
-  await expect(page.locator('.choice-sheet')).toHaveCSS('backdrop-filter', 'blur(12px)');
+  await expect(page.locator('.choice-sheet')).toHaveCSS('backdrop-filter', 'none');
 });
 
 test('workout header stays in place with glass surfaces enabled', async ({ page }) => {

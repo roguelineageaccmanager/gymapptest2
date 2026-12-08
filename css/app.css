@@ -4232,7 +4232,7 @@ html:root body .update-banner:not([hidden]) { z-index: 210; }
 #session, #session * { scrollbar-width: none; }
 #session::-webkit-scrollbar, #session *::-webkit-scrollbar { display: none; width: 0; height: 0; }
 /* Set checkmarks (5.3): a soft ring when open, a filled circle with a bold tick when done. */
-html:root body #session #sessionList .check span { width: 28px; height: 28px; border: 2px solid color-mix(in srgb, var(--text) 32%, transparent); background: color-mix(in srgb, var(--text) 4%, transparent); color: transparent; transition: background .18s ease, border-color .18s ease, transform .18s var(--ease, ease); }
+html:root body #session #sessionList .check span { width: 28px; height: 28px; border: 2px solid color-mix(in srgb, var(--text) 32%, transparent); background: transparent; color: transparent; transition: background .18s ease, border-color .18s ease, transform .18s var(--ease, ease); }
 html:root body #session #sessionList .check:hover span { border-color: color-mix(in srgb, var(--text) 55%, transparent); }
 html:root body #session #sessionList .check input:checked + span { background: var(--selected-bg, var(--accent)) !important; border-color: transparent !important; color: var(--selected-ink, var(--accent-ink, #111)) !important; box-shadow: 0 0 0 4px color-mix(in srgb, var(--selected-bg, var(--accent)) 18%, transparent); }
 html:root body #session #sessionList .check input:disabled + span { opacity: .45; }
