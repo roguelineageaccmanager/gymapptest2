@@ -4271,7 +4271,7 @@ html:root[data-no-backgrounds] body :is(
 ) { background: transparent !important; }
 html:root[data-no-backgrounds][data-keep-outlines] body :is(
   .setup-sheet .setup-choices, .setup-sheet .toggle, .session-edit-plan, .ready-list, .check-list,
-  .ann-tabs, .gd-note, .gd-reply, .gd-pick, .post-stats li, .rest-next,
+  .gd-note, .gd-reply, .gd-pick, .post-stats li, .rest-next,
   .confirmation-sheet .sheet-actions .btn-ghost, .attach-needed-sheet [data-fix-routine],
   .member-profile .profile-stats > div, .equip-tag, .setup-sheet .setup-version small
 ) { outline: 1px solid var(--keep-outline) !important; outline-offset: -1px; }
