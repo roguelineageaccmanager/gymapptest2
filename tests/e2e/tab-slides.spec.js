@@ -205,7 +205,7 @@ test('Announcements slides sideways and stays animated when posts load', async (
   const navBlur = await page.locator('#bottomNav').evaluate(el => getComputedStyle(el).backdropFilter);
   const transition = await page.evaluate(() => {
     const previousPanel = document.getElementById('crew-panel');
-    document.getElementById('crew-tab-announcements').click();
+    document.getElementById('crew-tab-dates').click();
     const panel = document.getElementById('crew-panel');
     const incoming = panel.getAnimations()[0];
     incoming.pause();
@@ -218,27 +218,21 @@ test('Announcements slides sideways and stays animated when posts load', async (
       outgoing:document.querySelector('.tab-slide-stage [data-key="crew-ranking"]') === previousPanel,
       blur:getComputedStyle(document.getElementById("bottomNav")).backdropFilter};
   });
-  // Leaderboard to Announcements crosses Friends and Gym dates, so the slide is a little longer.
+  // Leaderboard to Gym dates crosses Friends, so the slide is a little longer.
   expect(transition.duration).toBeLessThan(400);
   expect(transition.opacity).toBe('1');
   expect(transition.transform).not.toBe('none');
   expect(transition.outgoing).toBe(true);
   expect(transition.blur).toBe(navBlur);
-  await expect(page.getByText('Gym hours')).toBeAttached();
   await expect(page.locator('.tab-slide-stage [data-key="panel-ranking"]')).toHaveCount(1);
-  const headingSizes = await page.evaluate(() => {
-    const settled = getComputedStyle(document.querySelector('#crew-panel .announcement-post h2')).fontSize;
-    document.getElementById('crew-tab-friends').click();
-    return [settled, getComputedStyle(document.querySelector('.tab-slide-stage .announcement-post h2')).fontSize];
-  });
-  expect(headingSizes[1]).toBe(headingSizes[0]);
+  await page.evaluate(() => document.getElementById('crew-tab-friends').click());
   await expect(page.locator('.tab-slide-stage')).toHaveCount(0);
   await expect(page.getByRole('tab', {name:'Friends', exact:true})).toHaveAttribute('aria-selected','true');
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({width,height:730});
     const tabs = await page.locator('#page-crew [role=tab]').evaluateAll(items =>
       items.map(el => ({width:el.offsetWidth, height:el.offsetHeight, fits:el.scrollWidth <= el.clientWidth})));
-    expect(tabs).toHaveLength(4);
+    expect(tabs).toHaveLength(3);
     expect(tabs.every(t=>t.fits && t.height >= 44)).toBe(true);
   }
   await page.setViewportSize({width:390,height:730});
@@ -250,13 +244,6 @@ test('Announcements slides sideways and stays animated when posts load', async (
   expect(blankY).toBeLessThan(nav.y);
   await swipeAt(page, panel.x + panel.width / 2, blankY, -50);
   await expect(page.getByRole('tab', {name:'Gym dates'})).toHaveAttribute('aria-selected','true');
-  await swipePanel(page, '#crew-panel', -50);
-  await expect(page.getByRole('tab', {name:'Announcements'})).toHaveAttribute('aria-selected','true');
-  await swipePanel(page, '#crew-panel', -50);
-  await expect(page.getByRole('tab', {name:'Gym dates'})).toHaveAttribute('aria-selected','true');
-  await page.getByRole('tab', {name:'Announcements'}).click();
-  await swipePanel(page, '#crew-panel', 50);
-  await expect(page.getByRole('tab', {name:'Gym dates'})).toHaveAttribute('aria-selected','true');
   await swipePanel(page, '#crew-panel', 50);
   await expect(page.getByRole('tab', {name:'Friends',exact:true})).toHaveAttribute('aria-selected','true');
   await expect(page.locator('#page-crew')).toHaveClass(/active/);
@@ -264,16 +251,16 @@ test('Announcements slides sideways and stays animated when posts load', async (
   await expect(page.getByRole('tab', {name:'Leaderboard'})).toHaveAttribute('aria-selected','true');
 
   const transitionPanels = await page.evaluate(() => {
-    document.getElementById('crew-tab-announcements').click();
+    document.getElementById('crew-tab-dates').click();
     return [...document.querySelectorAll('.section-slide-stage [data-key^="panel-"]')].map(panel => panel.dataset.key);
   });
-  expect(transitionPanels).toEqual(['panel-ranking','panel-friends','panel-dates']);
+  expect(transitionPanels).toEqual(['panel-ranking','panel-friends']);
   await expect(page.locator('.section-slide-stage')).toHaveCount(0);
   const returnPanels = await page.evaluate(() => {
     document.getElementById('crew-tab-ranking').click();
     return [...document.querySelectorAll('.section-slide-stage [data-key^="panel-"]')].map(panel => panel.dataset.key);
   });
-  expect(returnPanels).toEqual(['panel-announcements','panel-dates','panel-friends']);
+  expect(returnPanels).toEqual(['panel-dates','panel-friends']);
 });
 
 test('a bodygraph tap settles the moving screen before scrolling to its rank card', async ({page}) => {
