@@ -6,8 +6,8 @@ import { exerciseFamily, changeExerciseVariant, variantAlreadyIn } from './exerc
 import { attachmentFor, gripFor } from './attachments.js';
 
 const definitions = [
- ['Lateral raise',['Dumbbell Lateral Raise','Cable Lateral Raise','Machine Lateral Raise','Plate-Loaded Lateral Raise','Lean-Away Lateral Raise','Cable Seated Lateral Raise','Seated Side Lateral Raise','Lateral Raise - With Bands']],
- ['Rear delt fly',['Rear Delt Fly','Cable Rear Delt Fly','Reverse Pec Deck','Plate-Loaded Rear Delt Fly','Bent-Over Rear Delt Raise','Reverse Flyes','Dumbbell Lying Rear Lateral Raise','Lying Rear Delt Raise','Seated Dumbbell Rear Delt Raise','Band Reverse Fly']],
+ ['Lateral raise',['Dumbbell Lateral Raise','Cable Lateral Raise','Machine Lateral Raise','Plate-Loaded Lateral Raise','Lean-Away Lateral Raise','Cable Seated Lateral Raise','Behind-the-Back Single-Arm Cable Lateral Raise','Seated Single-Arm Cable Lateral Raise','Seated Side Lateral Raise','Lateral Raise - With Bands']],
+ ['Rear delt fly',['Rear Delt Fly','Cable Rear Delt Fly','Chest-Supported Single-Arm Cable Rear Delt Fly','Reverse Pec Deck','Plate-Loaded Rear Delt Fly','Bent-Over Rear Delt Raise','Reverse Flyes','Dumbbell Lying Rear Lateral Raise','Lying Rear Delt Raise','Seated Dumbbell Rear Delt Raise','Band Reverse Fly']],
  ['Front raise',['Cable Front Raise','Dumbbell Front Raise','Plate Front Raise','Front Two-Dumbbell Raise','Single Dumbbell Raise']],
  ['Shoulder press',['Overhead Press','Dumbbell Shoulder Press','Seated Dumbbell Shoulder Press','Machine Shoulder Press','Smith Machine Shoulder Press','Seated Barbell Press','Cable Shoulder Press','Seated Cable Shoulder Press','Standing Dumbbell Shoulder Press','Two-Arm Kettlebell Military Press','Kettlebell Seated Press','Plate-Loaded Shoulder Press','Standing Palms-In Dumbbell Press','Shoulder Press - With Bands']],
  ['Arnold press',['Arnold Press','Kettlebell Arnold Press']],
@@ -37,7 +37,7 @@ const definitions = [
  ['Concentration curl',['Concentration Curl','Single-Arm Concentration Curl','Standing Concentration Curl','Seated Close-Grip Concentration Barbell Curl']],
  ['Spider curl',['Spider Curl','Incline Bench Spider Curl','Standing Dumbbell Curl Over Incline Bench']],
  ['Reverse curl',['Reverse Curl','Reverse Cable Bicep Curls','Barbell Reverse Curl','Standing Dumbbell Reverse Curl','Reverse Plate Curls']],
- ['Triceps pushdown',['Triceps Pushdown','Rope Triceps Pushdown','Straight-Bar Triceps Pushdown','V-Bar Triceps Pushdown','Reverse-Grip Triceps Pushdown']],
+ ['Triceps pushdown',['Triceps Pushdown','Rope Triceps Pushdown','Straight-Bar Triceps Pushdown','V-Bar Triceps Pushdown','Reverse-Grip Triceps Pushdown','Cross-Body Single-Arm Cable Triceps Pushdown']],
  ['Overhead triceps extension',['Overhead Triceps Extension','Cable Overhead Triceps Extension','Rope Overhead Cable Triceps Extension','Dumbbell Overhead Triceps Extension','Kettlebell Overhead Triceps Extension','Standing Overhead Barbell Triceps Extension','Seated Triceps Press']],
  ['Lying triceps extension',['Skull Crusher','EZ-Bar Skull Crusher','Dumbbell Skull Crusher','Cable Lying Triceps Extension','Lying Triceps Press','Band Skull Crusher']],
  ['Triceps kickback',['Triceps Kickback','Single-Arm Cable Kickback','Seated Bent-Over Two-Arm Dumbbell Triceps Extension','Standing Bent-Over Two-Arm Dumbbell Triceps Extension']],

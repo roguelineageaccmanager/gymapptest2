@@ -15,12 +15,12 @@ describe('movement families and explicit versions',()=>{
  });
  it('shows one selectable movement for side duplicates while preserving all source entries',()=>{
   expect(searchExerciseFamilies('cable lateral raise').filter(x=>x.family?.name==='Cable Lateral Raise')).toHaveLength(1);
-  expect(searchExerciseFamilies('single arm cable lateral raise')).toHaveLength(1);
+  expect(searchExerciseFamilies('single arm cable lateral raise').filter(x=>x.family?.name==='Cable Lateral Raise')).toHaveLength(1);
   expect(searchExerciseFamilies('plate loaded pulldown','Back','plate-loaded machine')).toHaveLength(1);
   expect(searchExerciseFamilies('plate loaded pulldown','Back','cable')).toHaveLength(0);
   expect(exerciseFamily('Plate-Loaded Row')).not.toBe(exerciseFamily('Plate-Loaded Low Row'));
   expect(exerciseFamily('Plate-Loaded Pulldown')).not.toBe(exerciseFamily('Lat Pulldown'));
-  expect(new Set(CATALOG.map(x=>exerciseId(x.name))).size).toBe(1054);
+  expect(new Set(CATALOG.map(x=>exerciseId(x.name))).size).toBe(1059);
  });
  it('preserves per-side working/warm-up counts, targets, notes and input data on live changes',()=>{
   const old={name:'Plate-Loaded Pulldown',cat:'back',sets:3,warmupSets:2,target:'8–12',rest:135,note:'Seat 3'};
