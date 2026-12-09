@@ -67,7 +67,7 @@ test('BLS and recipe portions survive a reload with their nutrient snapshots',as
   await open(page);await tab(page,'diet');
   const meal=page.locator('[data-meal=Breakfast]');
   await meal.locator('[data-diet-action=add]').click();
-  await page.locator('[data-food-method=search]').click();
+  await page.locator('[data-food-method=barcode]').click();
   await page.locator('[data-food-query]').fill('Vollkornbrot');
   await page.locator('[data-food-hit]').first().click();
   await page.getByLabel('Amount (g)',{exact:true}).fill('200');
@@ -109,24 +109,24 @@ test('package picker on a narrow phone preserves manual values through an unread
   await expect(sheet.locator('[data-package-status]')).toContainText('Could not read',{timeout:25000});
   await expect(sheet.locator('[name=protein]')).toHaveValue('8');
   const again=page.waitForEvent('filechooser');
-  await sheet.getByRole('button',{name:'Replace'}).click();await (await again).setFiles(image);
+  await sheet.getByRole('button',{name:'Replace photo'}).click();await (await again).setFiles(image);
   await expect(sheet.locator('[data-package-preview]')).toBeVisible();
   expect(await sheet.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
 });
 
-test('meal photo camera cancel and photo picker return to meal review',async({page})=>{
+test('label camera cancel and photo picker return to meal review',async({page})=>{
   await open(page);await tab(page,'diet');
   await page.locator('[data-meal=Lunch] [data-diet-action=add]').click();
-  await page.getByRole('button',{name:'Meal photo',exact:true}).click();
-  const sheet=page.getByRole('dialog',{name:'Scan meal photo'});
+  await page.getByRole('button',{name:'Nutrition label',exact:true}).click();
+  const sheet=page.getByRole('dialog',{name:'Scan nutrition label'});
   await sheet.getByRole('button',{name:'Take photo'}).click();
   await page.getByRole('dialog',{name:'Food camera'}).getByRole('button',{name:'Cancel'}).click();
   const event=page.waitForEvent('filechooser');await sheet.getByRole('button',{name:'Choose photo'}).click();
   const encoded=await page.evaluate(()=>document.createElement('canvas').toDataURL().split(',')[1]);
   await (await event).setFiles({name:'meal.png',mimeType:'image/png',buffer:Buffer.from(encoded,'base64')});
-  await expect(sheet.getByAltText('Selected meal')).toBeVisible();
-  await sheet.getByRole('button',{name:'Add another food'}).click();
-  await expect(sheet.locator('[name=food]').last()).toBeVisible();
+  await expect(sheet.locator('[data-package-preview]')).toBeVisible();
+  await expect(sheet.getByLabel('Selected package photo')).toBeVisible();
+  await expect(sheet.locator('[name=food]')).toBeVisible();
 });
 
 test('German label scan reviews a selected serving column with decimal commas',async({page})=>{

@@ -15,7 +15,7 @@ test('Diet uses themed meal and recent-food pickers', async ({page}) => {
   await sheetAction(page,'Save goals');
   await expect(page.locator('.energy-summary')).toContainText('2,200');
   const breakfast = page.locator('[data-meal=Breakfast]');
-  await breakfast.getByRole('button',{name:'Add food',exact:true}).click();
+  await breakfast.getByRole('button',{name:'Add food to Breakfast',exact:true}).click();
   await page.locator('[data-food-method=saved]').click();
   await page.getByRole('button',{name:/Recent foods/}).click();
   await page.getByRole('option',{name:'Oats',exact:true}).click();
@@ -61,11 +61,11 @@ test('Meals checklist keeps separate daily checks after reopening',async({page})
   await page.getByLabel('Remove Pack lunch').click();await expect(check).toHaveCount(0);
 });
 
-test('food search updates its best matches as the query changes', async ({page}) => {
+test('barcode lookup updates its catalogue matches as the query changes', async ({page}) => {
   await open(page);
   await tab(page,'diet');
-  await page.locator('[data-meal=Breakfast]').getByRole('button',{name:'Add food',exact:true}).click();
-  await page.locator('[data-food-method=search]').click();
+  await page.locator('[data-meal=Breakfast]').getByRole('button',{name:'Add food to Breakfast',exact:true}).click();
+  await page.locator('[data-food-method=barcode]').click();
   const search = page.locator('[data-food-query]');
   const first = page.locator('[data-food-hit] b').first();
   for (const query of ['c', 'chicken', 'Vollkornbrot']) {
