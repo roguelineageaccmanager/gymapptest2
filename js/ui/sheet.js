@@ -15,10 +15,11 @@ let counter = 0;
  * - onMount(sheet, close): wire up custom controls
  * - dismissible: false for a question that must be answered (no close button;
  *   Escape, the backdrop, dragging and Back do not close it)
+ * - navigation: use a consistent 'back' or 'close' button across a multi-step flow
  * - settleHistory: wait for native Back scroll restoration before returning a
  *   picker result that changes layout; ordinary save/auth results stay immediate
  */
-export function openSheet({ title, subtitle = '', body = '', actions = [], onMount, className = '', dismissible = true, settleHistory = false }) {
+export function openSheet({ title, subtitle = '', body = '', actions = [], onMount, className = '', dismissible = true, settleHistory = false, navigation = 'auto' }) {
   return new Promise((resolve) => {
     const id = 'sheet-title-' + ++counter;
     const root = document.getElementById('sheetRoot');
@@ -28,17 +29,18 @@ export function openSheet({ title, subtitle = '', body = '', actions = [], onMou
       <form class="sheet ${className}" role="${dismissible ? 'dialog' : 'alertdialog'}" aria-modal="true" aria-labelledby="${id}" tabindex="-1" novalidate>
         <div class="sheet-handle" aria-hidden="true"></div>
         <header class="sheet-head">
-
+          ${dismissible && navigation === 'back' ? html`<button type="button" class="icon-btn sheet-close" data-sheet-close aria-label="Back">${icons.back}</button>` : ''}
           <div>
             <h2 id="${id}">${title}</h2>
             ${subtitle ? html`<p class="sheet-sub">${subtitle}</p>` : ''}
           </div>
-          ${dismissible ? html`<button type="button" class="icon-btn sheet-close" data-sheet-close aria-label="Close">${icons.x}</button>` : ''}
+          ${dismissible && navigation !== 'back' ? html`<button type="button" class="icon-btn sheet-close" data-sheet-close aria-label="Close">${icons.x}</button>` : ''}
         </header>
         <div class="sheet-body" id="${id}-body">${body}<p class="form-status" aria-live="polite"></p></div>
         ${actions.length ? html`<div class="sheet-actions">${actions.map((a, i) => html`<button type="${a.submit ? 'submit' : 'button'}" class="btn btn-${a.tone || 'secondary'}" data-sheet-action="${i}">${a.label}</button>`)}</div>` : ''}
       </form>`);
     root.appendChild(backdrop);
+    document.documentElement.classList.add('sheet-open');
     updateToastReach();
     // Described by its first sentence of text, not the whole body.
     const lead = backdrop.querySelector('.sheet-body .sheet-text');
@@ -66,13 +68,15 @@ export function openSheet({ title, subtitle = '', body = '', actions = [], onMou
       const resolveClosed = () => settleHistory && value != null ? Promise.resolve(historyClosed).then(resolveValue) : resolveValue();
       backdrop.classList.remove('open');
       backdrop.classList.add('closing');
-      document.documentElement.classList.toggle('sheet-open', open.length > 0);
       // The exit animation is visual only; dismissed choices must stop being
       // interactive/exposed even when another picker opens immediately.
       backdrop.inert = true;
       backdrop.setAttribute('aria-hidden', 'true');
       updateToastReach();
-      setTimeout(() => backdrop.remove(), 180);
+      setTimeout(() => {
+        backdrop.remove();
+        if (!root.querySelector('.sheet-backdrop')) document.documentElement.classList.remove('sheet-open');
+      }, 180);
       const above = open[at];
       if (above) {
         // A sheet above this one is still open: it keeps the page inert and
@@ -118,7 +122,7 @@ export function openSheet({ title, subtitle = '', body = '', actions = [], onMou
     if (dismissible) enableDragToClose(sheet, () => { if (closable()) finish(null); });
     onMount?.(sheet, finish);
     const nav = sheet.querySelector('[data-sheet-close]');
-    if(nav && sheet.offsetHeight >= backdrop.clientHeight * 0.75){
+    if(nav && navigation === 'auto' && sheet.offsetHeight >= backdrop.clientHeight * 0.75){
       nav.setAttribute('aria-label','Back');
       replaceContent(nav,icons.back);
       nav.parentElement.prepend(nav);
@@ -127,7 +131,6 @@ export function openSheet({ title, subtitle = '', body = '', actions = [], onMou
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (done) return;
       backdrop.classList.add('open');
-      document.documentElement.classList.add('sheet-open');
       if (open.at(-1) === entry) (sheet.querySelector('[autofocus]') || sheet).focus({ preventScroll: true });
     }));
   });

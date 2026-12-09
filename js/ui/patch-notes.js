@@ -2,12 +2,26 @@ import { html } from '../core/dom.js';
 import { openSheet } from './sheet.js';
 import { openWhatsNew } from './tutorial.js';
 
+export const LATEST_UPDATE_NOTES = [
+  'Talk with Gemini using text, a photo, or both.',
+  'Matching barcode, nutrition label, and Create food screens.',
+  'Search favorites and review portions before logging.',
+  'Fixed Add friend contrast in clear themes.',
+];
+
 export function showPatchNotes() {
   return openSheet({ title: 'Patch notes', className: 'patch-notes-sheet', body: html`
-    <section class="release-notes"><h3>v5.4.2</h3><ul>
-      <li>Added wide-row Kelso shrugs, behind-the-back and seated single-arm cable lateral raises, chest-supported cable rear-delt flyes, and cross-body cable pushdowns.</li>
-      <li>More cable attachments and machine grips in Plan, including rotating D-handles, angled lat bars, low row handles, and neutral grips on compatible presses.</li>
-    </ul></section><details class="release-notes"><summary>v5.4.0</summary><ul>
+    <section class="release-notes"><h3>v5.4.9</h3><ul>${LATEST_UPDATE_NOTES.map(note=>html`<li>${note}</li>`)}</ul></section>
+    <details class="release-notes"><summary>v5.4.2</summary><ul>
+      <li>Pick a Glass theme to start with animated stars and outlines. Both can be turned off in Customize → Background.</li>
+      <li>Paired sets show a round number between the smaller L and R labels. Check both sides to finish the round and start your rest timer. Use Match to copy the weight and reps only if both sides did the same work.</li>
+      <li>Enter the weight of one dumbbell. A goblet squat or pullover with a shared dumbbell uses one entry.</li>
+      <li>Pull-ups and dips use your saved weigh-in in the volume calculation. Log just added kg, or enter the assistance on an assisted machine. Planks are measured in seconds, with your weigh-in shown for context.</li>
+      <li>Search Recline Curl for Incline Dumbbell Curl. Try a sample set and preview Glass in the update tour below.</li>
+    </ul></details><details class="release-notes"><summary>v5.4.1</summary><ul>
+      <li>Dumbbell exercises say kg, 1 dumbbell: enter the weight of one dumbbell.</li>
+      <li>The News and Updates tabs no longer get a box around them with outlines on.</li>
+    </ul></details><details class="release-notes"><summary>v5.4.0</summary><ul>
       <li>Plan by week: in Plan, choose By week and pick a workout or Rest for each day. Step ahead with the arrows to plan the coming weeks, and copy the week before in one tap.</li>
       <li>The week in Plan is lined up neatly, with the date inside each day in By week.</li>
       <li>Settings → About has an Install APK button in the browser version.</li>

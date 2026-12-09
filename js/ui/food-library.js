@@ -3,9 +3,11 @@ import {normalizeGTIN, labelProduct} from '../domain/food-diary.js';
 
 let catalog;
 const synonyms = {erdapfel:'kartoffel', erdäpfel:'kartoffel', paradeiser:'tomate', topfen:'quark', marille:'aprikose', faschiertes:'hackfleisch', karfiol:'blumenkohl'};
-export function libraryFields(barcode=false) {
-  return html`<label class="field"><span>${barcode?'Barcode number':'Search foods'}</span><input class="input" type="search" data-food-query placeholder="${barcode?'Enter barcode digits':'Topfen, rice…'}"></label>
-    <div data-food-hits></div><p class="muted small" data-food-source role="status"></p>`;
+export function libraryFields() {
+  return html`<div class="food-barcode-lookup">
+    <label class="field"><span>Barcode number</span><input class="input" type="search" data-food-query placeholder="Enter barcode digits"></label>
+    <div data-food-hits></div><p class="muted small" data-food-source role="status"></p>
+  </div>`;
 }
 
 // saved(code): a food this person already saved for the barcode; missing(code): called when
