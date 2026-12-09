@@ -1292,3 +1292,8 @@ Requested by the owner; build after the usage limit resets. Don't run the full C
 - Gym dates: a comment thread under each date (`.gd-chat`, latest 5, "Show all N comments", one-line input, 300 chars, delete own). Loaded with the dates in one `date_id=in.(...)` query (cloud/gym-dates.js `loadDates`, `postComment`, `deleteComment`). Hidden silently while the table is missing (PGRST205/42P01/404).
 - Needs migration 20261207130000_gym_date_comments.sql (table `gym_date_comments`, visibility = `private.gym_date_visible`, insert grant only on date_id/body, touches the date for live updates). Written, NOT applied. user_id references profiles(id) (= auth.users id) so the username can be embedded.
 - CSS block "Friends cards and date comments (Dec 2026)" at the end of css/app.css. Checked with Python Playwright at 390x844 (dark and light); vitest/eslint/e2e not run; sw hash not bumped.
+
+## 5.4.2 exercise library update
+
+- Brought the PPLUL variants from the preview into the release and added three distinct single-arm cable movements: seated lateral raise, chest-supported rear-delt fly, and cross-body triceps pushdown. Wide-row Kelso shrug defaults to one set at 12–15 reps. Behind-the-back lateral raise defaults to two working sets per arm.
+- Rotating D-handle is a one-hand attachment. Angled lat and multi-grip parallel bars are two-hand attachments for compatible cable rows and pulldowns. Fixed handle choices are available on the supported low rows, wide rows, plate-loaded pulldowns, chest presses, and triceps dip machine. The additions reuse existing setup storage and do not rewrite saved routines or sessions.

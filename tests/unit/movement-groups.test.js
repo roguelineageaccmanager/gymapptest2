@@ -2,14 +2,14 @@ import {it,expect} from 'vitest';
 import {CATALOG} from '../../js/domain/catalog.js';
 import {exerciseId} from '../../js/domain/exercises.js';
 import {MOVEMENTS,movementFor,searchMovements,changeMovement,equipmentOptions} from '../../js/domain/movement-groups.js';
-import {attachmentFor,attachmentOptions} from '../../js/domain/attachments.js';
+import {attachmentArms,attachmentFor,attachmentOptions,gripOptions} from '../../js/domain/attachments.js';
 import {sanitizeWorkout,mergePlans} from '../../js/domain/plan.js';
 import {sanitizeLogs,mergeLogs} from '../../js/domain/logs.js';
 import {rankModel} from '../../js/domain/rank-models.js';
 
 it('represents every original identity once without merging rank/history identities',()=>{
  const ids=MOVEMENTS.flatMap(m=>m.variants.map(e=>exerciseId(e.name)));
- expect(new Set(ids).size).toBe(1054);expect(ids.length).toBe(1054);
+ expect(new Set(ids).size).toBe(1059);expect(ids.length).toBe(1059);
  expect(MOVEMENTS.length).toBeLessThan(700);
  for(const entry of CATALOG)expect(movementFor(entry.name).variants.some(v=>exerciseId(v.name)===exerciseId(entry.name)),entry.name).toBe(true);
  expect(movementFor('Single-Arm Plate-Loaded Low Row')).toBe(movementFor('Seated Cable Row'));
@@ -77,4 +77,22 @@ it('offers reviewed cuff placements and cable attachments without duplicating ex
  }
  expect(sanitizeWorkout([{name:'Single-Arm Cable Lateral Raises',attachment:'upperarmcuff',sets:4,unilateral:true}])[0].attachment).toBe('upperarmcuff');
  expect(MOVEMENTS.length).toBe(count);
+});
+
+it('keeps new cable setups and fixed machine grips compatible with their exercises',()=>{
+ const name = 'Behind-the-Back Single-Arm Cable Lateral Raise';
+ expect(attachmentOptions(name)).toContain('rotatinghandle');
+ expect(attachmentArms('Cross-Body Single-Arm Cable Triceps Pushdown','rotatinghandle')).toBe('one');
+ expect(attachmentOptions(name)).not.toContain('parallelbar');
+ expect(attachmentArms('Lat Pulldown','parallelbar')).toBe('two');
+ expect(attachmentOptions('Lat Pulldown')).toEqual(expect.arrayContaining(['angledlatbar','parallelbar']));
+ expect(attachmentOptions('Plate-Loaded Pulldown')).not.toContain('parallelbar');
+ expect(gripOptions('Single-Arm Plate-Loaded Low Row')).toEqual(expect.arrayContaining(['low','closeNeutral']));
+ expect(sanitizeWorkout([
+   {name,unilateral:true,sets:4,attachment:'rotatinghandle'},
+   {name:'Plate-Loaded Low Row',sets:2,grip:'closeNeutral'},
+ ])).toEqual([
+   expect.objectContaining({name,sets:4,attachment:'rotatinghandle'}),
+   expect.objectContaining({name:'Plate-Loaded Low Row',sets:2,grip:'closeNeutral'}),
+ ]);
 });

@@ -2,7 +2,7 @@ import { CATALOG } from './catalog.js';
 import { exerciseId } from './exercises.js';
 
 // Setup metadata, not a new exercise identity or strength multiplier.
-export const ATTACHMENTS={none:'None',handle:'D-handle',handles:'Handles',rope:'Rope',bar:'Straight bar',ezbar:'EZ bar',vbar:'Close-grip V-bar',cuff:'Wrist cuff',ankle:'Ankle cuff',forearmcuff:'Forearm cuff',upperarmcuff:'Upper-arm cuff',shortrope:'Short rope',longrope:'Long rope',latbar:'Wide lat bar',neutralhandle:'Close-grip neutral handle',mediumhandle:'Medium neutral handle',widehandle:'Wide neutral handle',strap:'Cable strap',liftingstraps:'Lifting straps'};
+export const ATTACHMENTS={none:'None',handle:'D-handle',rotatinghandle:'Rotating D-handle',handles:'Handles',rope:'Rope',bar:'Straight bar',ezbar:'EZ bar',vbar:'Close-grip V-bar',cuff:'Wrist cuff',ankle:'Ankle cuff',forearmcuff:'Forearm cuff',upperarmcuff:'Upper-arm cuff',shortrope:'Short rope',longrope:'Long rope',latbar:'Wide lat bar',angledlatbar:'Angled lat bar',parallelbar:'Multi-grip parallel bar',neutralhandle:'Close-grip neutral handle',mediumhandle:'Medium neutral handle',widehandle:'Wide neutral handle',strap:'Cable strap',liftingstraps:'Lifting straps'};
 
 // Catalogue movements whose names don't match the common cable families.
 const cableSetups = new Map([
@@ -35,8 +35,8 @@ const cableExercises = new Set(CATALOG.filter(entry=>entry.equipment==='cable').
 // handles and lat/neutral bars need both hands. Movements that use two cables at
 // once (flyes, crossovers, raises) or hold one attachment with both hands (Pallof,
 // chops, crunches, pull-throughs) don't change with the attachment.
-const ONE_HAND=new Set(['handle','cuff','strap','forearmcuff','upperarmcuff']);
-const TWO_HAND=new Set(['handles','bar','ezbar','vbar','latbar','neutralhandle','mediumhandle','widehandle']);
+const ONE_HAND=new Set(['handle','rotatinghandle','cuff','strap','forearmcuff','upperarmcuff']);
+const TWO_HAND=new Set(['handles','bar','ezbar','vbar','latbar','angledlatbar','parallelbar','neutralhandle','mediumhandle','widehandle']);
 const unilateralIds=new Set(CATALOG.filter(entry=>entry.unilateral).map(entry=>exerciseId(entry.name)));
 const singleLimb=name=>unilateralIds.has(exerciseId(name))||/\b(?:single|one)[- ]?(?:arm|leg)\b|shotgun row/i.test(name);
 const twoCables=name=>/crossover|iron cross|\bfly|flye|lateral raise|rear.delt|side lateral|y.raise/i.test(name);
@@ -69,12 +69,12 @@ function baseAttachmentOptions(name){
  if(/v.bar/.test(n))return withGrip(['none','vbar']);
  if(/straight.bar/.test(n))return withGrip(['none','bar']);
  if(/hip (?:abduct|adduct)|glute kickback|single.leg cable kickback/.test(n))return ['none','ankle'];
- if(/lateral raise|rear delt fly|front raise|cable fly/.test(n))return ['none','handle','cuff','forearmcuff','upperarmcuff','strap'];
- if(/single.arm.*(?:tricep|pushdown)/.test(n))return ['none','handle','cuff','strap','rope','shortrope','longrope'];
- if(/single.arm.*curl/.test(n))return ['none','handle','handles','cuff','strap','rope','shortrope','longrope','bar','ezbar','vbar'];
- if(/straight.arm.*pulldown/.test(n))return withGrip(['none','handle','handles','cuff','strap','rope','shortrope','longrope','bar','vbar','latbar','neutralhandle','mediumhandle','widehandle']);
+ if(/lateral raise|rear delt fly|front raise|cable fly/.test(n))return ['none','handle','rotatinghandle','cuff','forearmcuff','upperarmcuff','strap'];
+ if(/single.arm.*(?:tricep|pushdown)/.test(n))return ['none','handle','rotatinghandle','cuff','strap','rope','shortrope','longrope'];
+ if(/single.arm.*curl/.test(n))return ['none','handle','rotatinghandle','handles','cuff','strap','rope','shortrope','longrope','bar','ezbar','vbar'];
+ if(/straight.arm.*pulldown/.test(n))return withGrip(['none','handle','handles','cuff','strap','rope','shortrope','longrope','bar','vbar','latbar','angledlatbar','parallelbar','neutralhandle','mediumhandle','widehandle']);
  if(/curl|tricep|pushdown|crunch|face pull/.test(n))return ['none','handle','handles',...(/curl|tricep|pushdown/.test(n)?['cuff']:[]),'strap','rope','shortrope','longrope','bar','ezbar','vbar'];
- if(/row|pulldown|fly|press|wood chop|woodchop|pullover/.test(n))return withGrip(['none','handle','handles',...(/row|pulldown|fly/.test(n)?['cuff']:[]),'strap','rope','shortrope','longrope','bar','vbar',...(/row|pulldown/.test(n)?['latbar','neutralhandle','mediumhandle','widehandle']:[])]);
+ if(/row|pulldown|fly|press|wood chop|woodchop|pullover/.test(n))return withGrip(['none','handle','handles',...(/row|pulldown|fly/.test(n)?['cuff']:[]),'strap','rope','shortrope','longrope','bar','vbar',...(/row|pulldown/.test(n)?['latbar','angledlatbar','parallelbar','neutralhandle','mediumhandle','widehandle']:[])]);
  return cableExercises.has(exerciseId(name))?['none','handle','handles','bar','rope','cuff','ankle']:[];
 }
 export function attachmentFor(name,value){return typeof value==='string'&&attachmentOptions(name).includes(value)?value:undefined;}
@@ -107,6 +107,8 @@ export const GRIPS = {
   wide: 'Wide',
   wideNeutral: 'Wide neutral',
   underhand: 'Underhand',
+  closeNeutral: 'Close neutral',
+  parallel: 'Parallel handles',
 };
 
 // Fixed-handle machine options are model-dependent. Match known equipment
@@ -114,10 +116,16 @@ export const GRIPS = {
 const gripsByExercise = new Map([
   ['lying t bar row', ['high', 'low', 'neutral', 'overhand', 'angled', 'wide']],
   ['t bar row kelso shrug', ['high', 'low', 'neutral', 'wide']],
-  ['plate loaded wide row', ['wide', 'wideNeutral', 'overhand']],
+  ['plate loaded wide row', ['wide', 'wideNeutral', 'overhand', 'angled']],
+  ['wide row machine kelso shrug', ['wide', 'wideNeutral', 'overhand']],
   ['t bar row', ['neutral', 'overhand', 'wide', 'underhand']],
   ['plate loaded row', ['neutral', 'overhand']],
-  ['plate loaded low row', ['neutral', 'overhand']],
+  ['plate loaded low row', ['low', 'neutral', 'overhand', 'closeNeutral', 'underhand']],
+  ['plate loaded pulldown', ['neutral', 'overhand', 'underhand', 'wide', 'parallel']],
+  ['plate loaded chest press', ['neutral', 'overhand', 'angled']],
+  ['machine incline chest press', ['neutral', 'overhand', 'angled']],
+  ['plate loaded incline chest press', ['neutral', 'overhand', 'angled']],
+  ['plate loaded triceps dip', ['neutral', 'overhand']],
   ['iso lateral row machine', ['neutral', 'wideNeutral', 'overhand']],
 ]);
 export function gripOptions(name) {

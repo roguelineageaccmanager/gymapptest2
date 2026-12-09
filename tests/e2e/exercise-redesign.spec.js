@@ -227,6 +227,7 @@ test('low row pairs grip and attachment on a narrow phone', async ({page}) => {
   await tab(page,'plan');
   await page.locator('[data-edit="Pull"]').click();
   const row = await openPlanExercise(page,'Single-Arm Plate-Loaded Low Row');
+  await expect(page.locator('#page-plan')).toHaveCSS('transform', 'none');
   const bounds = await Promise.all(['exercise-equipment','grip','attachment'].map(field => row.locator('[data-choice='+field+']').boundingBox()));
   const [equipment,grip,attachment] = bounds;
   expect(grip.y).toBe(attachment.y);
