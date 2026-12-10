@@ -1312,3 +1312,9 @@ Requested by the owner; build after the usage limit resets. Don't run the full C
 
 - On iOS, the gradient lives on a viewport-fixed layer and navigation follows the visible viewport at normal zoom. Text fields have a 16 px minimum before focus. Pinch zoom stays available.
 - Workout fields accept Enter to move to the next field, plus Next field and Done typing above the iPhone keyboard. Set completion remains explicit.
+
+## 5.4.13 exercise catalogue for web and Android
+
+- The signed 5.4.11 APK contained all eight featured lifts, but its catalogue search ranked the competition variant first for plain Bench Press and lacked 38 preview identities. The updated catalogue includes those 38 across lifts, machine setups and conditioning. It retains all 1,059 previous catalogue identities.
+- Plan and Quick Workout show Popular exercises in the default picker. Shared search data resolves common English labels and gym shorthand across the plan, session and rank calculator. Search aliases do not change saved exercise names or history.
+- High-Pulley Cable Wrist Extension keeps its existing Meow Curls storage identity. Behind-the-Back Cable Wrist Curl logs wrist flexion with a bar on a low cable.

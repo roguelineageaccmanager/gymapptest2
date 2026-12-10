@@ -21,7 +21,7 @@ describe('expanded exercise catalogue', () => {
       expect(exerciseId(current.name)).toBe(exerciseId(old.name));
     }
     const oldIds = new Set(before.map(x => exerciseId(x.name)));
-    expect(searchCatalog('').filter(x => !oldIds.has(exerciseId(x.name)))).toHaveLength(763);
+    expect(searchCatalog('').filter(x => !oldIds.has(exerciseId(x.name)))).toHaveLength(801);
   });
   it('displays the one-arm pulldown correctly for both saved name formats', () => {
     const label = 'Single-Arm Plate-Loaded Lat Pulldown';
@@ -49,6 +49,24 @@ describe('expanded exercise catalogue', () => {
     expect(searchCatalog('precher curl', 'Chest')).toHaveLength(0);
   });
 
+  it('puts common lifts and gym shorthand ahead of qualified variations', () => {
+    for (const [query, name, display = name] of [
+      ['bench press', 'Barbell Bench Press', 'Bench Press'],
+      ['normal bench', 'Barbell Bench Press', 'Bench Press'],
+      ['comp bench', 'Bench Press - Powerlifting', 'Competition Bench Press'],
+      ['rdl', 'Romanian Deadlift'],
+      ['ohp', 'Overhead Press'],
+      ['lpd', 'Lat Pulldown'],
+      ['recline curl', 'Incline Dumbbell Curl'],
+      ['meow curl', 'Meow Curls', 'High-Pulley Cable Wrist Extension'],
+      ['back wrist curl', 'Behind-the-Back Cable Wrist Curl'],
+      ['spoto press', 'Hover-Pause Barbell Bench Press'],
+      ['katana extension', 'Single-Arm Cross-Body Overhead Cable Extension', 'Single-Arm Cross-Body Cable Triceps Extension'],
+      ['selectorized row', 'Machine Low Row'],
+    ]) expect(searchMovements(query)[0], query).toMatchObject({name, displayName:display});
+    expect(searchMovements('bench press', 'All', 'dumbbell').some(x => x.name === 'Flat Dumbbell Bench Press')).toBe(true);
+    expect(searchCatalog('arm bike')[0]).toMatchObject({name:'Upper Body Ergometer',kind:'cardio'});
+  });
   it('finds every requested movement with instructions and valid muscle metadata', () => {
     for (const query of required) {
       const found = searchCatalog(query);
@@ -114,11 +132,11 @@ describe('expanded exercise catalogue', () => {
     for (const x of CATALOG) for (const image of x.images) expect(image).toMatch(/^https:\/\/raw\.githubusercontent\.com\/yuhonas\/free-exercise-db\/f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5\/exercises\/[^/]+\/[01]\.jpg$/);
     for (const name of ['Plate-Loaded Low Row', 'Plate-Loaded Pulldown', 'Supinating Dumbbell Curl', 'Seated Lumbar Extension Machine', 'Cable Wrist Extension']) expect(searchCatalog(name).find(x => x.name === name).images).toEqual([]);
   });
-  it('includes 647 more movements with complete offline instructions', () => {
+  it('includes 682 more movements with complete offline instructions', () => {
     const oldIds = new Set(firstExpansion.map(x => exerciseId(x.name)));
     const newEntries = searchCatalog('').filter(x => !x.modeVariantOf && !oldIds.has(exerciseId(x.name)));
-    expect(newEntries).toHaveLength(647);
-    expect(searchCatalog('')).toHaveLength(1059);
+    expect(newEntries).toHaveLength(682);
+    expect(searchCatalog('')).toHaveLength(1097);
     for (const entry of newEntries) {
       expect(entry.instructions.length, entry.name).toBeGreaterThan(0);
       expect(entry.name.length).toBeLessThanOrEqual(80);
@@ -141,7 +159,7 @@ describe('expanded exercise catalogue', () => {
 
   it('lists plate-loaded equipment with distinct identities and load-based ranks', () => {
     const plateLoaded = searchCatalog('', 'All', 'plate-loaded machine');
-    expect(plateLoaded).toHaveLength(47);
+    expect(plateLoaded).toHaveLength(50);
     for (const entry of plateLoaded) {
       expect(movement(entry.name)).toMatchObject({mode:'load'});
       expect(movement(entry.name).reference).toBeGreaterThan(0);

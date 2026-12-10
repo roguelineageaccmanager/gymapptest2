@@ -16,7 +16,7 @@ const references = { chest:1, back:1, shoulders:.6, biceps:.4, triceps:.5,
   forearms:.25, quads:1.5, hamstrings:1, calves:1, hips:1.5, abs:.4, lowerback:.8 };
 // Verified single shared implement in the catalogue instructions/demonstrations.
 const sharedDumbbells = new Set(['Dumbbell Pullover','Straight-Arm Dumbbell Pullover',
-  'Bent-Arm Dumbbell Pullover','Seated Triceps Press','Close-Grip Dumbbell Press',
+  'Bent-Arm Dumbbell Pullover','Seated Triceps Press','Close-Grip Dumbbell Press','Dumbbell Goblet Squat',
   'Plie Dumbbell Squat'].map(exerciseId));
 // Per-implement logging does not change legacy one-row versus L/R tracking.
 const perKettlebell = new Set(['Kettlebell Arnold Press','Kettlebell Seated Press',

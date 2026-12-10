@@ -1,6 +1,6 @@
 // Reviewed picker groups, never identity/rank aliases. Different angles, grips,
 // assistance and machine types remain concrete selectable versions underneath.
-import { CATALOG, searchCatalog, matchesCataloguePhrase } from './catalog.js';
+import { CATALOG, searchCatalog, matchesCataloguePhrase, matchesPreferredCatalogueName } from './catalog.js';
 import { exerciseId, exerciseDisplayName, matchesExerciseName } from './exercises.js';
 import { exerciseFamily, changeExerciseVariant, variantAlreadyIn } from './exercise-families.js';
 import { attachmentFor, gripFor } from './attachments.js';
@@ -93,6 +93,8 @@ for(const e of CATALOG){
  for(const v of variants)indexed.set(exerciseId(v.name),movement);
 }
 export const movementFor=name=>indexed.get(exerciseId(name));
+export const matchesExerciseSearch = (name, query) => matchesExerciseName(name, query) || matchesPreferredCatalogueName(name, query);
+
 export function pickerMovement(name, query, matches) {
   const movement = movementFor(name);
   if (!movement || !String(query || '').trim()) return movement;
@@ -127,7 +129,7 @@ export function searchMovements(query,group,equipment,allowed=null){
   seen.add(movement.id);
   const smith=/\bsmith\b/.test(exerciseId(query))||equipment==='smith machine';
   const setupName=exerciseFamily(e.name)?.name||e.name;
-  const specific = matchesExerciseName(e.name, query) || matches && movementVersions(movement).length === 1;
+  const specific = matchesExerciseSearch(e.name, query) || matches && movementVersions(movement).length === 1;
   const displayName = e.equipment==='cable' && setupName==='Cable Curl' && (equipment==='cable' || /cable/i.test(query)) ? 'Cable Curl' : movement.id === 't bar row' ? movement.name
     : specific ? exerciseDisplayName(e.name) : smith ? setupName.replace(/^Smith (?!Machine)/,'Smith Machine ') : movement.name;
   return [{...e,movement,displayName}];

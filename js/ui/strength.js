@@ -6,12 +6,12 @@ import { fmtShort } from '../core/dates.js';
 import { refresh } from '../core/router.js';
 import { listen } from '../core/store.js';
 import { cleanHiddenStatsExercises } from '../domain/settings.js';
-import { exerciseDisplayName, exerciseId, matchesExerciseName } from '../domain/exercises.js';
+import { exerciseDisplayName, exerciseId } from '../domain/exercises.js';
 import { state, saveSettings } from '../state.js';
 import { account } from '../cloud/sync.js';
 import { RANKS, movement, rankSet, rankSetupKey } from '../domain/ranks.js';
 import { isTimedCardioExercise } from '../domain/measurement.js';
-import { searchMovements, pickerMovement, hasExplicitEquipment } from '../domain/movement-groups.js';
+import { searchMovements, pickerMovement, hasExplicitEquipment, matchesExerciseSearch } from '../domain/movement-groups.js';
 import { chooseMovementVersion } from './exercise-picker.js';
 import { rankModelEntry } from '../domain/rank-models.js';
 import { BODY_GEOMETRY, BACK_ANCHORS } from './body-geometry.js';
@@ -356,7 +356,7 @@ export async function pickRankExercise(form) {
   const group=pickerMovement(name,query);
   if(group){
     const preferred=group.variants.find(e=>e.name===name)||group.variants[0];
-    const exact=matchesExerciseName(preferred.name,query);
+    const exact=matchesExerciseSearch(preferred.name,query);
     const picked=await chooseMovementVersion(form.querySelector('[data-pick-rank-exercise]'),group,preferred,!exact&&!hasExplicitEquipment(query,preferred),'All equipment',e=>!!movement(e.name).reference);
     if(!picked||account.user?.id!==owner||!form.isConnected)return;
     name=picked.name;

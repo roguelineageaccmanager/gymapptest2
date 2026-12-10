@@ -6,6 +6,11 @@ export const ATTACHMENTS={none:'None',handle:'D-handle',rotatinghandle:'Rotating
 
 // Catalogue movements whose names don't match the common cable families.
 const cableSetups = new Map([
+ ['meow curls', ['bar','ezbar']],
+ ['behind-the-back cable wrist curl', ['bar','ezbar']],
+ ['single-arm cross-body overhead cable extension', ['handle','rotatinghandle','cuff']],
+ ['cable y-raise', ['handles']],
+ ['lean-away cable lateral raise', ['handle','rotatinghandle','cuff']],
  ['cable wrist extension', ['handle','bar','ezbar']],
  ['cable wrist flexion', ['handle','bar','ezbar']],
  ['seated two-arm palms-up low-pulley wrist curl', ['bar','ezbar']],

@@ -10,6 +10,9 @@ export const CARDIO_MACHINE_ALIASES = {
   'Ski Erg': ['skierg', 'ski machine'],
   'Air Bike': ['fan bike'],
   'Assault Bike': [],
+  'Curved Treadmill Run': ['curved treadmill', 'manual treadmill'],
+  'Variable-Stride Elliptical': ['variable stride cross trainer', 'variable stride machine'],
+  'Upper Body Ergometer': ['arm bike', 'arm ergometer', 'ube'],
 };
 const cardioMachineIds = new Set(Object.keys(CARDIO_MACHINE_ALIASES).map(exerciseId));
 export const isTimedCardioExercise = name => cardioMachineIds.has(exerciseId(name));
