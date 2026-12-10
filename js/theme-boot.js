@@ -1,10 +1,13 @@
 // Restore the saved wallpaper before the stylesheet paints.
 (function () {
+  var root = document.documentElement;
+  var ios = /iP(?:hone|ad|od)/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  root.toggleAttribute('data-ios-web', ios);
   try {
     var settings = JSON.parse(localStorage.getItem('gymSettings') || '{}') || {};
     var t = settings.theme || {};
     var light = t.base === 'light' || (t.base === 'system' && window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches);
-    var root = document.documentElement;
     var clear = settings.clearBackgrounds === true;
     var glass = typeof settings.glassSurfaces === 'boolean' ? settings.glassSurfaces : settings.wallpaperGlass === true;
     root.toggleAttribute('data-no-backgrounds', clear);
