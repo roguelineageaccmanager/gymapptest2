@@ -5,6 +5,7 @@ import { openWhatsNew } from './tutorial.js';
 export const LATEST_UPDATE_NOTES = [
   'Bench Press and common gym names are easier to find.',
   'Added a Popular exercises section and 38 lifts and machine setups.',
+  'Restored Glass styling when saving a workout.',
 ];
 
 const iphoneNotes = [
