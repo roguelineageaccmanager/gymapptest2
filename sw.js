@@ -3,7 +3,7 @@
 // "Install update" in Settings (the page sends 'skip-waiting').
 const VERSION = '5.4.13';
 // Hash of the cached files (tools/sw-hash.mjs), so every change re-caches.
-const BUILD = '390d04cd28d0';
+const BUILD = '759a10bb44d6';
 const CACHE = 'tracker-' + VERSION + '-' + BUILD;
 // Chat push delivery is retired in this client.
 

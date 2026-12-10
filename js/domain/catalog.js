@@ -452,6 +452,8 @@ const searchNames = new Map(searchIndex.map(({ entry, title, preferred, aliases 
 
 export function matchesPreferredCatalogueName(name, query) {
   const text = searchText(query);
+  // A generic lateral raise should still offer cable and machine setups.
+  if (name === 'Dumbbell Lateral Raise' && /^lateral raises?$/.test(text)) return false;
   return !!text && (EXERCISE_SEARCH_ALIASES.get(name) || []).some(alias => searchText(alias) === text);
 }
 
