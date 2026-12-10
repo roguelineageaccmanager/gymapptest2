@@ -1328,3 +1328,8 @@ Requested by the owner; build after the usage limit resets. Don't run the full C
 ## 5.5.0 appearance update
 
 - Wallpaper, button finish, and workout controls layout can be chosen independently. The release includes the previously tested preview appearance controls.
+
+## 5.5.1
+
+- Automatic tours wait while Customize or Settings is open. The preview sample and hidden tour layers pass taps through.
+- Exercise removals in Stats and Plan pin Undo to the top safe area.

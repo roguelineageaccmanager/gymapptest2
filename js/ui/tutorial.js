@@ -226,7 +226,7 @@ export function openWhatsNew() {
 export function maybeShowTutorial() {
   // Automated browser tests start every run as a "new person"; they skip the tour.
   if (navigator.webdriver) return;
-  const quiet = () => !running && !document.querySelector('#sheetRoot .sheet-backdrop');
+  const quiet = () => document.body.dataset.page !== 'settings' && !running && !document.querySelector('#sheetRoot .sheet-backdrop, #session:not([hidden])');
   if (!seen()) {
     // Anyone with workouts, history or a signed-in account already knows the app.
     let signedIn = false;
