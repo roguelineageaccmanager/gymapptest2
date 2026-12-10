@@ -1,7 +1,7 @@
 import {state} from '../state.js';
 import { icons } from './icons.js';
 import {ATTACHMENTS,attachmentFor,attachmentOptions} from '../domain/attachments.js';
-import {exerciseId,exerciseDisplayName} from '../domain/exercises.js';
+import {exerciseId,exerciseDisplayName,exercisePickerLabel} from '../domain/exercises.js';
 import {exerciseFamily,sideLabel,variantAlreadyIn} from '../domain/exercise-families.js';
 import {equipmentOptions,equipmentLabel,movementVersions,searchMovements,hasExplicitEquipment,movementFor,pickerMovement,matchesExerciseSearch} from '../domain/movement-groups.js';
 import {defaultTarget,isTimedCardioExercise} from '../domain/measurement.js';
@@ -65,10 +65,10 @@ export function pickWorkoutExercise(exercises, lastUsed) {
     const matches = addableMovements(query).filter(item => matchesExerciseSearch(item.name,query) ? allowed(item) : item.movement.variants.some(allowed));
     const results = matches.slice(0, limit);
     return html`${recent.length ? html`<p class="muted small">Favorites and recent</p>${recent.map(entry => button(entry, exerciseDisplayName(entry.name), equipmentLabel(entry.equipment), true))}` : ''}
-      ${popular.length ? html`<h3>Popular exercises</h3>${popular.map(entry => button(entry, exerciseDisplayName(entry.name), equipmentLabel(entry.equipment), true))}` : ''}
+      ${popular.length ? html`<h3>Popular exercises</h3>${popular.map(entry => button(entry, exercisePickerLabel(entry.name), equipmentLabel(entry.equipment), true))}` : ''}
       <p class="picks-count muted small" role="status">${matches.length} movements</p>
       ${results.length ? results.map(entry => matchesExerciseSearch(entry.name,query)
-        ? button(entry, exerciseDisplayName(entry.name), equipmentLabel(entry.equipment))
+        ? button(entry, exercisePickerLabel(entry.name), equipmentLabel(entry.equipment))
         : button(entry, entry.displayName, equipmentOptions(entry.movement).map(value=>equipmentLabel(value,entry.movement)))) : html`<p class="muted">No matching exercises.</p>`}
       ${matches.length > limit ? html`<button type="button" class="btn btn-soft library-more" data-quick-more>Show ${Math.min(pageSize, matches.length - limit)} more</button>` : ''}`;
   };

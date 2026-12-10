@@ -1,7 +1,7 @@
 // Reviewed picker groups, never identity/rank aliases. Different angles, grips,
 // assistance and machine types remain concrete selectable versions underneath.
 import { CATALOG, searchCatalog, matchesCataloguePhrase, matchesPreferredCatalogueName } from './catalog.js';
-import { exerciseId, exerciseDisplayName, matchesExerciseName } from './exercises.js';
+import { exerciseId, exercisePickerLabel, matchesExerciseName } from './exercises.js';
 import { exerciseFamily, changeExerciseVariant, variantAlreadyIn } from './exercise-families.js';
 import { attachmentFor, gripFor } from './attachments.js';
 
@@ -120,7 +120,9 @@ export function movementVersions(movement,equipment){
 }
 export function searchMovements(query,group,equipment,allowed=null){
  const seen=new Set();
- const found = searchCatalog(query,group,equipment).filter(entry => !allowed || allowed(entry));
+ const eligible = searchCatalog(query,group,equipment).filter(entry => !allowed || allowed(entry));
+ const isExact = entry => matchesExerciseSearch(entry.name, query);
+ const found = eligible.some(isExact) ? eligible.filter(entry => isExact(entry) || matchesCataloguePhrase(entry.name, query)) : eligible;
  const matches = String(query || '').trim() ? new Set(found.map(entry => exerciseId(entry.name))) : undefined;
  return found.flatMap(e=>{
   const group=pickerMovement(e.name,query,matches);
@@ -131,7 +133,7 @@ export function searchMovements(query,group,equipment,allowed=null){
   const setupName=exerciseFamily(e.name)?.name||e.name;
   const specific = matchesExerciseSearch(e.name, query) || matches && movementVersions(movement).length === 1;
   const displayName = e.equipment==='cable' && setupName==='Cable Curl' && (equipment==='cable' || /cable/i.test(query)) ? 'Cable Curl' : movement.id === 't bar row' ? movement.name
-    : specific ? exerciseDisplayName(e.name) : smith ? setupName.replace(/^Smith (?!Machine)/,'Smith Machine ') : movement.name;
+    : specific ? exercisePickerLabel(e.name) : smith ? setupName.replace(/^Smith (?!Machine)/,'Smith Machine ') : movement.name;
   return [{...e,movement,displayName}];
  });
 }

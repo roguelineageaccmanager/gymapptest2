@@ -52,10 +52,10 @@ test('the row rank sheet floats clear of the phone edges and identifies the scor
   await expect(sheet.locator('.rank-formula')).toContainText('40 kg for everyone');
   for (const width of [320, 390, 800]) {
     await page.setViewportSize({width, height:640});
-    const box = await sheet.boundingBox();
-    expect(box.x).toBeGreaterThanOrEqual(12);
-    expect(width - (box.x + box.width)).toBeGreaterThanOrEqual(12);
-    expect(640 - (box.y + box.height)).toBeGreaterThanOrEqual(12);
+    await expect.poll(async () => {
+      const box = await sheet.boundingBox();
+      return box ? Math.min(box.x, width - box.x - box.width, 640 - box.y - box.height) : 0;
+    }).toBeGreaterThanOrEqual(12);
     expect(await sheet.evaluate(el => {
       const style = getComputedStyle(el);
       return parseFloat(style.borderBottomLeftRadius) >= 20 && el.scrollWidth <= el.clientWidth;

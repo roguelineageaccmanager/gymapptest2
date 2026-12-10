@@ -5,7 +5,7 @@ import { streakBadge } from './streak.js';
 import { dayUnset, setRestDay, missingAttachments, paintPlanDot, initPlanAttention } from './plan-attention.js';
 import { measurement, targetValue, withUnit } from '../domain/measurement.js';
 import { exerciseFamily, sideLabel, changeExerciseVariant, variantAlreadyIn } from '../domain/exercise-families.js';
-import { exerciseDisplayName, sameExercise, workoutExerciseTitle } from '../domain/exercises.js';
+import { exerciseDisplayName, exercisePickerLabel, sameExercise, workoutExerciseTitle } from '../domain/exercises.js';
 // Plan: weekly schedule, routine library and the routine editor.
 import { sharedRoutinesPanel, loadSharing } from './sharing.js';
 import { $, html, raw, render, on, toast, busyAttr } from '../core/dom.js';
@@ -286,7 +286,7 @@ function searchResults(list) {
   // The count is read out to screen readers only; on screen the list speaks for itself.
   return html`<p class="sr-only picks-count" role="status">${all.length} movements${group === 'All' ? '' : ' · ' + group}${all.length > results.length ? ' · showing ' + results.length : ''}</p>${group!=='All'||equipment!=='All equipment'?html`<div class="library-results-head"><button type="button" class="link-btn" data-reset-library>Reset filters</button></div>`:''}
     ${recent.length ? html`<div class="library-recent"><h3>Favorites and recent</h3><div class="library-shortcuts">${recent.map(entry => html`<button type="button" class="pick" data-add="${entry.name}" data-add-recent data-key="recent-${entry.name}"><span class="row-main"><b>${exerciseDisplayName(entry.name)}</b><small>${equipmentLabel(entry.equipment, movementFor(entry.name))}</small></span><span class="pick-tag">${icons.plus} Add</span></button>`)}</div></div>` : ''}
-    ${popular.length ? html`<h3 class="library-all">Popular exercises</h3>${popular.map(entry => html`<div class="catalog-pick"><button type="button" class="pick" data-add-popular="${entry.name}" data-key="popular-${entry.name}"><span class="row-main"><b>${exerciseDisplayName(entry.name)}</b><small>${catalogueRegionLabels(entry).join(' / ')} · ${equipmentLabel(entry.equipment, movementFor(entry.name))}</small></span><span class="pick-tag">${icons.plus} Add</span></button></div>`)}` : ''}
+    ${popular.length ? html`<h3 class="library-all">Popular exercises</h3>${popular.map(entry => html`<div class="catalog-pick"><button type="button" class="pick" data-add-popular="${entry.name}" data-key="popular-${entry.name}"><span class="row-main"><b>${exercisePickerLabel(entry.name)}</b><small>${catalogueRegionLabels(entry).join(' / ')} · ${equipmentLabel(entry.equipment, movementFor(entry.name))}</small></span><span class="pick-tag">${icons.plus} Add</span></button></div>`)}` : ''}
     ${recent.length || popular.length ? html`<h3 class="library-all">All exercises</h3>` : ''}
     ${results.map(x => {
       const available = x.movement.variants;
@@ -981,9 +981,9 @@ export function initPlan() {
     state.settings.favoriteExercises=[...list];saveSettings();renderPlan();
   });
   on(page,'click','[data-library-more]',()=>{
-    const firstNew = libraryLimit;
-    libraryLimit += libraryPageSize;
     const results = $('exResults');
+    const firstNew = results.querySelectorAll('.catalog-pick button').length;
+    libraryLimit += libraryPageSize;
     render(results, searchResults(list()));
     results.querySelectorAll('.catalog-pick button')[firstNew]?.focus();
   });
