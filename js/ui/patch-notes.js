@@ -3,6 +3,12 @@ import { openSheet } from './sheet.js';
 import { openWhatsNew } from './tutorial.js';
 
 export const LATEST_UPDATE_NOTES = [
+  'Animated stars work with Clear interface backgrounds.',
+  'Keep outlines works with any surface style.',
+  'Fixed Start workout contrast in clear themes.',
+];
+
+const previousUpdateNotes = [
   'Talk with Gemini using text, a photo, or both.',
   'Matching barcode, nutrition label, and Create food screens.',
   'Search favorites and review portions before logging.',
@@ -11,7 +17,8 @@ export const LATEST_UPDATE_NOTES = [
 
 export function showPatchNotes() {
   return openSheet({ title: 'Patch notes', className: 'patch-notes-sheet', body: html`
-    <section class="release-notes"><h3>v5.4.9</h3><ul>${LATEST_UPDATE_NOTES.map(note=>html`<li>${note}</li>`)}</ul></section>
+    <section class="release-notes"><h3>v5.4.10</h3><ul>${LATEST_UPDATE_NOTES.map(note=>html`<li>${note}</li>`)}</ul></section>
+    <details class="release-notes"><summary>v5.4.9</summary><ul>${previousUpdateNotes.map(note=>html`<li>${note}</li>`)}</ul></details>
     <details class="release-notes"><summary>v5.4.2</summary><ul>
       <li>Pick a Glass theme to start with animated stars and outlines. Both can be turned off in Customize → Background.</li>
       <li>Paired sets show a round number between the smaller L and R labels. Check both sides to finish the round and start your rest timer. Use Match to copy the weight and reps only if both sides did the same work.</li>

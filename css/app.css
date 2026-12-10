@@ -3714,14 +3714,24 @@ html:root .food-camera-controls .food-camera-torch[hidden] { display: none; }
 :root[data-keep-outlines] :is([data-key="appearance"], :is([data-key="appearance"], .customize-panel) > .theme-section):not(:focus-visible) {
   outline: 0;
 }
-/* Primary actions lose their filled accent; keep their label readable. */
-:root[data-keep-outlines] .btn-primary,
-html:root[data-keep-outlines] :is(#page-today .ready-start, #diet-panel .meal-add) { color: var(--text); }
+/* Primary actions keep their selected fill and ink together in clear mode. */
+html:root[data-no-backgrounds] body .btn.btn-primary:not(:disabled) {
+  background-color: var(--selected-bg, var(--accent)) !important;
+  color: var(--selected-ink, var(--accent-ink));
+}
+html:root[data-no-backgrounds] #diet-panel .meal-add { color: var(--text); }
 
 /* Animated stars: two fixed dot layers behind the page, twinkling with
    opacity only (composited, no repaint). Static with reduced motion. */
 :root[data-star-background] { --star: var(--text, #fff); }
 :root[data-star-background][data-theme=light] { --star: color-mix(in srgb, var(--text) 80%, transparent); --twinkle-low: .55; --twinkle-high: 1; }
+:root[data-star-background] #loadingScreen::before {
+  content: ''; position: absolute; inset: -211px 0 0; z-index: -1; pointer-events: none;
+  background-repeat: repeat;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-star-background] #loadingScreen::before { animation: star-fall-a 42s linear infinite; }
+}
 :root[data-star-background] body::before,
 :root[data-star-background] body::after {
   content: '';
@@ -3731,7 +3741,8 @@ html:root[data-keep-outlines] :is(#page-today .ready-start, #diet-panel .meal-ad
   pointer-events: none;
   background-repeat: repeat;
 }
-:root[data-star-background] body::before {
+:root[data-star-background] body::before,
+:root[data-star-background] #loadingScreen::before {
   background-image:
     radial-gradient(circle at 23px 41px, var(--star) 0 1px, transparent 1.6px),
     radial-gradient(circle at 131px 17px, var(--star) 0 .8px, transparent 1.4px),
@@ -3816,7 +3827,7 @@ html:root [data-key="appearance"] .theme-tile { min-width: 0; overflow: hidden; 
 }
 /* The appearance preview shows the clear look: no solid screen behind it, so the
    stars and wallpaper show through like on the real pages. Pinned, it blurs what scrolls under it. */
-:root:is([data-keep-outlines], [data-star-background]) .appearance-preview .preview-screen { background: transparent; }
+:root[data-no-backgrounds]:not([data-wallpaper]):is([data-keep-outlines], [data-star-background]) .appearance-preview .preview-screen { background: transparent; }
 :root:is([data-keep-outlines], [data-star-background]) .appearance-preview { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 :root[data-keep-outlines] .appearance-preview:not(:focus-visible) { outline: 1px solid var(--keep-outline); outline-offset: -1px; }
 
@@ -3911,14 +3922,13 @@ html:root :is(#page-crew, [data-slide-page="page-crew"]) .friend-cards .btn { ba
 #page-settings .customize-tabs button { padding-inline: 2px; font-size: clamp(11.5px, 3.3vw, 14px); white-space: nowrap; overflow-wrap: normal; }
 /* One panel per tab; only the chosen one shows. */
 .customize-panel { display: grid; gap: 14px; min-width: 0; }
-.customize-panel[hidden], .clear-glass-options[hidden] { display: none; }
+.customize-panel[hidden] { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .customize-panel:not([hidden]) { animation: customize-panel-in .22s ease-out; }
 }
 @keyframes customize-panel-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.clear-glass-options { display: grid; gap: 0; }
 .customize-panel .theme-section > .hint { margin: -6px 0 2px; line-height: 1.4; }
-.clear-glass-options > .hint, .customize-unlock { margin: 4px 0 0; line-height: 1.4; }
+.customize-unlock { margin: 4px 0 0; line-height: 1.4; }
 /* The locked stars hint reads as a pointer to the two switches above it. */
 .customize-unlock { padding: 8px 10px; border-radius: 12px; color: var(--text); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 /* Accent color is a group whose title opens it. */
@@ -3996,7 +4006,7 @@ html:has(.coach) body::before, html:has(.coach) body::after { animation-play-sta
 :root[data-keep-outlines] .coach-card .btn:not(:focus-visible) { outline: 1px solid var(--keep-outline); outline-offset: -1px; background: transparent; color: var(--text); }
 html:root[data-no-backgrounds] #session .session-footer { background: color-mix(in srgb, var(--bg) 45%, transparent) !important; border-color: transparent; box-shadow: none !important; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 html:root[data-no-backgrounds]:not([data-keep-outlines]) #session #sessionMain { background: var(--selected-bg, var(--accent)) !important; color: var(--selected-ink, var(--accent-ink, #fff)) !important; }
-html:root[data-keep-outlines] #session #sessionMain { background: transparent !important; color: var(--text) !important; outline: 1px solid var(--keep-outline); outline-offset: -1px; }
+html:root[data-no-backgrounds][data-keep-outlines] #session #sessionMain { background: transparent !important; color: var(--text) !important; outline: 1px solid var(--keep-outline); outline-offset: -1px; }
 :root[data-no-backgrounds] .warmup-sets tbody td { background: color-mix(in srgb, var(--text) 4%, transparent); }
 /* Workout screen follows the clear look: the page background (or wallpaper) without the
    accent glow, and the same falling stars as the pages behind it. */
@@ -4191,7 +4201,8 @@ html:root .member-profile .profile-stats { display: grid; grid-template-columns:
 html:root .member-profile .profile-stats > div { padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--text) 5%, transparent); }
 html:root .member-profile .profile-stats dt { font-size: 11px; color: var(--muted); }
 html:root .member-profile .profile-stats dd { margin: 2px 0 0; font-weight: 800; font-size: 16px; }
-:root[data-keep-outlines] .member-profile .profile-stats > div { outline: 1px solid var(--keep-outline); outline-offset: -1px; background: transparent; }
+:root[data-keep-outlines] .member-profile .profile-stats > div { outline: 1px solid var(--keep-outline); outline-offset: -1px; }
+:root[data-no-backgrounds][data-keep-outlines] .member-profile .profile-stats > div { background: transparent; }
 html:root .member-profile .cal-cell { aspect-ratio: auto; height: 38px; min-height: 0; border-radius: 10px; border-color: color-mix(in srgb, var(--text) 9%, transparent); }
 html:root .member-profile .cal-cell .cal-num { font-size: 13px; }
 html:root .member-profile :has(> .cal-cell) { gap: 6px !important; row-gap: 6px !important; }
@@ -4267,7 +4278,7 @@ html:root[data-star-background] .sheet::before { opacity: .65; }
    background is redrawn every frame, which made sheets and the Stats tab lag on phones. */
 html:root body .sheet-backdrop { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: rgba(0, 0, 0, .72) !important; }
 html:root body .sheet-backdrop .sheet { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-html:root[data-star-background] body .sheet-backdrop .sheet { background: color-mix(in srgb, var(--surface) 86%, #000 9%) !important; }
+html:root[data-no-backgrounds] body .sheet-backdrop .sheet { background: var(--page-bg, var(--bg)) !important; }
 /* The page's stars stop while a sheet covers it; the sheet has its own. */
 html:root.sheet-open[data-star-background] body::before,
 html:root.sheet-open[data-star-background] body::after,
