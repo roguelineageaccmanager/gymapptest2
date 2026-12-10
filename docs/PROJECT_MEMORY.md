@@ -1320,3 +1320,11 @@ Requested by the owner; build after the usage limit resets. Don't run the full C
 - High-Pulley Cable Wrist Extension keeps its existing Meow Curls storage identity. Behind-the-Back Cable Wrist Curl logs wrist flexion with a bar on a low cable.
 
 - Save workout and its confirmation use the active Glass colors, including Clear mode. The confirmation uses static tint and sheen over the existing dim layer.
+
+## Release numbering
+
+- Use patches 0 through 10 in each minor series. After .10, increment the minor and reset the patch to zero. This starts with 5.5.0 after the existing 5.4 releases.
+
+## 5.5.0 appearance update
+
+- Wallpaper, button finish, and workout controls layout can be chosen independently. The release includes the previously tested preview appearance controls.
