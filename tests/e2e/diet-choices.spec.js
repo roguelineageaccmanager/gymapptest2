@@ -129,3 +129,50 @@ test('global rank rows show a username and score without friend-only metadata',a
   expect(fields.text).toContain('Diamond 4');
   expect(fields.profile).toBe(false);
 });
+
+test('switches food sheets under one dim layer even when history is slow', async ({page}) => {
+  await open(page);
+  await tab(page, 'diet');
+  const root = page.locator('#sheetRoot');
+  await page.getByRole('button', { name: 'Add food to Breakfast', exact: true }).click();
+  const menu = page.getByRole('dialog', { name: 'Add food', exact: true });
+  await expect(menu).toBeVisible();
+  await expect.poll(() => root.evaluate(el => getComputedStyle(el, '::before').opacity)).toBe('1');
+  await root.evaluate(el => {
+    const historyBack = history.back;
+    history.back = () => {
+      history.back = historyBack;
+      setTimeout(() => historyBack.call(history), 300);
+    };
+    const dim = node => {
+      const match = getComputedStyle(node).backgroundColor.match(/^rgba\(.+, ([\d.]+)\)$/);
+      return match ? Number(match[1]) : 1;
+    };
+    const sample = () => {
+      if (!el.sheetDimFrames) return;
+      const style = getComputedStyle(el, '::before');
+      const color = style.backgroundColor.match(/^rgba\(.+, ([\d.]+)\)$/);
+      const screen = (color ? Number(color[1]) : 1) * Number(style.opacity);
+      const remaining = [...el.querySelectorAll('.sheet-backdrop')]
+        .reduce((light, panel) => light * (1 - dim(panel)), 1 - screen);
+      el.sheetDimFrames.push(1 - remaining);
+      requestAnimationFrame(sample);
+    };
+    el.sheetDimFrames = [];
+    requestAnimationFrame(sample);
+  });
+  await menu.getByRole('button', { name: 'Favorite foods' }).click();
+  const favorites = page.getByRole('dialog', { name: 'Favorite foods', exact: true });
+  await expect(favorites).toBeVisible();
+  await favorites.getByRole('button', { name: 'Back' }).click();
+  await expect(menu).toBeVisible();
+  await menu.getByRole('button', { name: 'Barcode', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Scan barcode' })).toBeVisible();
+  const frames = await root.evaluate(el => {
+    const values = el.sheetDimFrames;
+    delete el.sheetDimFrames;
+    return values;
+  });
+  expect(frames.length).toBeGreaterThan(10);
+  expect(frames.every(alpha => Math.abs(alpha - .72) < .02)).toBe(true);
+});
