@@ -289,9 +289,12 @@ test('glass surfaces can be enabled and disabled independently of the bottom bar
   }
   await streak.click();
   const dialog = page.getByRole('dialog', { name: 'Your streak' });
-  // No live blur under sheets (it redrew every frame over the moving stars); a darker scrim instead.
+  // One shared dim layer sits behind the dialog without live blur.
   await expect(dialog).toHaveCSS('backdrop-filter', 'none');
-  await expect(dialog.locator('..')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.72)');
+  await expect(dialog.locator('..')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  const dim = page.locator('#sheetRoot');
+  await expect.poll(() => dim.evaluate(el => getComputedStyle(el, '::before').opacity)).toBe('1');
+  expect(await dim.evaluate(el => getComputedStyle(el, '::before').backgroundColor)).toBe('rgba(0, 0, 0, 0.72)');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await plan.locator('.week-slot').first().click();
