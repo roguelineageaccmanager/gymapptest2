@@ -1297,3 +1297,8 @@ Requested by the owner; build after the usage limit resets. Don't run the full C
 
 - Brought the PPLUL variants from the preview into the release and added three distinct single-arm cable movements: seated lateral raise, chest-supported rear-delt fly, and cross-body triceps pushdown. Wide-row Kelso shrug defaults to one set at 12–15 reps. Behind-the-back lateral raise defaults to two working sets per arm.
 - Rotating D-handle is a one-hand attachment. Angled lat and multi-grip parallel bars are two-hand attachments for compatible cable rows and pulldowns. Fixed handle choices are available on the supported low rows, wide rows, plate-loaded pulldowns, chest presses, and triceps dip machine. The additions reuse existing setup storage and do not rewrite saved routines or sessions.
+
+## 5.4.10 appearance update
+
+- Animated stars work on clear backgrounds with Glass surfaces off. Keep outlines is available in every surface style. Both switches persist through reload.
+- Active primary actions retain their selected fill and text colors in clear mode, including Start workout. Clear dialogs use the chosen page color.

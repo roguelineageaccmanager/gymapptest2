@@ -98,3 +98,45 @@ test('workout progress advances along header and phone Back closes workout',asyn
   await page.goBack();
   await expect(page.locator('#session')).toBeHidden();
 });
+
+test('stars and outlines are independent of Glass and Start stays readable', async ({page}) => {
+  await page.route('**/cloud-config.js', route => route.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG={};' }));
+  await page.addInitScript(() => {
+    if (localStorage.getItem('gymSettings')) return;
+    localStorage.setItem('gymSettings', JSON.stringify({
+      theme: { base: 'dark', preset: 'custom', color: '#acbac9' },
+      backgroundColor: '#000000', selectedColor: '#acbac9', selectedTextColor: '#10212e',
+      glassSurfaces: false, wallpaperGlass: false, clearBackgrounds: false,
+    }));
+    localStorage.setItem('gymCustomWorkouts', JSON.stringify({ Legs: [{ name: 'Leg Press', sets: 2, target: '8–12' }] }));
+    localStorage.setItem('gymPlanSchedule', JSON.stringify({ [(new Date().getDay() + 6) % 7]: 'Legs' }));
+  });
+  await open(page);
+  const root = page.locator('html');
+  await page.locator('#page-today [data-open-settings]').click();
+  await page.locator('[data-customize="appearance"]').click();
+  await page.locator('[data-customize-tab="background"]').click();
+  const glass = page.getByLabel('Glass surfaces', { exact: true });
+  const clear = page.getByLabel('Clear interface backgrounds', { exact: true });
+  const outlines = page.getByLabel('Keep outlines', { exact: true });
+  const stars = page.getByLabel('Animated stars', { exact: true });
+  await expect(glass).not.toBeChecked();
+  await outlines.check();
+  await expect(root).toHaveAttribute('data-keep-outlines', '');
+  await expect(root).not.toHaveAttribute('data-glass-surfaces');
+  await expect(stars).toBeHidden();
+  await clear.check();
+  await stars.check();
+  await expect(root).toHaveAttribute('data-star-background', '');
+  await outlines.uncheck();
+  await expect(root).not.toHaveAttribute('data-keep-outlines');
+  await expect(root).toHaveAttribute('data-star-background', '');
+  await page.reload();
+  await expect(root).toHaveAttribute('data-star-background', '');
+  await expect(root).not.toHaveAttribute('data-glass-surfaces');
+  expect(await page.locator('body').evaluate(body => getComputedStyle(body, '::before').backgroundImage)).toContain('radial-gradient');
+  await expect(root).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  const start = page.getByRole('button', { name: 'Start workout', exact: true });
+  await expect(start).toHaveCSS('background-color', 'rgb(172, 186, 201)');
+  await expect(start).toHaveCSS('color', 'rgb(16, 33, 46)');
+});
