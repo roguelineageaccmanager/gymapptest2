@@ -463,6 +463,7 @@ function paintMain() {
   const btn = $('sessionMain');
   $('sessionCancel').hidden = !s.started || !!s.existing;
   $('sessionEditPlan').hidden = !s.started;
+  btn.toggleAttribute('data-save-workout', !!(s.existing || s.retro));
   $('sessionList').querySelectorAll('.d').forEach((box) => { box.disabled = !!s.preview || (!s.started && !s.retro); });
   btn.textContent = s.existing ? 'Save changes' : s.retro ? 'Save workout' : s.started ? 'Finish workout' : 'Start workout';
   $('sessionClockLabel').textContent = s.preview ? 'Preview' : s.started ? 'In gym' : s.retro ? fmtShort(s.date) : 'Not started';
@@ -735,6 +736,7 @@ async function finish() {
   const summary = `${done} of ${total} sets complete${partialSetText(partial)}${duration ? ' · ' + fmtClock(duration) : ''}.`;
   const answer = await openSheet({
     title:s.existing ? 'Save your changes?' : 'Finish and save this workout?',
+    className:'workout-save-sheet',
     body:html`<p>${summary}</p>${remindDate ? html`<label class="field"><span>Today’s body weight (optional)</span>
       <input class="input" type="number" inputmode="decimal" step="0.1" min="20" max="350" name="weighIn" placeholder="kg"></label>` : ''}`,
     actions:[{label:'Cancel',tone:'ghost'},{label:'Save workout',tone:'primary',submit:true,onClick:(close,sheet)=>{

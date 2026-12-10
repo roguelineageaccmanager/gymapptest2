@@ -18,6 +18,9 @@ export const exerciseName = name => canonical.get(normalizedExerciseName(name)) 
 export const exerciseId = name => normalizedExerciseName(exerciseName(name));
 export const sameExercise = (a, b) => exerciseId(a) === exerciseId(b);
 const displayNames = new Map([
+  ['meow curls', 'High-Pulley Cable Wrist Extension'],
+  ['lu raise', 'Overhead Plate Lateral Raise'],
+  ['single arm cross body overhead cable extension', 'Single-Arm Cross-Body Cable Triceps Extension'],
   ['hip abduction', 'Hip Abduction Machine'],
   ['hip adduction', 'Hip Adduction Machine'],
   ['jm press', 'Smith JM Press'],
@@ -29,6 +32,12 @@ const displayNames = new Map([
 // Stretch"); in plans and logs it always meant the lying leg curl machine (7 Dec 2026).
 export const storedExerciseName = name => normalizedExerciseName(name) === 'lying hamstring' ? 'Lying Leg Curl' : name;
 export const exerciseDisplayName = name => displayNames.get(exerciseId(name)) ?? name;
+
+const pickerNames = new Map([
+  ['barbell bench press', 'Bench Press'],
+  ['bench press powerlifting', 'Competition Bench Press'],
+]);
+export const exercisePickerLabel = name => pickerNames.get(exerciseId(name)) ?? exerciseDisplayName(name);
 export const isTBarRow = name => ['t bar row', 'lying t bar row'].includes(exerciseId(name));
 export const isPlateLatPulldown = name => /^(single arm )?plate loaded pulldown$/.test(exerciseId(name));
 export function workoutExerciseTitle(name, unilateral = false) {

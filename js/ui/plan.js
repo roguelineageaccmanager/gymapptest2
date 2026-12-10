@@ -1,11 +1,11 @@
-import { addableMovements, canAddExercise, chooseMovementVersion, defaultExerciseSetup, recentExerciseEntries } from './exercise-picker.js';
-import { hasExplicitEquipment, movementFor, pickerMovement, equipmentOptions, equipmentLabel, changeMovement } from '../domain/movement-groups.js';
+import { addableMovements, canAddExercise, chooseMovementVersion, defaultExerciseSetup, popularExerciseEntries, recentExerciseEntries } from './exercise-picker.js';
+import { hasExplicitEquipment, movementFor, pickerMovement, equipmentOptions, equipmentLabel, changeMovement, matchesExerciseSearch } from '../domain/movement-groups.js';
 import { ATTACHMENTS, attachmentArms, needsAttachment, attachmentOptions, attachmentFor, attachmentLabel, attachmentHint, GRIPS, gripOptions, gripFor, gripLabel } from '../domain/attachments.js';
 import { streakBadge } from './streak.js';
 import { dayUnset, setRestDay, missingAttachments, paintPlanDot, initPlanAttention } from './plan-attention.js';
 import { measurement, targetValue, withUnit } from '../domain/measurement.js';
 import { exerciseFamily, sideLabel, changeExerciseVariant, variantAlreadyIn } from '../domain/exercise-families.js';
-import { exerciseDisplayName, matchesExerciseName, sameExercise, workoutExerciseTitle } from '../domain/exercises.js';
+import { exerciseDisplayName, exercisePickerLabel, sameExercise, workoutExerciseTitle } from '../domain/exercises.js';
 // Plan: weekly schedule, routine library and the routine editor.
 import { sharedRoutinesPanel, loadSharing } from './sharing.js';
 import { $, html, raw, render, on, toast, busyAttr } from '../core/dom.js';
@@ -281,13 +281,16 @@ function searchResults(list) {
   const all = addableMovements(query, group, equipment), results = all.slice(0, libraryLimit);
   const recent = !query.trim() && group === 'All' && equipment === 'All equipment'
     ? recentExerciseEntries(state.lastUsed).filter(entry => !variantAlreadyIn(list, entry)) : [];
+  const popular = !query.trim() && group === 'All' && equipment === 'All equipment'
+    ? popularExerciseEntries(entry => !variantAlreadyIn(list, entry) && !recent.includes(entry)) : [];
   // The count is read out to screen readers only; on screen the list speaks for itself.
   return html`<p class="sr-only picks-count" role="status">${all.length} movements${group === 'All' ? '' : ' · ' + group}${all.length > results.length ? ' · showing ' + results.length : ''}</p>${group!=='All'||equipment!=='All equipment'?html`<div class="library-results-head"><button type="button" class="link-btn" data-reset-library>Reset filters</button></div>`:''}
     ${recent.length ? html`<div class="library-recent"><h3>Favorites and recent</h3><div class="library-shortcuts">${recent.map(entry => html`<button type="button" class="pick" data-add="${entry.name}" data-add-recent data-key="recent-${entry.name}"><span class="row-main"><b>${exerciseDisplayName(entry.name)}</b><small>${equipmentLabel(entry.equipment, movementFor(entry.name))}</small></span><span class="pick-tag">${icons.plus} Add</span></button>`)}</div></div>` : ''}
-    ${recent.length ? html`<h3 class="library-all">All exercises</h3>` : ''}
+    ${popular.length ? html`<h3 class="library-all">Popular exercises</h3>${popular.map(entry => html`<div class="catalog-pick"><button type="button" class="pick" data-add-popular="${entry.name}" data-key="popular-${entry.name}"><span class="row-main"><b>${exercisePickerLabel(entry.name)}</b><small>${catalogueRegionLabels(entry).join(' / ')} · ${equipmentLabel(entry.equipment, movementFor(entry.name))}</small></span><span class="pick-tag">${icons.plus} Add</span></button></div>`)}` : ''}
+    ${recent.length || popular.length ? html`<h3 class="library-all">All exercises</h3>` : ''}
     ${results.map(x => {
       const available = x.movement.variants;
-      const exact = matchesExerciseName(x.name, query) || x.movement.id === 't bar row' && available.length === 1;
+      const exact = matchesExerciseSearch(x.name, query) || x.movement.id === 't bar row' && available.length === 1;
       const complete = exact ? variantAlreadyIn(list, x) : available.every(v => variantAlreadyIn(list, v));
       return html`<div class="catalog-pick"><button type="button" class="pick${complete ? ' added' : ''}" data-add="${x.name}" data-movement="${x.movement.id}" data-key="pick-${x.movement.id}"${busyAttr(complete)}>
         <span class="row-main"><b>${x.displayName}</b><small>${catalogueRegionLabels(x).join(' / ')} · ${exact ? equipmentLabel(x.equipment,x.movement) : equipmentOptions(x.movement).length>3 ? equipmentOptions(x.movement).length+' equipment options' : equipmentOptions(x.movement).map(value=>equipmentLabel(value,x.movement)).join(' / ')}</small></span>
@@ -978,9 +981,9 @@ export function initPlan() {
     state.settings.favoriteExercises=[...list];saveSettings();renderPlan();
   });
   on(page,'click','[data-library-more]',()=>{
-    const firstNew = libraryLimit;
-    libraryLimit += libraryPageSize;
     const results = $('exResults');
+    const firstNew = results.querySelectorAll('.catalog-pick button').length;
+    libraryLimit += libraryPageSize;
     render(results, searchResults(list()));
     results.querySelectorAll('.catalog-pick button')[firstNew]?.focus();
   });
@@ -1007,13 +1010,13 @@ export function initPlan() {
     toast(exerciseDisplayName(name) + ' added.');
   };
 
-  on(page, 'click', '[data-add]', async (e, b) => {
-    let x = CATALOG.find(c => c.name === b.dataset.add);
+  on(page, 'click', '[data-add], [data-add-popular]', async (e, b) => {
+    let x = CATALOG.find(c => c.name === (b.dataset.add || b.dataset.addPopular));
     if (!x || !canAddExercise(x)) return;
-    if (b.hasAttribute('data-add-recent')) { if (!variantAlreadyIn(list() || [], x)) add(x); return; }
+    if (b.hasAttribute('data-add-recent') || b.hasAttribute('data-add-popular')) { if (!variantAlreadyIn(list() || [], x)) add(x); return; }
     const routine=editing,owner=account.user?.id||null,movement=pickerMovement(x.name,query);
     const explicitEquipment=hasExplicitEquipment(query,x);
-    const exact=matchesExerciseName(x.name,query);
+    const exact=matchesExerciseSearch(x.name,query);
     if (exact && variantAlreadyIn(list() || [], x)) return;
     const needsVersion = !exact && !explicitEquipment;
     x=await chooseMovementVersion(b,movement,x,needsVersion && equipment==='All equipment',equipment,v=>canAddExercise(v)&&!variantAlreadyIn(list()||[],v),needsVersion);

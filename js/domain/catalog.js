@@ -1,8 +1,9 @@
-import { PLATE_SIDE_BASES, LEG_SIDE_BASES, SIDE_VARIANTS } from './side-variants.js';
+import { ARM_SIDE_BASES, LEG_SIDE_BASES, SIDE_VARIANTS } from './side-variants.js';
 import { BODY_REGION_GROUPS, liftBodyRegions } from './body-regions.js';
 import { IMPORTED_EXERCISES, CURATED_EXERCISES } from './catalog-details.js';
 import { exerciseDisplayName, exerciseId, exerciseName } from './exercises.js';
 import { CARDIO_MACHINE_ALIASES, isTimedCardioExercise } from './measurement.js';
+import { EXERCISE_SEARCH_ALIASES } from './exercise-aliases.js';
 // Original exercise identities plus the pinned offline catalogue expansion.
 
 export const CATEGORIES = {
@@ -396,8 +397,8 @@ export const CATALOG = base.map(x => {
     primaryMuscles: detail?.primaryMuscles || [x.cat], secondaryMuscles: detail?.secondaryMuscles || [],
   };
 });
-// These versions are for independent-arm machines; no borrowed two-arm media.
-for (const name of PLATE_SIDE_BASES) {
+// Independent-arm versions use their own identities and media.
+for (const name of ARM_SIDE_BASES) {
   const source = CATALOG.find(x => x.name === name);
   CATALOG.push({ name: 'Single-Arm ' + name, modeVariantOf: name, cat: source.cat, equipment: source.equipment,
     unilateral: true, aliases: ['one arm ' + name, 'independent arm ' + name],
@@ -443,10 +444,18 @@ const searchIndex = CATALOG.map(entry => {
     .flatMap(muscle => [muscle, categoryLabel(muscle), MUSCLE_GROUPS[muscle]])].map(searchText);
   const aliases = [...new Set([exerciseDisplayName(entry.name), ...entry.aliases].map(searchText))]
     .filter(alias => alias && alias !== title && !tags.includes(alias));
-  const names = termsOf([title, ...aliases]);
-  return { entry, id: exerciseId(entry.name), groups, title, aliases, names, terms: termsOf([...names, searchText(entry.equipment), ...tags]) };
+  const preferred = (EXERCISE_SEARCH_ALIASES.get(entry.name) || []).map(searchText);
+  const names = termsOf([title, ...preferred, ...aliases]);
+  return { entry, id: exerciseId(entry.name), groups, title, preferred, aliases, names, terms: termsOf([...names, searchText(entry.equipment), ...tags]) };
 });
-const searchNames = new Map(searchIndex.map(({ entry, title, aliases }) => [entry.name, [title, ...aliases]]));
+const searchNames = new Map(searchIndex.map(({ entry, title, preferred, aliases }) => [entry.name, [title, ...preferred, ...aliases]]));
+
+export function matchesPreferredCatalogueName(name, query) {
+  const text = searchText(query);
+  // A generic lateral raise should still offer cable and machine setups.
+  if (name === 'Dumbbell Lateral Raise' && /^lateral raises?$/.test(text)) return false;
+  return !!text && (EXERCISE_SEARCH_ALIASES.get(name) || []).some(alias => searchText(alias) === text);
+}
 
 export function matchesCataloguePhrase(name, query) {
   const phrase = searchText(query);
@@ -458,6 +467,7 @@ function matchesTerm(term, word) {
 }
 
 function searchScore(item, query, words) {
+  if (item.preferred.includes(query)) return 11;
   if (item.title === query) return 10;
   if (item.title === query + 's' || query === item.title + 's') return 9;
   if (item.aliases.includes(query)) return 8;

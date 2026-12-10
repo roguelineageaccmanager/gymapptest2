@@ -1,22 +1,24 @@
 import {state} from '../state.js';
 import { icons } from './icons.js';
-import {ATTACHMENTS,attachmentOptions} from '../domain/attachments.js';
-import {exerciseId,exerciseDisplayName,matchesExerciseName} from '../domain/exercises.js';
+import {ATTACHMENTS,attachmentFor,attachmentOptions} from '../domain/attachments.js';
+import {exerciseId,exerciseDisplayName,exercisePickerLabel} from '../domain/exercises.js';
 import {exerciseFamily,sideLabel,variantAlreadyIn} from '../domain/exercise-families.js';
-import {equipmentOptions,equipmentLabel,movementVersions,searchMovements,hasExplicitEquipment,movementFor,pickerMovement} from '../domain/movement-groups.js';
+import {equipmentOptions,equipmentLabel,movementVersions,searchMovements,hasExplicitEquipment,movementFor,pickerMovement,matchesExerciseSearch} from '../domain/movement-groups.js';
 import {defaultTarget,isTimedCardioExercise} from '../domain/measurement.js';
 import {DEFAULT_REST,DEFAULT_SETS} from '../domain/plan.js';
 import {CATALOG} from '../domain/catalog.js';
+import {POPULAR_EXERCISES} from '../domain/exercise-aliases.js';
 import {html,render} from '../core/dom.js';
 import {chooseOption} from './choice.js';
 import {openSheet} from './sheet.js';
 
 export function defaultExerciseSetup(entry) {
   const {name, cat, unilateral, defaultSets = DEFAULT_SETS} = entry;
+  const attachment = attachmentFor(name, entry.defaultAttachment);
   return {
     name, cat, sets: unilateral ? defaultSets * 2 : defaultSets,
     target: entry.defaultTarget ?? defaultTarget(name), rest: isTimedCardioExercise(name) ? 0 : DEFAULT_REST,
-    note: '', ...(unilateral ? {unilateral: true, sides: 'both'} : {}),
+    note: '', ...(attachment ? {attachment} : {}), ...(unilateral ? {unilateral: true, sides: 'both'} : {}),
   };
 }
 
@@ -34,6 +36,11 @@ export function addableMovements(query, group, equipment) {
   const candidates=searchMovements(rest,group,equipment,entry=>canAddExercise(entry) && attachmentOptions(entry.name).includes(match[0]));
   const byId=new Map([...direct,...candidates].map(item=>[item.movement.id,item]));
   return [...byId.values()];
+}
+
+export function popularExerciseEntries(allowed = canAddExercise) {
+  return CATALOG.filter(entry => POPULAR_EXERCISES.includes(entry.name) && allowed(entry))
+    .sort((a, b) => POPULAR_EXERCISES.indexOf(a.name) - POPULAR_EXERCISES.indexOf(b.name));
 }
 
 export function recentExerciseEntries(lastUsed) {
@@ -54,12 +61,14 @@ export function pickWorkoutExercise(exercises, lastUsed) {
   let limit = pageSize;
   const options = query => {
     const recent = query.trim() ? [] : recentExerciseEntries(lastUsed).filter(allowed);
-    const matches = addableMovements(query).filter(item => matchesExerciseName(item.name,query) ? allowed(item) : item.movement.variants.some(allowed));
+    const popular = query.trim() ? [] : popularExerciseEntries(allowed).filter(entry => !recent.includes(entry));
+    const matches = addableMovements(query).filter(item => matchesExerciseSearch(item.name,query) ? allowed(item) : item.movement.variants.some(allowed));
     const results = matches.slice(0, limit);
     return html`${recent.length ? html`<p class="muted small">Favorites and recent</p>${recent.map(entry => button(entry, exerciseDisplayName(entry.name), equipmentLabel(entry.equipment), true))}` : ''}
+      ${popular.length ? html`<h3>Popular exercises</h3>${popular.map(entry => button(entry, exercisePickerLabel(entry.name), equipmentLabel(entry.equipment), true))}` : ''}
       <p class="picks-count muted small" role="status">${matches.length} movements</p>
-      ${results.length ? results.map(entry => matchesExerciseName(entry.name,query)
-        ? button(entry, exerciseDisplayName(entry.name), equipmentLabel(entry.equipment))
+      ${results.length ? results.map(entry => matchesExerciseSearch(entry.name,query)
+        ? button(entry, exercisePickerLabel(entry.name), equipmentLabel(entry.equipment))
         : button(entry, entry.displayName, equipmentOptions(entry.movement).map(value=>equipmentLabel(value,entry.movement)))) : html`<p class="muted">No matching exercises.</p>`}
       ${matches.length > limit ? html`<button type="button" class="btn btn-soft library-more" data-quick-more>Show ${Math.min(pageSize, matches.length - limit)} more</button>` : ''}`;
   };
@@ -85,7 +94,7 @@ export function pickWorkoutExercise(exercises, lastUsed) {
         const entry = CATALOG.find(item => item.name === trigger.dataset.quickPick);
         if (trigger.hasAttribute('data-quick-exact')) { close(entry); return; }
         const movement = pickerMovement(entry.name, search.value);
-        const exact = matchesExerciseName(entry.name, search.value);
+        const exact = matchesExerciseSearch(entry.name, search.value);
         const choice = await chooseMovementVersion(trigger, movement, entry, !exact && !hasExplicitEquipment(search.value, entry), undefined, allowed);
         if (choice && trigger.isConnected) close(choice);
       });
