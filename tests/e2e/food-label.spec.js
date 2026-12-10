@@ -151,3 +151,40 @@ test('German label scan reviews a selected serving column with decimal commas',a
   expect(['6','']).toContain(carbs);
   if(!carbs)await expect(sheet.locator('[data-label-transcript] pre')).toContainText(/Kohlenhydrate.*6[,.]09/);
 });
+
+test('camera stays open during account sync and offers device capture after permission is denied', async ({page}) => {
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Denied', 'NotAllowedError'); };
+  });
+  await open(page);
+  await tab(page, 'diet');
+  await page.getByRole('button', { name: 'Add food to Lunch', exact: true }).click();
+  await page.getByRole('button', { name: 'Nutrition label', exact: true }).click();
+  await page.getByRole('button', { name: 'Take photo', exact: true }).click();
+  const camera = page.getByRole('dialog', { name: 'Food camera' });
+  await expect(camera.getByRole('button', { name: 'Open device camera' })).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('gym:account')));
+  await expect(camera).toBeVisible();
+  const chooser = page.waitForEvent('filechooser');
+  await camera.getByRole('button', { name: 'Open device camera' }).click();
+  const jpeg = await page.evaluate(() => document.createElement('canvas').toDataURL('image/jpeg').split(',')[1]);
+  await (await chooser).setFiles({ name: 'label.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64') });
+  await expect(page.getByRole('dialog', { name: 'Scan nutrition label' }).locator('[data-package-preview]')).toBeVisible();
+});
+
+test('Meals uses the Android system camera when its plugin is available', async ({page}) => {
+  await open(page);
+  await tab(page, 'diet');
+  await page.evaluate(() => {
+    window.Capacitor = {
+      isNativePlatform: () => true,
+      isPluginAvailable: name => name === 'ProgressPhoto',
+      Plugins: { ProgressPhoto: { takePicture: async () => ({ dataUrl: document.createElement('canvas').toDataURL('image/jpeg') }) } },
+    };
+  });
+  await page.getByRole('button', { name: 'Add food to Lunch', exact: true }).click();
+  await page.getByRole('button', { name: 'Nutrition label', exact: true }).click();
+  await page.getByRole('button', { name: 'Take photo', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Scan nutrition label' }).locator('[data-package-preview]')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Food camera' })).toHaveCount(0);
+});
