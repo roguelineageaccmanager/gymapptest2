@@ -3,6 +3,11 @@ import { openSheet } from './sheet.js';
 import { openWhatsNew } from './tutorial.js';
 
 export const LATEST_UPDATE_NOTES = [
+  'Choose a wallpaper and button finish separately.',
+  'Pin workout controls below sets or float them over the workout.',
+];
+
+const catalogueNotes = [
   'Bench Press and common gym names are easier to find.',
   'Added a Popular exercises section and 38 lifts and machine setups.',
   'Restored Glass styling when saving a workout.',
@@ -34,7 +39,8 @@ const previousUpdateNotes = [
 
 export function showPatchNotes() {
   return openSheet({ title: 'Patch notes', className: 'patch-notes-sheet', body: html`
-    <section class="release-notes"><h3>v5.4.13</h3><ul>${LATEST_UPDATE_NOTES.map(note=>html`<li>${note}</li>`)}</ul></section>
+    <section class="release-notes"><h3>v5.5.0</h3><ul>${LATEST_UPDATE_NOTES.map(note=>html`<li>${note}</li>`)}</ul></section>
+    <details class="release-notes"><summary>v5.4.13</summary><ul>${catalogueNotes.map(note=>html`<li>${note}</li>`)}</ul></details>
     <details class="release-notes"><summary>v5.4.12</summary><ul>${iphoneNotes.map(note=>html`<li>${note}</li>`)}</ul></details>
     <details class="release-notes"><summary>v5.4.11</summary><ul>${cameraNotes.map(note=>html`<li>${note}</li>`)}</ul></details>
     <details class="release-notes"><summary>v5.4.10</summary><ul>${appearanceNotes.map(note=>html`<li>${note}</li>`)}</ul></details>
