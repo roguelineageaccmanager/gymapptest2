@@ -1,9 +1,9 @@
-import { test, expect, open, tab, finishExercisePick, sheetAction, openPlanExercise, closePlanExercise } from './helpers.js';
+import { test, expect, open, tab, finishExercisePick, sheetAction, openPlanExercise, closePlanExercise, prepareOfflineAccount } from './helpers.js';
 
 test.use({ isMobile: true, hasTouch: true, viewport: { width: 393, height: 851 } });
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/cloud-config.js', route => route.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG={};' }));
+  await prepareOfflineAccount(page);
   await page.addInitScript(() => {
     if (localStorage.getItem('editorUxSeeded')) return;
     localStorage.setItem('editorUxSeeded', '1');

@@ -1,9 +1,9 @@
 // Flows added after the second review: password reset by code, unblocking,
 // declining and cancelling, the plan editor, undo, focus during background
 // updates, editing old sessions, drafts and full storage.
-import { openAccountSettings, test, expect, newPhone, open, tab, createWorkout, scheduleToday, sheetAction, fillPrompt, friendsPair, signInAs, trackErrors, newUser, startTodayWorkout, revealAccent, openPlanExercise, closePlanExercise } from './helpers.js';
+import { openAccountSettings, test, expect, newPhone, open, tab, createWorkout, scheduleToday, sheetAction, fillPrompt, friendsPair, signInAs, trackErrors, newUser, startTodayWorkout, revealAccent, openPlanExercise, closePlanExercise, prepareOfflineAccount } from './helpers.js';
 
-const offline = (page) => page.route('**/cloud-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
+const offline = (page) => prepareOfflineAccount(page);
 
 test('resets a forgotten password with the code from the email', async ({ page }) => {
   const { makeUser, uniqueName, adminClient, anonClient } = await import('../integration/helpers.js');
@@ -257,7 +257,7 @@ test('a sync still running when the data is removed at sign-out does not bring i
 
 test('a workout open in one tab does not overwrite what another tab saved', async ({ browser }) => {
   const ctx = await newPhone(browser);
-  await ctx.route('**/cloud-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
+  await prepareOfflineAccount(ctx);
   const a = await ctx.newPage();
   await open(a);
   await createWorkout(a, 'Push', ['Dips']);
@@ -456,7 +456,7 @@ test('after an error, the result of the next action is shown, and Ctrl+Z undoes'
 
 test('a routine deleted in another tab while it is open is announced and can be kept', async ({ browser }) => {
   const ctx = await newPhone(browser);
-  await ctx.route('**/cloud-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
+  await prepareOfflineAccount(ctx);
   const a = await ctx.newPage();
   await open(a);
   await createWorkout(a, 'Legs', ['Plank']);
@@ -620,7 +620,7 @@ test('the Undo goes when the workout closes, and is out of reach under a dialog'
 
 test('calendar: the chosen day keeps its keyboard tab stop without a Jump to today button', async ({ browser }) => {
   const ctx = await newPhone(browser);
-  await ctx.route('**/cloud-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
+  await prepareOfflineAccount(ctx);
   const page = await ctx.newPage();
   await open(page);
   await tab(page, 'calendar');
@@ -895,7 +895,7 @@ test('the signing window keeps saying it is asking for as long as its question i
 
 test('the calendar keeps the visited day as tab stop when a refresh lands while focus is elsewhere', async ({ browser }) => {
   const ctx = await newPhone(browser);
-  await ctx.route('**/cloud-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
+  await prepareOfflineAccount(ctx);
   const page = await ctx.newPage();
   await open(page);
   await tab(page, 'calendar');
@@ -1102,7 +1102,7 @@ test('the update button is busy while it works, and a later check reports the wa
 
 test('the calendar remembers a visited day in each month', async ({ browser }) => {
   const ctx = await newPhone(browser);
-  await ctx.route('**/cloud-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
+  await prepareOfflineAccount(ctx);
   const page = await ctx.newPage();
   await open(page);
   await tab(page, 'calendar');
@@ -1649,7 +1649,7 @@ test('an open workout follows a rename of its routine and is saved under the new
 });
 
 test('a drag drops the exercise that was dragged, also when the routine changed meanwhile', async ({ page }) => {
-  await page.context().route('**/cloud-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
+  await prepareOfflineAccount(page.context());
   await open(page);
   await createWorkout(page, 'Arms', ['Pull-up', 'Dips', 'Plank', 'Push-up']);
   await page.locator('[data-edit="Arms"]').click();
@@ -1737,7 +1737,7 @@ test('late answers to sign-in and a manual update check wait behind an Undo', as
   await expect(page.locator('#toast .toast-action')).toBeFocused();
   // Manual web update check.
   page = await (await newPhone(browser)).newPage();
-  await page.route('**/cloud-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
+  await prepareOfflineAccount(page);
   let asked = false;
   await page.route('**/Version*', async (r) => { if (asked) await new Promise((res) => setTimeout(res, 1500)); return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ version: asked ? '9.9.9' : '0.0.1' }) }); });
   await open(page);

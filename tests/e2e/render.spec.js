@@ -1,9 +1,9 @@
 // The renderer's focus rules, tested directly: a background re-render must keep
 // the focused node itself (not a copy), never turn it into another control,
 // and never blur it.
-import { test, expect, open } from './helpers.js';
+import { test, expect, open, prepareOfflineAccount } from './helpers.js';
 
-const offline = (page) => page.route('**/cloud-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
+const offline = (page) => prepareOfflineAccount(page);
 
 /** Renders `before`, focuses `focus`, renders `after`; reports what happened to the focused node. */
 async function rerender(page, before, focus, after) {

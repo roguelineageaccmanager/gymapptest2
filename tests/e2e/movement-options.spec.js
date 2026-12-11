@@ -1,5 +1,5 @@
-import { test,expect,open,tab,fillPrompt,scheduleToday,startTodayWorkout,sheetAction, openPlanExercise, closePlanExercise } from './helpers.js';
-test.beforeEach(async({page})=>{await page.route('**/cloud-config.js',r=>r.fulfill({contentType:'text/javascript',body:'window.GYM_CLOUD_CONFIG={};'}));});
+import { test,expect,open,tab,fillPrompt,scheduleToday,startTodayWorkout,sheetAction, openPlanExercise, closePlanExercise, prepareOfflineAccount } from './helpers.js';
+test.beforeEach(async({page})=>{await prepareOfflineAccount(page);});
 const option=(page,name)=>page.locator('.sheet-backdrop.open').last().getByRole('option',{name,exact:true});
 async function setup(page){await open(page);await tab(page,'plan');await page.getByRole('button',{name:'New workout',exact:true}).click();await fillPrompt(page,'Equipment test');}
 test('Lower Back Machine selects the existing seated machine and retains its saved name', async ({page}) => {

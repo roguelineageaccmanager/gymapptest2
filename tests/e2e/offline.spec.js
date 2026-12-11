@@ -1,9 +1,9 @@
-// Core tracking works without an account: plan, log, calendar, stats, backup.
-import { test, expect, trackErrors, open, tab, createWorkout, scheduleToday, fillPrompt, sheetAction, startTodayWorkout } from './helpers.js';
+// Core tracking works when a signed-in device loses its connection.
+import { test, expect, trackErrors, open, tab, createWorkout, scheduleToday, fillPrompt, sheetAction, startTodayWorkout, prepareOfflineAccount } from './helpers.js';
 
 test.beforeEach(async ({ page }) => {
-  // No cloud: these flows must work fully offline.
-  await page.route('**/cloud-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
+  // Keep a real local test session and disconnect its backend.
+  await prepareOfflineAccount(page);
 });
 
 test('plan a workout, log it, and see it in calendar and stats', async ({ page }) => {

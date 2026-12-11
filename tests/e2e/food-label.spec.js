@@ -1,7 +1,7 @@
-import {test,expect,open,tab} from './helpers.js';
+import {test,expect,openSignedIn,tab} from './helpers.js';
 
 test('reads an English nutrition label on device and reviews the values',async({page})=>{
-  await open(page);await tab(page,'diet');
+  await openSignedIn(page);await tab(page,'diet');
   await page.locator('[data-meal=Breakfast] [data-diet-action=add]').click();
   await page.getByRole('button',{name:'Nutrition label',exact:true}).click();
   const encoded=await page.evaluate(()=>{
@@ -31,7 +31,7 @@ test('reviews exact barcode products and records unknown macros separately from 
   await page.route('https://world.openfoodfacts.org/**', route=>route.fulfill({json:{product:{
     product_name:'Fixture shake',nutrition_data_per:'100 ml',nutriments:{'energy-kcal_100g':50,fat_100g:0}
   }}}));
-  await open(page);await tab(page,'diet');
+  await openSignedIn(page);await tab(page,'diet');
   await page.locator('[data-meal=Breakfast] [data-diet-action=add]').click();
   await page.locator('[data-food-method=barcode]').click();
   await page.locator('[data-food-query]').fill('036000291452');
@@ -40,14 +40,14 @@ test('reviews exact barcode products and records unknown macros separately from 
   await page.getByLabel('Amount (ml)',{exact:true}).fill('250');
   await page.getByRole('button',{name:'Log food',exact:true}).click();
   await expect(page.locator('[data-meal=Breakfast]')).toContainText('125 kcal');
-  const [row]=await page.evaluate(()=>JSON.parse(localStorage.getItem('dietDiary:guest')));
+  const [row]=await page.evaluate(()=>JSON.parse(localStorage.getItem('dietDiary:' + JSON.parse(localStorage.getItem('gymSyncState')).accountId)));
   expect(row).toMatchObject({name:'Fixture shake',protein:null,fat:0,portions:2.5,sourceId:'off:036000291452'});
 });
 
 test('retrying a barcode lookup after rate limiting preserves the manual draft',async({page})=>{
   let calls=0;
   await page.route('https://world.openfoodfacts.org/**',route=>route.fulfill(++calls===1?{status:429,body:''}:{json:{status:'failure'}}));
-  await open(page);await tab(page,'diet');
+  await openSignedIn(page);await tab(page,'diet');
   await page.locator('[data-meal=Breakfast] [data-diet-action=add]').click();
   await page.getByRole('button',{name:'Barcode',exact:true}).click();
   const scanner=page.getByRole('dialog',{name:'Scan barcode',exact:true});
@@ -64,7 +64,7 @@ test('retrying a barcode lookup after rate limiting preserves the manual draft',
 });
 
 test('BLS and recipe portions survive a reload with their nutrient snapshots',async({page})=>{
-  await open(page);await tab(page,'diet');
+  await openSignedIn(page);await tab(page,'diet');
   const meal=page.locator('[data-meal=Breakfast]');
   await meal.locator('[data-diet-action=add]').click();
   await page.locator('[data-food-method=barcode]').click();
@@ -84,14 +84,14 @@ test('BLS and recipe portions survive a reload with their nutrient snapshots',as
   await page.getByLabel('Amount (g)',{exact:true}).fill('300');
   await page.getByRole('button',{name:'Log food',exact:true}).click();
   await expect(meal).toContainText('Bread batch');
-  const [base,recipe]=await page.evaluate(()=>JSON.parse(localStorage.getItem('dietDiary:guest')));
+  const [base,recipe]=await page.evaluate(()=>JSON.parse(localStorage.getItem('dietDiary:' + JSON.parse(localStorage.getItem('gymSyncState')).accountId)));
   expect(base.sourceId).toMatch(/^bls:/);
   expect(recipe.kcal*recipe.portions).toBeCloseTo(base.kcal*base.portions*.2);
 });
 
 test('package picker on a narrow phone preserves manual values through an unreadable rescan',async({page})=>{
   await page.setViewportSize({width:320,height:760});
-  await open(page);await tab(page,'diet');
+  await openSignedIn(page);await tab(page,'diet');
   await page.locator('[data-meal=Breakfast] [data-diet-action=add]').click();
   await page.getByRole('button',{name:'Nutrition label',exact:true}).click();
   const sheet=page.getByRole('dialog',{name:'Scan nutrition label'});
@@ -115,7 +115,7 @@ test('package picker on a narrow phone preserves manual values through an unread
 });
 
 test('label camera cancel and photo picker return to meal review',async({page})=>{
-  await open(page);await tab(page,'diet');
+  await openSignedIn(page);await tab(page,'diet');
   await page.locator('[data-meal=Lunch] [data-diet-action=add]').click();
   await page.getByRole('button',{name:'Nutrition label',exact:true}).click();
   const sheet=page.getByRole('dialog',{name:'Scan nutrition label'});
@@ -130,7 +130,7 @@ test('label camera cancel and photo picker return to meal review',async({page})=
 });
 
 test('German label scan reviews a selected serving column with decimal commas',async({page})=>{
-  await open(page);await tab(page,'diet');
+  await openSignedIn(page);await tab(page,'diet');
   await page.locator('[data-meal=Lunch] [data-diet-action=add]').click();
   await page.getByRole('button',{name:'Nutrition label',exact:true}).click();
   const sheet=page.getByRole('dialog',{name:'Scan nutrition label'});
@@ -156,7 +156,7 @@ test('camera stays open during account sync and offers device capture after perm
   await page.addInitScript(() => {
     navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Denied', 'NotAllowedError'); };
   });
-  await open(page);
+  await openSignedIn(page);
   await tab(page, 'diet');
   await page.getByRole('button', { name: 'Add food to Lunch', exact: true }).click();
   await page.getByRole('button', { name: 'Nutrition label', exact: true }).click();
@@ -173,7 +173,7 @@ test('camera stays open during account sync and offers device capture after perm
 });
 
 test('Meals uses the Android system camera when its plugin is available', async ({page}) => {
-  await open(page);
+  await openSignedIn(page);
   await tab(page, 'diet');
   await page.evaluate(() => {
     window.Capacitor = {

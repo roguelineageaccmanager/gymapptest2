@@ -1,4 +1,4 @@
-import { openAccountSettings, test, expect, open, tab, createWorkout, scheduleToday, startTodayWorkout, sheetAction, openPlanExercise } from './helpers.js';
+import { openAccountSettings, test, expect, open, tab, createWorkout, scheduleToday, startTodayWorkout, sheetAction, openPlanExercise, prepareOfflineAccount } from './helpers.js';
 
 test('profile banners save images and colors and profiles open from leaderboard and friends', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('gymSettings', JSON.stringify({ buttonColor: '#000000', buttonTextColor: '#ff88cc', borderColor: '#445566' })));
@@ -192,7 +192,7 @@ test('ongoing workout status follows real sessions and rest timers save per acco
 });
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/cloud-config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
+  await prepareOfflineAccount(page);
 });
 
 test('friends manage all or individual routine sharing and exercise suggestions avoid native popups', async ({ page }) => {

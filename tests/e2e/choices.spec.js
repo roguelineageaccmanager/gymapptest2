@@ -1,7 +1,7 @@
-import { closePlanExercise, openPlanExercise, test, expect, open, tab } from './helpers.js';
+import { closePlanExercise, openPlanExercise, test, expect, open, tab, prepareOfflineAccount } from './helpers.js';
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/cloud-config.js', route => route.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG={};' }));
+  await prepareOfflineAccount(page);
   await page.addInitScript(() => {
     if (localStorage.getItem('choiceTestSeeded')) return;
     localStorage.setItem('choiceTestSeeded', '1');

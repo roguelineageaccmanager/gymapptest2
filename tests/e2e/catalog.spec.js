@@ -1,8 +1,8 @@
 import { exerciseFamily, sideLabel } from '../../js/domain/exercise-families.js';
-import { test, expect, open, tab, fillPrompt, openPlanExercise, closePlanExercise } from './helpers.js';
+import { test, expect, openSignedIn, tab, fillPrompt, openPlanExercise, closePlanExercise } from './helpers.js';
 
 test('catalogue variants save and reopen with two working sets per side and separate warm-ups', async ({ page }) => {
-  await open(page);
+  await openSignedIn(page);
   await tab(page, 'plan');
   await page.getByRole('button', { name: 'New workout', exact: true }).click();
   const nameField = page.getByRole('textbox', {name:'Name', exact:true});
@@ -41,7 +41,7 @@ test('catalogue variants save and reopen with two working sets per side and sepa
 
 
 test('large catalogue searches specialised movements, aliases and neck metadata', async ({ page }) => {
-  await open(page);
+  await openSignedIn(page);
   await tab(page, 'plan');
   await page.getByRole('button', { name: 'New workout', exact: true }).click();
   await fillPrompt(page, 'Expanded library');
@@ -66,7 +66,7 @@ test('large catalogue searches specialised movements, aliases and neck metadata'
 });
 
 test('new split setups are selectable with the correct working sets and rep targets', async ({ page }) => {
-  await open(page);
+  await openSignedIn(page);
   await tab(page, 'plan');
   await page.getByRole('button', { name: 'New workout', exact: true }).click();
   await fillPrompt(page, 'Split setup test');
@@ -90,7 +90,7 @@ test('new split setups are selectable with the correct working sets and rep targ
 
 
 test('version choices support keyboard selection, cancellation and focus without descriptions',async({page})=>{
-  await open(page);await tab(page,'plan');
+  await openSignedIn(page);await tab(page,'plan');
   await page.getByRole('button',{name:'New workout',exact:true}).click();await fillPrompt(page,'Keyboard library');
   await page.locator('#exSearch').fill('Plate-Loaded Low Row');
   const pick=page.locator('[data-add="Plate-Loaded Low Row"]');
@@ -115,7 +115,7 @@ test('version choices support keyboard selection, cancellation and focus without
 });
 
 test('browse further into the library and reset the page when searching', async ({page}) => {
-  await open(page);
+  await openSignedIn(page);
   await tab(page, 'plan');
   await page.getByRole('button', {name:'New workout', exact:true}).click();
   await fillPrompt(page, 'Browse library');
@@ -130,7 +130,7 @@ test('browse further into the library and reset the page when searching', async 
 });
 
 test('incomplete cable routines link to Plan before the timer starts', async ({page})=>{
-  await open(page);
+  await openSignedIn(page);
   await page.evaluate(async()=>{
     const {state}=await import('/js/state.js');
     state.workouts.Pull=[{name:'Cable Wrist Extension',sets:2,target:'8–12'}];

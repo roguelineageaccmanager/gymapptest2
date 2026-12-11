@@ -1,9 +1,7 @@
-import { test, expect, open, tab, fillPrompt, sheetAction, finishExercisePick, createWorkout, scheduleToday, startTodayWorkout, openPlanExercise, closePlanExercise } from './helpers.js';
+import { test, expect, open, tab, fillPrompt, sheetAction, finishExercisePick, createWorkout, scheduleToday, startTodayWorkout, openPlanExercise, closePlanExercise, prepareOfflineAccount } from './helpers.js';
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/cloud-config.js', r => r.fulfill({
-    contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG={};',
-  }));
+  await prepareOfflineAccount(page);
 });
 
 test('Today offers planned workouts and preserves a running quick workout after an update', async ({ page }) => {

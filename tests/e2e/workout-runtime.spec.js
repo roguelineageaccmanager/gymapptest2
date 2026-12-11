@@ -1,7 +1,7 @@
-import { test, expect, open, sheetAction } from './helpers.js';
+import { test, expect, open, sheetAction, prepareOfflineAccount } from './helpers.js';
 
 test.beforeEach(async ({page}) => {
-  await page.route('**/cloud-config.js', route => route.fulfill({contentType:'text/javascript', body:'window.GYM_CLOUD_CONFIG={};'}));
+  await prepareOfflineAccount(page);
   await page.addInitScript(() => {
     localStorage.setItem('gymCustomWorkouts', JSON.stringify({Push:['Leg Press','Leg Extension','Preacher Curl'].map(name => ({name,sets:1}))}));
   });

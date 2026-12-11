@@ -1,6 +1,6 @@
 // Server results, background refreshes and pending states must never move or
 // drop keyboard focus (and with it the screen-reader position).
-import { test, expect, open, openSignedIn, tab, createWorkout, scheduleToday, friendsPair, newPhone, signInAs, startTodayWorkout, sheetAction, openPlanExercise } from './helpers.js';
+import { test, expect, open, openSignedIn, tab, createWorkout, scheduleToday, friendsPair, newPhone, signInAs, startTodayWorkout, sheetAction, openPlanExercise, prepareOfflineAccount } from './helpers.js';
 
 const refreshCrew = (page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 const focused = (page) => page.evaluate(() => {
@@ -45,7 +45,9 @@ test('adding exercises from search with the keyboard keeps focus in the results'
   const dips = page.locator('[data-add="Dips"]');
   await dips.focus();
   await page.keyboard.press('Enter');
-  const version=page.getByRole('option',{name:'Dips',exact:true});await version.focus();await page.keyboard.press('Enter');
+  const version = page.getByRole('option', { name: /^Dips\b/ });
+  await version.focus();
+  await page.keyboard.press('Enter');
   await expect(page.locator('[data-ex="Dips"]')).toHaveCount(1);
   await expect(dips).toBeFocused();
   await expect(dips).not.toHaveAttribute('aria-disabled', 'true');
@@ -118,7 +120,7 @@ test('an Undo is offered even right after an error message', async ({ page }) =>
 
 test('changes from another tab keep focus on the same routine, day and page', async ({ browser }) => {
   const ctx = await newPhone(browser);
-  await ctx.route('**/cloud-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
+  await prepareOfflineAccount(ctx);
   const a = await ctx.newPage();
   await open(a);
   await createWorkout(a, 'Push', ['Dips']);
@@ -154,7 +156,7 @@ test('changes from another tab keep focus on the same routine, day and page', as
 
 test('a workout ended in another tab leaves focus on the page, not nowhere', async ({ browser }) => {
   const ctx = await newPhone(browser);
-  await ctx.route('**/cloud-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
+  await prepareOfflineAccount(ctx);
   const a = await ctx.newPage();
   await open(a);
   await createWorkout(a, 'Pull', ['Lat Pulldown']);
@@ -239,7 +241,7 @@ test('signing out in another tab keeps focus where it was in Settings', async ({
 
 test('a lift added from another tab does not change what the focused card shows', async ({ browser }) => {
   const ctx = await newPhone(browser);
-  await ctx.route('**/cloud-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
+  await prepareOfflineAccount(ctx);
   const a = await ctx.newPage();
   await a.addInitScript(() => {
     if (localStorage.getItem('seeded')) return;

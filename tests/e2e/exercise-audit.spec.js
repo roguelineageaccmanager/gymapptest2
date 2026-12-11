@@ -1,8 +1,8 @@
-import {test,expect,open,tab,fillPrompt} from './helpers.js';
+import {test,expect,open,tab,fillPrompt, prepareOfflineAccount } from './helpers.js';
 
 test.use({serviceWorkers:'allow'});
 test('reviewed additional movement versions save and reopen offline without rewriting history',async({page,context})=>{
- await page.route('**/cloud-config.js',r=>r.fulfill({contentType:'text/javascript',body:'window.GYM_CLOUD_CONFIG={};'}));
+ await prepareOfflineAccount(page);
  await open(page);
  await page.evaluate(async()=>{
   await navigator.serviceWorker.register((await import('./js/core/dom.js')).scriptURL('sw.js'),{scope:'./'});

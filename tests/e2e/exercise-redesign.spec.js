@@ -1,6 +1,6 @@
-import { test,expect,open,tab,fillPrompt,sheetAction,finishExercisePick,scheduleToday,startTodayWorkout, openPlanExercise, closePlanExercise } from './helpers.js';
+import { test,expect,open,tab,fillPrompt,sheetAction,finishExercisePick,scheduleToday,startTodayWorkout, openPlanExercise, closePlanExercise, prepareOfflineAccount } from './helpers.js';
 test.use({viewport:{width:393,height:851},isMobile:true,hasTouch:true});
-test.beforeEach(async({page})=>{await page.route('**/cloud-config.js',r=>r.fulfill({contentType:'text/javascript',body:'window.GYM_CLOUD_CONFIG={};'}));});
+test.beforeEach(async({page})=>{await prepareOfflineAccount(page);});
 async function editor(page){await open(page);await tab(page,'plan');await page.getByRole('button',{name:'New workout',exact:true}).click();await fillPrompt(page,'New logic');}
 
 test('live plate-loaded versions preserve per-arm sets, warm-ups, notes, history and saved names',async({page})=>{

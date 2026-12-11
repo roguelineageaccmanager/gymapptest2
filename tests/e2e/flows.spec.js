@@ -1,5 +1,5 @@
 // Account safety, workout sessions and navigation flows.
-import { openAccountSettings, test, expect, newPhone, trackErrors, open, tab, createWorkout, scheduleToday, newUser, signUp, closeSettings, sheetAction, startTodayWorkout } from './helpers.js';
+import { openAccountSettings, test, expect, newPhone, trackErrors, open, tab, createWorkout, scheduleToday, newUser, signUp, closeSettings, sheetAction, startTodayWorkout, prepareOfflineAccount } from './helpers.js';
 
 test('signing in with the keyboard shows the account, not a stuck form', async ({ page }) => {
   const { makeUser, uniqueName } = await import('../integration/helpers.js');
@@ -29,7 +29,7 @@ test('sign-up requires the age confirmation', async ({ page }) => {
 });
 
 test('upcoming days can be previewed but not logged in advance', async ({ page }) => {
-  await page.route('**/cloud-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
+  await prepareOfflineAccount(page);
   await open(page);
   await createWorkout(page, 'Daily', ['Plank']);
   for (let d = 0; d < 7; d++) {
@@ -48,7 +48,7 @@ test('upcoming days can be previewed but not logged in advance', async ({ page }
 });
 
 test('editing an older workout leaves the running one untouched', async ({ page }) => {
-  await page.route('**/cloud-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
+  await prepareOfflineAccount(page);
   const errors = trackErrors(page);
   await page.addInitScript(() => {
     if (localStorage.getItem('seeded')) return;
@@ -83,7 +83,7 @@ test('editing an older workout leaves the running one untouched', async ({ page 
 });
 
 test('back closes the innermost layer first, and a tab switch leaves no dead back step', async ({ page }) => {
-  await page.route('**/cloud-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
+  await prepareOfflineAccount(page);
   await open(page);
   await createWorkout(page, 'Legs', ['Leg Press']);
   await page.locator('[data-edit="Legs"]').click();
@@ -135,8 +135,10 @@ test('the account-switch question blocks syncing until it is answered', async ({
   const second = await makeUser(uniqueName('sw2'));
   const page = await (await newPhone(browser)).newPage();
   await open(page);
-  await createWorkout(page, 'Private routine', ['Plank']);
   await signUp(page, first);
+  await closeSettings(page);
+  await createWorkout(page, 'Private routine', ['Plank']);
+  await page.locator('.page.active [data-open-settings]').first().click();
   await openAccountSettings(page);
   await page.locator('[data-signout]').click();
   await sheetAction(page, 'Sign out, keep data here');
@@ -162,8 +164,10 @@ test('after deleting an account, the next account is asked before taking the dat
   const next = await makeUser(uniqueName('next'));
   const page = await (await newPhone(browser)).newPage();
   await open(page);
-  await createWorkout(page, 'Keep me', ['Plank']);
   await signUp(page, doomed);
+  await closeSettings(page);
+  await createWorkout(page, 'Keep me', ['Plank']);
+  await page.locator('.page.active [data-open-settings]').first().click();
   await openAccountSettings(page);
   await page.locator('[data-delete-account]').click();
   const sheet = page.locator('.sheet-backdrop.open .sheet');
@@ -175,7 +179,7 @@ test('after deleting an account, the next account is asked before taking the dat
   await page.locator('#authForm [name=email]').fill(next.email);
   await page.locator('#authForm [name=password]').fill(next.password);
   await page.locator('#authForm [type=submit]').click();
-  await expect(page.getByText('Keep the workouts from the deleted account?')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText('Keep progress from the deleted account?')).toBeVisible({ timeout: 15000 });
   await sheetAction(page, 'Start fresh');
   await expect.poll(() => page.evaluate(async () => (await import('/js/cloud/sync.js')).account.status), { timeout: 15000 }).toMatch(/Synced/);
   expect(await page.evaluate(() => localStorage.getItem('gymCustomWorkouts') || '{}')).not.toContain('Keep me');

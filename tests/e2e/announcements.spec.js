@@ -16,7 +16,7 @@ async function setup(page,isAdmin){
   return r.fulfill({contentType:'application/json',body:JSON.stringify(posts)});
  });
  await page.addInitScript(()=>localStorage.setItem('gymSettings',JSON.stringify({selectedColor:'#445566',buttonTextColor:'#ff88cc'})));
- await open(page);await page.evaluate(async id=>{
+ await openSignedIn(page);await page.evaluate(async id=>{
   const{account}=await import('/js/cloud/sync.js'),{supabase}=await import('/js/cloud/client.js');
   account.user={id,user_metadata:{role:'admin'}};account.profile={username:'rat'};account.ready=true;
   supabase.auth.getSession=async()=>({data:{session:{user:{id:account.user.id},access_token:'announcement-test'}}});

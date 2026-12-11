@@ -1,4 +1,4 @@
-import { test, expect, open, tab } from './helpers.js';
+import { test, expect, open, tab, prepareOfflineAccount } from './helpers.js';
 
 test.beforeEach(async ({page}) => {
   // Exercise the device's accessibility preferences with the app override off.
@@ -23,9 +23,7 @@ async function swipeAt(page, x, y, dx, dy = 0) {
 }
 
 test('the row rank sheet floats clear of the phone edges and identifies the scoring set', async ({page}) => {
-  await page.route('**/cloud-config.js', route => route.fulfill({
-    contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG={};',
-  }));
+  await prepareOfflineAccount(page);
   await page.setViewportSize({width:360, height:640});
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.addInitScript(() => {
@@ -66,9 +64,7 @@ test('the row rank sheet floats clear of the phone edges and identifies the scor
 });
 
 test('floating glass navigation previews and saves its opacity and solid option', async ({page}) => {
-  await page.route('**/cloud-config.js', route => route.fulfill({
-    contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG={};',
-  }));
+  await prepareOfflineAccount(page);
   await open(page);
   const nav = page.locator('#bottomNav');
   await expect(nav).toHaveCSS('backdrop-filter','blur(12px)');
@@ -101,9 +97,7 @@ test('floating glass navigation previews and saves its opacity and solid option'
 });
 
 test('Plan editors, Settings and Diet details have entrance motion when enabled', async ({page}) => {
-  await page.route('**/cloud-config.js', route => route.fulfill({
-    contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG={};',
-  }));
+  await prepareOfflineAccount(page);
   await page.addInitScript(() => {
     localStorage.setItem('gymFullVisualEffects', 'false');
     localStorage.setItem('gymCustomWorkouts', JSON.stringify({ Push: [{ name: 'Barbell Bench Press' }] }));
@@ -148,9 +142,7 @@ test('Plan editors, Settings and Diet details have entrance motion when enabled'
 });
 
 test('distant main tabs slide straight to the chosen page', async ({page}) => {
-  await page.route('**/cloud-config.js', route => route.fulfill({
-    contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG={};',
-  }));
+  await prepareOfflineAccount(page);
   await open(page);
   const navBox = await page.locator('#bottomNav').boundingBox();
   const {width,height} = page.viewportSize();
@@ -264,9 +256,7 @@ test('Announcements slides sideways and stays animated when posts load', async (
 });
 
 test('a bodygraph tap settles the moving screen before scrolling to its rank card', async ({page}) => {
-  await page.route('**/cloud-config.js', route => route.fulfill({
-    contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG={};',
-  }));
+  await prepareOfflineAccount(page);
   await page.setViewportSize({width:720,height:680});
   await open(page);
   await tab(page, 'stats');
@@ -297,9 +287,7 @@ test('a bodygraph tap settles the moving screen before scrolling to its rank car
 });
 
 test('rank dialogs open centered without moving Stats and dismiss on an outside click', async ({page}) => {
-  await page.route('**/cloud-config.js', route => route.fulfill({
-    contentType:'text/javascript', body:'window.GYM_CLOUD_CONFIG={};',
-  }));
+  await prepareOfflineAccount(page);
   for (const width of [390, 1036]) {
     await page.setViewportSize({width,height:800});
     await open(page);
@@ -324,9 +312,7 @@ test('rank dialogs open centered without moving Stats and dismiss on an outside 
 
 
 test('short swipes inside Stats switch its sections without switching main tabs', async ({page}) => {
-  await page.route('**/cloud-config.js', route => route.fulfill({
-    contentType:'text/javascript', body:'window.GYM_CLOUD_CONFIG={};',
-  }));
+  await prepareOfflineAccount(page);
   await open(page);
   await tab(page, 'stats');
   await swipePanel(page, '#stats-panel', -50);
@@ -339,9 +325,7 @@ test('short swipes inside Stats switch its sections without switching main tabs'
 });
 
 test('distant Stats tabs slide straight to the target without building the panels between', async ({page}) => {
-  await page.route('**/cloud-config.js', route => route.fulfill({
-    contentType:'text/javascript', body:'window.GYM_CLOUD_CONFIG={};',
-  }));
+  await prepareOfflineAccount(page);
   await open(page);
   await tab(page, 'stats');
   await expect(page.locator('.tab-slide-stage')).toHaveCount(0);

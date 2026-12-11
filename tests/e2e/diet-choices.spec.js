@@ -1,13 +1,10 @@
-import { test, expect, open, tab, sheetAction } from './helpers.js';
+import { test, expect, openSignedIn, tab, sheetAction } from './helpers.js';
 
 test('Diet uses themed meal and recent-food pickers', async ({page}) => {
-  await page.route('**/cloud-config.js', route => route.fulfill({
-    contentType:'text/javascript', body:'window.GYM_CLOUD_CONFIG={};',
-  }));
   await page.addInitScript(() => localStorage.setItem('dietDiary:guest',JSON.stringify([
     {id:'previous-oats',date:'2025-01-01',meal:'Breakfast',name:'Oats',portions:1,kcal:300,protein:12,carbs:50,fat:7}
   ])));
-  await open(page);
+  await openSignedIn(page);
   await tab(page,'diet');
   await expect(page.getByRole('tablist',{name:'Meals sections'}).getByRole('tab')).toHaveText(['Overview','Checklist']);
   await page.locator('[data-diet-goals]').click();
@@ -25,7 +22,7 @@ test('Diet uses themed meal and recent-food pickers', async ({page}) => {
 });
 
 test('water logging, undo and daily goal persist on Overview with compact tabs',async({page})=>{
-  await open(page);await tab(page,'diet');
+  await openSignedIn(page);await tab(page,'diet');
   const tabs=page.getByRole('tablist',{name:'Meals sections'});
   for(const width of [320,390,768]){
     await page.setViewportSize({width,height:800});
@@ -49,7 +46,7 @@ test('water logging, undo and daily goal persist on Overview with compact tabs',
 });
 
 test('Meals checklist keeps separate daily checks after reopening',async({page})=>{
-  await open(page);await tab(page,'diet');
+  await openSignedIn(page);await tab(page,'diet');
   const listTab=page.getByRole('tab',{name:'Checklist'});
   await listTab.click();
   await page.getByLabel('Daily checklist item').fill('Pack lunch');
@@ -62,7 +59,7 @@ test('Meals checklist keeps separate daily checks after reopening',async({page})
 });
 
 test('barcode lookup updates its catalogue matches as the query changes', async ({page}) => {
-  await open(page);
+  await openSignedIn(page);
   await tab(page,'diet');
   await page.locator('[data-meal=Breakfast]').getByRole('button',{name:'Add food to Breakfast',exact:true}).click();
   await page.locator('[data-food-method=barcode]').click();
@@ -75,7 +72,7 @@ test('barcode lookup updates its catalogue matches as the query changes', async 
 });
 
 test('energy labels fit beside compact macro bars and manual logging starts from a method choice', async ({page}) => {
-  await open(page);
+  await openSignedIn(page);
   await tab(page,'diet');
   for(const width of [320,540,900]){
     await page.setViewportSize({width,height:800});
@@ -103,7 +100,7 @@ test('energy labels fit beside compact macro bars and manual logging starts from
 });
 
 test('food backup exports from Settings and child-page Back returns there',async({page})=>{
-  await open(page);
+  await openSignedIn(page);
   await page.locator('#page-today [data-open-settings]').click();
   const settings=page.locator('#page-settings');
   await settings.getByText('Food backup',{exact:true}).click();
@@ -117,7 +114,7 @@ test('food backup exports from Settings and child-page Back returns there',async
 });
 
 test('global rank rows show a username and score without friend-only metadata',async({page})=>{
-  await open(page);
+  await openSignedIn(page);
   const fields=await page.evaluate(async()=>{
     const {leaderboardRow}=await import('/js/ui/crew.js');
     const {replaceContent}=await import('/js/core/dom.js');
@@ -131,7 +128,7 @@ test('global rank rows show a username and score without friend-only metadata',a
 });
 
 test('switches food sheets under one dim layer even when history is slow', async ({page}) => {
-  await open(page);
+  await openSignedIn(page);
   await tab(page, 'diet');
   const root = page.locator('#sheetRoot');
   await page.getByRole('button', { name: 'Add food to Breakfast', exact: true }).click();
