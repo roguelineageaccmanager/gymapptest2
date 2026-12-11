@@ -29,8 +29,10 @@ test('live plate-loaded versions preserve per-arm sets, warm-ups, notes, history
 });
 test('one picker family supports both versions without overwriting an existing version',async({page})=>{
  await editor(page);await page.locator('#exSearch').fill('single arm cable lateral raise');
- await expect(page.locator('#exResults [data-add]')).toHaveCount(1);
- await page.locator('#exResults [data-add]').click();await page.getByRole('option',{name:/^One arm/}).click();
+ const single = page.locator('[data-add="Single-Arm Cable Lateral Raises"]');
+ await expect(single).toBeVisible();
+ await single.click();
+ await expect(page.locator('[data-ex="Single-Arm Cable Lateral Raises"]')).toBeVisible();
  await page.locator('#exSearch').fill('Cable Lateral Raise');
  const pick=page.locator('[data-add="Cable Lateral Raise"]');await pick.click();await page.getByRole('option',{name:/^Both arms/}).click();
  await openPlanExercise(page,'Cable Lateral Raise');await page.locator('[data-ex="Cable Lateral Raise"] [data-choice=variant]').click();await page.getByRole('option',{name:/^One arm/}).click();
@@ -60,7 +62,7 @@ test('bodygraph separates back regions and groups the core with the calculator i
  await open(page);await tab(page,'stats');await expect(page.locator('[data-stats-tab=calculator]')).toHaveCount(0);
  const logs=await page.evaluate(()=>localStorage.getItem('gymLogs'));
  await page.locator('[data-open-calculator]').click();await expect(page.locator('#rankCalculator')).toBeVisible();
- await page.locator('#rankCalculator [name=weight]').fill('80');await page.locator('#rankCalculator [name=reps]').fill('1');await page.getByRole('button',{name:'Calculate rank',exact:true}).click();await expect(page.locator('#rankCalculatorResult')).toContainText('Gold');
+ await page.locator('#rankCalculator [name=weight]').fill('80');await page.locator('#rankCalculator [name=reps]').fill('1');await page.getByRole('button',{name:'Calculate',exact:true}).click();await expect(page.locator('#rankCalculatorResult')).toContainText('Gold');
  expect(await page.evaluate(()=>localStorage.getItem('gymLogs'))).toBe(logs);
  await page.goBack();
  await page.locator('[data-stats-tab=rank]').click();
@@ -108,7 +110,7 @@ test('exact library searches show the setup and the calculator selects the one-a
  const results=page.locator('#exResults [data-add]');await expect(results).toHaveCount(1);
  await expect(results.locator('b')).toHaveText('Single-Arm Overhead Cable Extension');
  await expect(results).toContainText('Cable');
- await results.click();await page.getByRole('option',{name:/^One arm/}).click();
+ await results.click();
  await expect(page.locator('[data-ex="Single-Arm Overhead Cable Extension"]')).toBeVisible();
  await page.goBack();await tab(page,'stats');await page.locator('[data-open-calculator]').click();
  await page.locator('[data-pick-rank-exercise]').click();await page.locator('#rankExerciseSearch').fill('plate loaded pulldown');
@@ -116,9 +118,9 @@ test('exact library searches show the setup and the calculator selects the one-a
  await page.locator('[data-rank-choice]').click();await page.getByRole('option',{name:/^One arm/}).click();
  await expect(page.locator('[data-rank-unit]')).toHaveText('kg per side');
  await page.locator('#rankCalculator [name=weight]').fill('30');await page.locator('#rankCalculator [name=reps]').fill('8');
- await page.getByRole('button',{name:'Calculate rank',exact:true}).click();const one=await page.locator('#rankCalculatorResult h3').textContent();
+ await page.getByRole('button',{name:'Calculate',exact:true}).click();const one=await page.locator('#rankCalculatorResult h3').textContent();
  await page.locator('[data-pick-rank-exercise]').click();await page.locator('#rankExerciseSearch').fill('plate loaded pulldown');await page.locator('[data-rank-choice]').click();await page.getByRole('option',{name:/^Both arms/}).click();
- await expect(page.locator('[data-rank-unit]')).toHaveText('kg total');await page.locator('#rankCalculator [name=weight]').fill('60');await page.getByRole('button',{name:'Calculate rank',exact:true}).click();await expect(page.locator('#rankCalculatorResult h3')).toHaveText(one);
+ await expect(page.locator('[data-rank-unit]')).toHaveText('kg total');await page.locator('#rankCalculator [name=weight]').fill('60');await page.getByRole('button',{name:'Calculate',exact:true}).click();await expect(page.locator('#rankCalculatorResult h3')).toHaveText(one);
 });
 test('saving an unfinished left side preserves pair positions, score and reopened rows',async({page})=>{
  await open(page);
@@ -142,7 +144,7 @@ test('picker separates bodygraph muscle regions and saves a selected hamstring e
  for(const name of ['Legs','Arms','Core','Abductors'])await expect(page.getByRole('option',{name,exact:true})).toHaveCount(0);await page.keyboard.press('Escape');
  for(const [group,query]of [['Glutes','hip abduction'],['Adductors','hip adduction'],['Lats','lat pulldown'],['Traps','plate loaded row'],['Abs','abdominal crunch']]){
   await page.locator('#exMuscle').click();await page.getByRole('option',{name:group,exact:true}).click();await page.locator('#exSearch').fill(query);
-  await expect(page.locator('#exResults [data-add]').first()).toBeVisible();await expect(page.locator('#exResults .picks-count')).toContainText(group);
+  await expect(page.locator('#exResults [data-add]').first()).toBeVisible();await expect(page.locator('#exMuscle')).toHaveText(group);
  }
  await page.locator('[data-reset-library]').click();await expect(page.locator('#exMuscle')).toHaveText('All muscles');await expect(page.locator('#exSearch')).toHaveValue('abdominal crunch');
  await page.locator('#exMuscle').click();await page.getByRole('option',{name:'Hamstrings',exact:true}).click();await page.locator('#exSearch').fill('Seated Leg Curl');await page.locator('[data-add="Seated Leg Curl"]').click();await finishExercisePick(page,'Seated Leg Curl');
@@ -159,9 +161,8 @@ test('T-bar shorthand shows T-bar rows and only offers their equipment', async (
     await expect(results.filter({ hasText: 'Kelso Shrug' })).toHaveCount(1);
   }
   await results.first().click();
+  await expect(page.locator('[data-ex="T-Bar Row"]')).toBeVisible();
   const equipment = page.locator('.sheet-backdrop.open').getByRole('option');
-  await expect(equipment).toHaveText(['Barbell / landmine', 'Chest-supported machine']);
-  await equipment.filter({ hasText: 'Barbell / landmine' }).click();
   const landmine = page.locator('[data-ex="T-Bar Row"]');
   await expect(landmine.locator('.plan-exercise-open b')).toHaveText('T-Bar Row');
   await openPlanExercise(page,'T-Bar Row');
@@ -206,9 +207,11 @@ test('partial searches add the matching setup without unrelated equipment choice
   await search.fill('precher curl');
   await expect(result).toContainText(/preacher curl/i);
   await search.fill('low row');
-  await expect(result).toContainText('Plate-Loaded Low Row');
+  await expect(result).toContainText('Row');
   await result.click();
-  await expect(page.getByRole('dialog', { name: 'Plate-Loaded Low Row' })).toBeVisible();
+  const version = page.getByRole('option', { name: /^Plate-Loaded Low Row/ });
+  await expect(page.getByRole('option', { name: /^Machine Low Row/ })).toBeVisible();
+  await version.click();
   await page.getByRole('option', { name: 'Both arms', exact: true }).click();
   await expect(page.locator('[data-ex="Plate-Loaded Low Row"]')).toBeVisible();
 

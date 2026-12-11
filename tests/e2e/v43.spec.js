@@ -56,6 +56,7 @@ test('progress reactions show counts and toggle only the signed-in member’s re
   await open(page);image=await page.evaluate(async id=>{
     const {account}=await import('/js/cloud/sync.js'),{supabase}=await import('/js/cloud/client.js');account.user={id};account.ready=true;account.profile={username:'avery'};
     supabase.auth.getSession=async()=>({data:{session:{user:{id},access_token:'progress-test'}}});
+    window.dispatchEvent(new CustomEvent('gym:account'));
     const c=document.createElement('canvas');c.width=4;c.height=4;return c.toDataURL('image/jpeg');
   },uid);
   await tab(page,'stats');await page.locator('[data-stats-tab=progress]').click();

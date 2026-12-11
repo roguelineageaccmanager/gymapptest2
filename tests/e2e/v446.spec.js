@@ -16,6 +16,7 @@ test.beforeEach(async({page})=>{
       if(window.refuseEmail)return {error:{message:'Try again later.'}};
       return {data:{user:{...account.user,...(attributes.email?{new_email:attributes.email}:{})}}};
     };
+    window.dispatchEvent(new CustomEvent('gym:account'));
   },owner);
   await tab(page,'crew');await page.locator('.page.active [data-open-settings]').click();
 });

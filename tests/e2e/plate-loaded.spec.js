@@ -11,7 +11,8 @@ test('plate-loaded equipment is discoverable, saves separately and has working c
   await fillPrompt(page,'Plate machines');
   await page.locator('#exEquipment').click();
   await page.getByRole('option', { name: 'Plate-loaded machine', exact: true }).click();
-  await expect(page.locator('#exResults [data-add]')).toHaveCount(30);
+  await expect(page.locator('#exResults [data-add]').first()).toBeVisible();
+  await expect(page.locator('[data-library-more]')).toBeVisible();
   for (const name of ['Plate-Loaded Rear Kick', 'Plate-Loaded Standing Abductor', 'Plate-Loaded Standing Leg Curl']) {
     await expect(page.locator('#exResults [data-add="' + name + '"]')).toBeVisible();
   }
@@ -38,15 +39,15 @@ test('plate-loaded equipment is discoverable, saves separately and has working c
   await page.getByRole('option',{name:'Both arms',exact:true}).click();
   await page.locator('#rankCalculator [name=weight]').fill('80');
   await page.locator('#rankCalculator [name=reps]').fill('1');
-  await page.getByRole('button',{name:'Calculate rank',exact:true}).click();
+  await page.getByRole('button',{name:'Calculate',exact:true}).click();
   await expect(page.locator('#rankCalculatorResult')).toContainText('Gold 4');
   await page.locator('[data-pick-rank-exercise]').click();
   await page.locator('.sheet-backdrop.open #rankExerciseSearch').fill('Plate-Loaded Triceps Dip');
   await page.locator('.sheet-backdrop.open [data-rank-choice="Plate-Loaded Triceps Dip"]').click();
   await page.locator('#rankCalculator [name=weight]').fill('90');
   await page.locator('#rankCalculator [name=reps]').fill('10');
-  await page.getByRole('button',{name:'Calculate rank',exact:true}).click();
-  await expect(page.locator('#rankCalculatorResult')).toContainText('120 kg equivalent 1RM');
+  await page.getByRole('button',{name:'Calculate',exact:true}).click();
+  await expect(page.locator('#rankCalculatorResult')).toContainText('120 kg estimated 1RM');
   await expect(page.locator('#rankCalculatorResult')).toContainText('Gold 2');
 });
 

@@ -1,24 +1,23 @@
 // Account safety, workout sessions and navigation flows.
-import { openAccountSettings, test, expect, newPhone, trackErrors, open, tab, createWorkout, scheduleToday, newUser, signUp, closeSettings, sheetAction, startTodayWorkout, prepareOfflineAccount } from './helpers.js';
+import { openAccountSettings, test, expect, newPhone, trackErrors, open, tab, createWorkout, scheduleDay, scheduleToday, newUser, signUp, closeSettings, sheetAction, startTodayWorkout, prepareOfflineAccount } from './helpers.js';
 
 test('signing in with the keyboard shows the account, not a stuck form', async ({ page }) => {
   const { makeUser, uniqueName } = await import('../integration/helpers.js');
   const u = await makeUser(uniqueName('kb'));
   await open(page);
-  await page.locator('.page.active [data-open-settings]').click();
   await page.locator('#authForm [name=email]').fill(u.email);
   await page.locator('#authForm [name=password]').fill(u.password);
   await page.locator('#authForm [name=password]').press('Enter');
-  await expect(page.locator('#page-settings h2').first()).toHaveText(u.username, { timeout: 15000 });
-  await expect(page.locator('#authForm')).toHaveCount(0);
+  await expect(page.locator('#authForm')).toHaveCount(0, { timeout: 15000 });
+  await page.locator('.page.active [data-open-settings]').click();
+  await expect(page.locator('#page-settings h2').first()).toHaveText(u.username);
   await expect.poll(async () => (await u.client.from('profiles').select('share_weight').eq('id', u.id).single()).data?.share_weight).toBe(true);
 });
 
 test('sign-up requires the age confirmation', async ({ page }) => {
   const user = newUser('age');
   await open(page);
-  await page.locator('.page.active [data-open-settings]').click();
-  await page.locator('[data-auth-mode="signup"]').click();
+  await page.locator('#accountGate [data-auth-mode="signup"]').click();
   const form = page.locator('#authForm');
   await form.locator('[name=email]').fill(user.email);
   await form.locator('[name=password]').fill(user.password);
@@ -32,10 +31,7 @@ test('upcoming days can be previewed but not logged in advance', async ({ page }
   await prepareOfflineAccount(page);
   await open(page);
   await createWorkout(page, 'Daily', ['Plank']);
-  for (let d = 0; d < 7; d++) {
-    await page.locator(`[data-day="${d}"]`).click();
-    await page.locator('.sheet-backdrop.open').getByRole('option', { name: 'Daily', exact: true }).click();
-  }
+  for (let d = 0; d < 7; d++) await scheduleDay(page, d, 'Daily');
   await tab(page, 'today');
   await page.locator('[data-preview]').first().click();
   await expect(page.locator('#session')).toHaveClass(/session-preview/);

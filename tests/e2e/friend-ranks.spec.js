@@ -19,6 +19,7 @@ test('friend profile shows both body views, regional ranks and the weaker-side c
   account.user={id:viewer};account.ready=true;account.profile={username:'viewer'};
   supabase.auth.getSession=async()=>({data:{session:{user:{id:viewer},access_token:'local-friend-token'}}});
   supabase.channel=()=>({on(){return this;},subscribe(){return this;},unsubscribe(){}});
+  window.dispatchEvent(new CustomEvent('gym:account'));
  },viewer);
  await tab(page,'crew');
  await page.locator('.leaderboard-row[data-view-profile="'+friend+'"]').click();

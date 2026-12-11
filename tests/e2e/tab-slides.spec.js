@@ -191,6 +191,7 @@ test('Announcements slides sideways and stays animated when posts load', async (
     const {supabase} = await import('/js/cloud/client.js');
     account.user = {id}; account.ready = true; account.profile = {username:'viewer'};
     supabase.auth.getSession = async () => ({data:{session:{user:{id},access_token:'mock'}}});
+    window.dispatchEvent(new CustomEvent('gym:account'));
   });
   await tab(page, 'crew');
   await expect(page.locator('.tab-slide-stage')).toHaveCount(0);

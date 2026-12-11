@@ -70,7 +70,7 @@ test('division and LP agree in overall, muscle, exercise, calculator and profile
   await page.locator('[data-stats-tab=rank]').click(); await page.locator('[data-open-calculator]').click();
   await page.locator('#rankCalculator [name=weight]').fill('128');
   await page.locator('#rankCalculator [name=reps]').fill('1');
-  await page.getByRole('button',{name:'Calculate rank',exact:true}).click();
+  await page.getByRole('button',{name:'Calculate',exact:true}).click();
   await expect(page.locator('#rankCalculatorResult')).toContainText('Platinum 1');
   await expect(page.locator('#rankCalculatorResult')).toContainText('20 LP');
   await page.goBack();

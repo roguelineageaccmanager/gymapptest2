@@ -223,7 +223,7 @@ test('a withdrawn friend request leaves the friends list and its focused button 
   expect(errors.flat()).toEqual([]);
 });
 
-test('signing out in another tab keeps focus where it was in Settings', async ({ browser }) => {
+test('signing out in another tab moves focus to the account gate', async ({ browser }) => {
   const { makeUser, uniqueName } = await import('../integration/helpers.js');
   const u = await makeUser(uniqueName('so2'));
   const ctx = await newPhone(browser);
@@ -231,12 +231,12 @@ test('signing out in another tab keeps focus where it was in Settings', async ({
   await open(one); await signInAs(one, u);
   await one.locator('.page.active [data-open-settings]').click();
   await one.locator('[data-customize="appearance"]').focus();
-  await hold(one);
   const two = await ctx.newPage();
   await open(two);
   await two.evaluate(async () => (await import('/js/cloud/client.js')).supabase.auth.signOut());
   await expect(one.locator('#authForm')).toBeVisible({ timeout: 15000 });
-  expect(await stillHeld(one)).toEqual({ same: true, blurs: 0 });
+  await expect(one.locator('#accountGateTitle')).toBeFocused();
+  await expect(one.locator('#page-settings')).toBeHidden();
 });
 
 test('a lift added from another tab does not change what the focused card shows', async ({ browser }) => {

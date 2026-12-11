@@ -43,6 +43,9 @@ describe('expanded exercise catalogue', () => {
     ]) expect(searchCatalog(query)[0]?.name, query).toBe(expected);
 
     expect(searchMovements('row')[0]?.displayName).toBe('Row');
+    for (const query of ['t bar', 'tbar', 't-bar']) {
+      expect(searchMovements(query)[0]?.movement.id).toBe('t bar row');
+    }
     expect(searchMovements('low row')[0]?.movement.variants.map(entry => entry.name))
       .toEqual(['Machine Low Row', 'Single-Arm Machine Low Row', 'Plate-Loaded Low Row', 'Single-Arm Plate-Loaded Low Row']);
     expect(searchMovements('hip adduction')[0]?.movement.variants.some(entry => sameExercise(entry.name, 'Hip Adduction'))).toBe(true);

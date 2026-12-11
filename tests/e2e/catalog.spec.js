@@ -1,5 +1,4 @@
-import { exerciseFamily, sideLabel } from '../../js/domain/exercise-families.js';
-import { test, expect, openSignedIn, tab, fillPrompt, openPlanExercise, closePlanExercise } from './helpers.js';
+import { test, expect, openSignedIn, tab, fillPrompt, finishExercisePick, openPlanExercise, closePlanExercise } from './helpers.js';
 
 test('catalogue variants save and reopen with two working sets per side and separate warm-ups', async ({ page }) => {
   await openSignedIn(page);
@@ -13,8 +12,7 @@ test('catalogue variants save and reopen with two working sets per side and sepa
   for (const name of names) {
     await page.locator('#exSearch').fill(name);
     await page.locator(`[data-add="${name}"]`).click();
-    const family = exerciseFamily(name);
-    if (family?.variants.length > 1) await page.locator('.sheet-backdrop.open').getByRole('option', { name: new RegExp('^' + sideLabel(family.variants.find(v => v.name === name), family)) }).click();
+    await finishExercisePick(page, name);
     await expect(page.locator(`[data-ex="${name}"] [data-open-exercise]`)).toContainText(/2 sets(?:\/side)? · /);
   }
   const lateral = page.locator('[data-ex="Single-Arm Cable Lateral Raises"]');
@@ -26,7 +24,8 @@ test('catalogue variants save and reopen with two working sets per side and sepa
   await page.locator('#exSearch').fill('plate loaded');
   await page.locator('#exEquipment').click();
   await page.getByRole('option', { name: 'Plate-loaded machine', exact: true }).click();
-  await expect(page.locator('#exResults [data-add]')).toHaveCount(30);
+  await expect(page.locator('#exResults [data-add]').first()).toBeVisible();
+  await expect(page.locator('[data-library-more]')).toBeVisible();
   await expect(page.locator('[data-exercise-details], .exercise-instructions')).toHaveCount(0);
   await page.goBack();
   await page.reload();
@@ -49,8 +48,7 @@ test('large catalogue searches specialised movements, aliases and neck metadata'
   for (const name of names) {
     await page.locator('#exSearch').fill(name);
     await page.locator(`[data-add="${name}"]`).click();
-    const family = exerciseFamily(name);
-    if (family?.variants.length > 1) await page.locator('.sheet-backdrop.open').getByRole('option', { name: new RegExp('^' + sideLabel(family.variants.find(v => v.name === name), family)) }).click();
+    await finishExercisePick(page, name);
     await expect(page.locator(`[data-ex="${name}"] [data-open-exercise]`)).toContainText(/2 sets(?:\/side)? · /);
   }
   await openPlanExercise(page,'Alternating Cable Shoulder Press');
@@ -73,12 +71,15 @@ test('new split setups are selectable with the correct working sets and rep targ
   const search = page.locator('#exSearch');
   await search.fill('Plate-Loaded Wide Row');
   await page.locator('[data-add="Plate-Loaded Wide Row"]').click();
+  await finishExercisePick(page, 'Plate-Loaded Wide Row');
   await expect(page.locator('[data-ex="Plate-Loaded Wide Row"]')).toContainText('2 sets');
   await search.fill('Stack Calf Raise');
   await page.locator('[data-add="Stack Calf Raise"]').click();
+  await finishExercisePick(page, 'Stack Calf Raise');
   await expect(page.locator('[data-ex="Stack Calf Raise"]')).toContainText('2 sets');
   await search.fill('Side-Lying Dumbbell External Rotation on a Bench');
   await page.locator('[data-add="Side-Lying Dumbbell External Rotation"]').click();
+  await finishExercisePick(page, 'Side-Lying Dumbbell External Rotation');
   const rotation = page.locator('[data-ex="Side-Lying Dumbbell External Rotation"]');
   await expect(rotation).toContainText('2 sets/side · 12–20');
   await page.reload();
@@ -119,7 +120,7 @@ test('browse further into the library and reset the page when searching', async 
   await tab(page, 'plan');
   await page.getByRole('button', {name:'New workout', exact:true}).click();
   await fillPrompt(page, 'Browse library');
-  const rows = page.locator('#exResults .catalog-pick button');
+  const rows = page.locator('#exResults [data-library-key]');
   const initial = await rows.count();
   await page.locator('[data-library-more]').click();
   await expect(rows.nth(initial)).toBeFocused();

@@ -45,7 +45,7 @@ export async function open(page, path = '/') {
   // Never run against a real project: the config must be empty (offline tests) or local.
   const url = await page.evaluate(() => window.GYM_CLOUD_CONFIG && window.GYM_CLOUD_CONFIG.url);
   if (url) expect(url).toMatch(/^http:\/\/(127\.0\.0\.1|localhost):/);
-  if (await page.evaluate(() => localStorage.getItem('offlineTestAccount'))) {
+  if (await page.evaluate(() => localStorage.getItem('offlineTestAccount') && window.GYM_CLOUD_CONFIG?.url !== location.origin)) {
     await expect(page.locator('.nav-btn[data-page=today]')).toBeVisible({ timeout: 15000 });
   }
   const close = page.locator('#installClose');
@@ -82,6 +82,7 @@ export async function openSignedIn(page, path = '/') {
   const user = await makeUser(uniqueName('fixture'));
   await open(page, path);
   await signIn(page, user, { settings: false });
+  await tab(page, 'today');
   return user;
 }
 
@@ -169,14 +170,25 @@ export async function createWorkout(page, name, exercises) {
   await expect(page.locator('#exSearch')).toBeHidden();
 }
 
-export async function scheduleToday(page, name) {
+export async function scheduleDay(page, dow, name) {
   await tab(page, 'plan');
   await page.getByRole('tab', { name: 'Schedule', exact: true }).click();
-  const dow = await page.evaluate(() => (new Date().getDay() + 6) % 7);
   const day = page.locator(`#page-plan [data-day="${dow}"]`);
   await day.click();
-  await page.locator('.sheet-backdrop.open').getByRole('option', { name, exact: true }).click();
-  await expect.poll(async () => (await day.getAttribute('aria-label'))?.split(': ').slice(1).join(': ')).toBe(name);
+  const sheet = page.locator('.sheet-backdrop.open:not(.closing)').last();
+  await sheet.getByRole('option', { name: 'Pick a workout', exact: true }).click();
+  await sheet.getByRole('option', { name, exact: true }).click();
+  const save = sheet.getByRole('button', { name: 'Save change', exact: true });
+  await save.waitFor();
+  const repeat = sheet.getByRole('radio', { name: 'Every week', exact: true });
+  if (await repeat.isVisible()) await repeat.check();
+  await save.click();
+  await expect(day.locator('.row-main b')).toHaveText(name);
+}
+
+export async function scheduleToday(page, name) {
+  const dow = await page.evaluate(() => (new Date().getDay() + 6) % 7);
+  await scheduleDay(page, dow, name);
 }
 
 export function newUser(prefix = 'u') {

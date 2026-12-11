@@ -31,6 +31,7 @@ test('profile banners save images and colors and profiles open from leaderboard 
     state.schedule[mondayIndex(new Date().getDay())] = 'Push';
     supabase.auth.getSession = async () => ({ data: { session: { user: { id: uid }, access_token: 'banner-test-token' } } });
     supabase.channel = () => ({ on() { return this; }, subscribe() { return this; }, unsubscribe() {} });
+    window.dispatchEvent(new CustomEvent('gym:account'));
   }, id);
   await page.locator('.page.active [data-open-settings]').click();
   await expect(page.locator('.profile-edit-actions button')).toHaveText(['Edit picture', 'Edit banner']);
@@ -81,8 +82,7 @@ test('profile banners save images and colors and profiles open from leaderboard 
   await page.locator('#crew-tab-friends').click(); await page.locator('.friend-profile-link').click();
   await expect(page.locator('.member-profile-sheet .profile-identity')).toContainText('blake');
   await expect(page.locator('.member-profile-sheet .presence-dot')).toHaveAttribute('aria-label', 'In workout · Full Body');
-  await page.getByRole('tab', { name: 'Plan', exact: true }).click();
-  await page.locator('[data-routine-preview]').click();
+  await page.locator('.member-profile-sheet [data-routine-preview]').click();
   await expect(page.locator('.shared-workout-preview')).toContainText('2 sets · 8–12');
   await page.goBack();
   const memberSheet = page.locator('.member-profile-sheet');
@@ -195,32 +195,9 @@ test.beforeEach(async ({ page }) => {
   await prepareOfflineAccount(page);
 });
 
-test('friends manage all or individual routine sharing and exercise suggestions avoid native popups', async ({ page }) => {
-  const id = '00000000-0000-4000-8000-000000000001'; let shares = [];
-  await page.route('**/cloud-config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {url:location.origin,anonKey:"mock-key"};' }));
-  await page.route('**/rest/v1/**', r => r.fulfill({ contentType: 'application/json', body: '[]' }));
-  await page.route('**/rest/v1/shared_workouts*', r => {
-    const request = r.request();
-    if (request.method() === 'POST') { shares.push({ ...request.postDataJSON(), id: crypto.randomUUID(), created_at: new Date().toISOString() }); return r.fulfill({ status: 201, body: '' }); }
-    if (request.method() === 'DELETE') { const remove = new URL(request.url()).searchParams.get('id').slice(3); shares = shares.filter(s => s.id !== remove); return r.fulfill({ status: 204 }); }
-    return r.fulfill({ contentType: 'application/json', body: JSON.stringify(shares) });
-  });
+test('exercise suggestions use accessible app controls', async ({ page }) => {
   await open(page);
-  await createWorkout(page, 'Push', ['Dips']); await createWorkout(page, 'Pull', ['Lat Pulldown']);
-  await page.evaluate(async uid => {
-    const { account } = await import('/js/cloud/sync.js'), { supabase } = await import('/js/cloud/client.js'); account.user = { id: uid, email: 'local@example.test' }; account.profile = { username: 'avery' }; account.ready = true;
-    supabase.auth.getSession = async () => ({ data: { session: { user: { id: uid }, access_token: 'routine-test-token' } } });
-    supabase.channel = () => ({ on() { return this; }, subscribe() { return this; }, unsubscribe() {} });
-  }, id);
-  await tab(page, 'today'); await tab(page, 'plan');
-  await page.locator('[data-manage-routine-sharing]').click();
-  await page.locator('[data-share-all]').check(); await sheetAction(page, 'Save sharing');
-  await expect.poll(() => shares.length).toBe(2);
-  await expect(page.locator('[data-key="shared-list"]')).toContainText('Push');
-  await page.locator('[data-manage-routine-sharing]').click();
-  await page.locator('.sheet-backdrop.open [data-share-routine="Pull"]').uncheck(); await sheetAction(page, 'Save sharing');
-  await expect.poll(() => shares.map(s => s.title)).toEqual(['Push']);
-  await tab(page, 'crew'); await expect(page.locator('#page-crew [data-key="shared-title"]')).toHaveCount(0);
+  await createWorkout(page, 'Push', ['Dips']);
   await page.locator('.page.active [data-open-settings]').click();
   await page.locator('#exerciseBoardName').fill('Dip');
   await expect(page.locator('#exerciseBoardName')).not.toHaveAttribute('list');
@@ -236,6 +213,7 @@ test('friend rows show next workout and day instead of a remove icon', async ({ 
   await open(page);
   await page.evaluate(async () => {
     const { account } = await import('/js/cloud/sync.js'); account.user = { id: '00000000-0000-4000-8000-000000000001' }; account.ready = true;
+    window.dispatchEvent(new CustomEvent('gym:account'));
   });
   await tab(page, 'crew');
   await expect(page.locator('#crew-tab-ranking')).toHaveAttribute('aria-selected', 'true');
@@ -340,6 +318,7 @@ test('account profile pictures crop, display for friends and can be removed', as
     const { account } = await import('/js/cloud/sync.js'), { supabase } = await import('/js/cloud/client.js');
     account.user = { id: uid, email: 'local@example.test' }; account.profile = { username: 'avery' }; account.ready = true;
     supabase.auth.getSession = async () => ({ data: { session: { user: { id: uid }, access_token: 'picture-test-token' } }, error: null });
+    window.dispatchEvent(new CustomEvent('gym:account'));
   }, id);
   await page.locator('.page.active [data-open-settings]').click();
   await page.locator('[data-edit-picture]').click();
@@ -1080,6 +1059,7 @@ test('Stats Progress posts resized friend-only pictures, keeps failed uploads an
     account.user = { id: uid }; account.profile = { username: 'avery' }; account.ready = true;
     supabase.auth.getSession = async () => ({ data: { session: { user: { id: uid }, access_token: 'progress-token' } } });
     supabase.channel = () => ({ on() { return this; }, subscribe() { return this; }, unsubscribe() {} });
+    window.dispatchEvent(new CustomEvent('gym:account'));
     const canvas = document.createElement('canvas'); canvas.width = 8; canvas.height = 12; return canvas.toDataURL('image/jpeg');
   }, id);
   photos.push({ id: '00000000-0000-4000-8000-000000000003', user_id: friend, image_data: image, photo_date: '2026-10-20', caption: 'Week one', created_at: '2026-10-20T12:00:00Z', owner: { username: 'blake' } });

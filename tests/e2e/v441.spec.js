@@ -1,4 +1,4 @@
-import { test,expect,open,tab,createWorkout,scheduleToday,startTodayWorkout, openPlanExercise, closePlanExercise, prepareOfflineAccount } from './helpers.js';
+import { test,expect,open,tab,createWorkout,scheduleToday,startTodayWorkout,sheetAction, openPlanExercise, closePlanExercise, prepareOfflineAccount } from './helpers.js';
 
 test.beforeEach(async ({page}) => {
   // Exercise the device's accessibility preferences with the app override off.
@@ -167,18 +167,19 @@ test('split-day and Train anyway use the themed workout picker with keyboard foc
   const day = page.locator(`#page-plan [data-day="${today}"]`);
   const sheet = page.locator('.sheet-backdrop.open .choice-sheet');
   await day.click();
-  const rest = sheet.getByRole('option', { name: 'Rest day', exact: true });
+  const pick = sheet.getByRole('option', { name: 'Pick a workout', exact: true });
   const legs = sheet.getByRole('option', { name: 'Legs', exact: true });
-  await expect(rest).toBeFocused();
-  await page.keyboard.press('ArrowDown');
+  await expect(pick).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(legs).toBeFocused();
   await page.keyboard.press('Enter');
+  await sheetAction(page, 'Save change');
   await expect(day).toHaveAccessibleName(/: Legs$/);
   await expect(day).toBeFocused();
 
   await day.click();
-  await expect(legs).toHaveAttribute('aria-selected', 'true');
-  await rest.click();
+  await sheet.getByRole('option', { name: 'Make it a rest day', exact: true }).click();
+  await sheetAction(page, 'Save change');
   await expect(day).toHaveAccessibleName(/: Rest$/);
   await tab(page, 'today');
   await expect(page.locator('.tab-slide-stage')).toHaveCount(0);
@@ -284,6 +285,7 @@ test('glass surfaces can be enabled and disabled independently of the bottom bar
   expect(await dim.evaluate(el => getComputedStyle(el, '::before').backgroundColor)).toBe('rgba(0, 0, 0, 0.72)');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
+  await plan.getByRole('tab', {name:'Schedule',exact:true}).click();
   await plan.locator('.week-slot').first().click();
   await expect(page.locator('.choice-sheet')).toHaveCSS('backdrop-filter', 'none');
 });

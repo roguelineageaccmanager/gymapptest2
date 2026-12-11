@@ -1,4 +1,4 @@
-import { test, expect, open, tab, sheetAction, prepareOfflineAccount } from './helpers.js';
+import { test, expect, open, tab, sheetAction, scheduleDay, prepareOfflineAccount } from './helpers.js';
 
 test.beforeEach(async ({page}) => {
   // Exercise the device's accessibility preferences with the app override off.
@@ -103,7 +103,7 @@ test('fixed rank colors ignore old customizations, guide stays ordered and calcu
   const before = await page.evaluate(() => localStorage.getItem('gymLogs'));
   await page.locator('[data-pick-rank-exercise]').click(); await page.locator('#rankExerciseSearch').fill('Barbell Bench'); await page.locator('[data-rank-choice="Barbell Bench Press"]').click();
   await page.locator('#rankCalculator [name=weight]').fill('80');
-  await page.getByRole('button', { name: 'Calculate rank', exact: true }).click();
+  await page.getByRole('button', { name: 'Calculate', exact: true }).click();
   await expect(page.locator('#rankCalculatorResult')).toContainText('Gold');
   expect(await page.evaluate(() => localStorage.getItem('gymLogs'))).toBe(before);
   await page.screenshot({ path: test.info().outputPath('calculator.png'), animations: 'disabled' });
@@ -152,7 +152,7 @@ test.describe('desktop rank calculator', () => {
     await expect(page.getByRole('dialog', { name: 'Rank calculator' })).toBeVisible();
     await expect.poll(async () => {
       const [submit, nav] = await Promise.all([
-        form.getByRole('button', { name: 'Calculate rank' }).boundingBox(),
+        form.getByRole('button', { name: 'Calculate' }).boundingBox(),
         page.locator('#bottomNav').boundingBox(),
       ]);
       return submit.y + submit.height - nav.y;
@@ -212,10 +212,7 @@ test('switching the weekly split moves the old row setup to history only', async
   await page.locator('[data-stats-tab=rank]').click();
   await expect(midBack.locator(twoArm)).toHaveCount(1);
   await expect(midBack.locator(oneArm)).toHaveCount(0);
-  await tab(page,'plan');
-  await page.getByRole('tab', {name:'Schedule',exact:true}).click();
-  await page.locator('#page-plan [data-day="0"]').click();
-  await page.getByRole('option',{name:'Pull',exact:true}).click();
+  await scheduleDay(page, 0, 'Pull');
   await expect(page.locator('#page-plan [data-day="0"]')).toContainText('Pull');
   await tab(page,'stats');
   await expect(midBack.locator(twoArm)).toHaveCount(0);

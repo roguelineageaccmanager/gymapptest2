@@ -92,8 +92,8 @@ test('picker hides Smith leg press and saved strength sets explain rank progress
   await page.locator('#exSearch').fill('Smith Machine Leg Press');
   await expect(page.locator('#exResults')).toContainText('No matching exercises');
   await page.locator('#exSearch').fill('leg press');
-  await expect(page.locator('#exResults [data-movement="leg press"]')).toContainText('Machine');
-  await expect(page.locator('#exResults [data-movement="leg press"]')).not.toContainText('Smith');
+  await expect(page.locator('#exResults [data-library-key="leg press"]')).toContainText('Machine');
+  await expect(page.locator('#exResults [data-library-key="leg press"]')).not.toContainText('Smith');
   await page.goBack();
   await scheduleToday(page, 'Push');
   await page.evaluate(async () => {

@@ -147,7 +147,8 @@ export function searchMovements(query,group,equipment,allowed=null){
   const displayName = exact || matches && versions.length === 1 ? exerciseDisplayName(preferred.name) : movement.name;
   return [{...preferred, movement, exact, displayName}];
  });
- const matchingGroup = exerciseId(query || '');
+ const normalizedQuery = exerciseId(query || '');
+ const matchingGroup = /^t ?bar$/.test(normalizedQuery) ? 't bar row' : normalizedQuery;
  return groups.sort((a,b)=>Number(b.movement.id === matchingGroup) - Number(a.movement.id === matchingGroup));
 }
 export function hasExplicitEquipment(query, entry) {

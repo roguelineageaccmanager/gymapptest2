@@ -189,8 +189,7 @@ test('a taken username at sign-up asks for another one', async ({ page }) => {
   const owner = await makeUser(uniqueName('taken'));
   const me = { ...newUser('tk'), username: owner.username };
   await open(page);
-  await page.locator('.page.active [data-open-settings]').click();
-  await page.locator('[data-auth-mode="signup"]').click();
+  await page.locator('#accountGate [data-auth-mode="signup"]').click();
   const form = page.locator('#authForm');
   await form.locator('[name=email]').fill(me.email);
   await form.locator('[name=password]').fill(me.password);
@@ -402,8 +401,13 @@ test('signing in on one tab does not ask the question in the others', async ({ b
   const u = await makeUser(uniqueName('tabs'));
   const ctx = await newPhone(browser);
   const one = await ctx.newPage();
+  await one.addInitScript(() => {
+    if (!localStorage.getItem('gymCustomWorkouts')) {
+      localStorage.setItem('gymCustomWorkouts', JSON.stringify({ Push: [{ name: 'Dips', sets: 2, target: '8' }] }));
+    }
+  });
   await open(one);
-  await createWorkout(one, 'Push', ['Dips']);
+  await expect(one.locator('#authForm')).toBeVisible();
   const two = await ctx.newPage();
   await open(two);
   await signInAs(two, u);
@@ -417,8 +421,7 @@ test('a taken username is asked about once, not at every start', async ({ page }
   const taken = await makeUser(uniqueName('tk'));
   const user = newUser('tk2');
   await open(page);
-  await page.locator('.page.active [data-open-settings]').first().click();
-  await page.locator('[data-auth-mode="signup"]').click();
+  await page.locator('#accountGate [data-auth-mode="signup"]').click();
   const form = page.locator('#authForm');
   await form.locator('[name=email]').fill(user.email);
   await form.locator('[name=password]').fill(user.password);
@@ -582,8 +585,7 @@ test('the "someone else used this phone" question is asked only in the tab that 
   await expect(one.locator('#authForm')).toBeVisible({ timeout: 15000 });
   const two = await ctx.newPage();
   await open(two);
-  await tab(two, 'stats'); await two.locator('[data-stats-tab=analytics]').click();
-  await two.locator('#weightInput').focus();
+  await expect(two.locator('#accountGate #authForm')).toBeVisible();
   await one.locator('#authForm [name=email]').fill(y.email);
   await one.locator('#authForm [name=password]').fill(y.password);
   await one.locator('#authForm [type=submit]').click();
@@ -591,7 +593,8 @@ test('the "someone else used this phone" question is asked only in the tab that 
   // Positive signal: tab two knows another window handles the sign-in.
   await expect.poll(() => two.evaluate(async () => (await import('/js/cloud/sync.js')).account.status)).toBe('Finish signing in in the other window.');
   await expect(two.locator('.sheet-backdrop.open')).toHaveCount(0);
-  await expect(two.locator('#weightInput')).toBeFocused();
+  await expect(two.locator('#accountGate [role=status]')).toHaveText('Finish signing in in the other window.');
+  await expect(two.locator('.nav-btn[data-page=stats]')).toBeHidden();
   await sheetAction(one, 'Add them to my account');
   await expect.poll(() => one.evaluate(async () => (await import('/js/cloud/sync.js')).account.status), { timeout: 15000 }).toMatch(/Synced/);
 });
@@ -642,21 +645,20 @@ test('calendar: the chosen day keeps its keyboard tab stop without a Jump to tod
   expect(ring).not.toBe(bg);
 });
 
-test('signing out elsewhere removes Share without putting focus on Delete', async ({ browser }) => {
+test('signing out elsewhere closes plan sharing and focuses the account gate', async ({ browser }) => {
   const { makeUser, uniqueName } = await import('../integration/helpers.js');
   const u = await makeUser(uniqueName('shr'));
   const ctx = await newPhone(browser);
   const page = await ctx.newPage();
   await open(page); await signInAs(page, u);
   await createWorkout(page, 'Upper', ['Dips']);
-  await page.locator('[data-edit="Upper"]').click();
-  await page.locator('[data-share]').focus();
+  await page.locator('[data-live-workout-sharing]').focus();
   const other = await ctx.newPage();
   await open(other);
   await other.evaluate(async () => (await import('/js/cloud/client.js')).supabase.auth.signOut());
-  await expect(page.locator('[data-share]')).toHaveCount(0, { timeout: 15000 });
-  expect(await page.evaluate(() => document.activeElement.matches('.danger'))).toBe(false);
-  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
+  await expect(page.locator('#authForm')).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('[data-live-workout-sharing]')).toBeHidden();
+  await expect(page.locator('#accountGateTitle')).toBeFocused();
 });
 
 test('workouts that belong to no account are defused when they join one', async ({ page }) => {
@@ -709,7 +711,7 @@ test('an Undo shown while a dialog is open waits behind it', async ({ page }) =>
 
 test('an available update banner sits above every tab and installs when tapped', async ({ page }) => {
   await offline(page);
-  await page.route('**/Version*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ version: '9.9.9' }) }));
+  await page.route('**/Version*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ version: '9.9.0' }) }));
   await open(page);
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('gym:check-update', { detail: { manual: false } })));
   await expect(page.locator('#updateBanner')).toContainText('New update available');
@@ -727,7 +729,7 @@ test('an available update banner sits above every tab and installs when tapped',
 
 test('an update found while Settings is open appears there, and a second check says so', async ({ page }) => {
   await offline(page);
-  await page.route('**/Version*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ version: '9.9.9' }) }));
+  await page.route('**/Version*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ version: '9.9.0' }) }));
   await open(page);
   await page.locator('.page.active [data-open-settings]').click();
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('gym:check-update', { detail: { manual: false } })));
@@ -861,8 +863,7 @@ test('a wrong password in one window does not make it ask when another window si
   // ...then the sign-in happens in another window, which asks.
   const two = await ctx.newPage();
   await open(two);
-  await two.locator('.page.active [data-open-settings]').click();
-  await two.locator('#authForm [name=email]').fill(y.email);
+  await two.locator('#accountGate #authForm [name=email]').fill(y.email);
   await two.locator('#authForm [name=password]').fill(y.password);
   await two.locator('#authForm [type=submit]').click();
   await expect(two.getByText('Someone else used this phone')).toBeVisible({ timeout: 15000 });
@@ -1077,7 +1078,7 @@ test('a slow friend request does not erase the next name being typed', async ({ 
 
 test('the update button is busy while it works, and a later check reports the waiting update', async ({ page }) => {
   await offline(page);
-  let version = '9.9.9';
+  let version = '9.9.0';
   await page.route('**/Version*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ version }) }));
   await open(page);
   await page.locator('.page.active [data-open-settings]').click();
@@ -1121,7 +1122,7 @@ test('the calendar remembers a visited day in each month', async ({ browser }) =
 
 test('an update found in the background does not replace an Undo', async ({ page }) => {
   await offline(page);
-  await page.route('**/Version*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ version: '9.9.9' }) }));
+  await page.route('**/Version*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ version: '9.9.0' }) }));
   await open(page);
   await createWorkout(page, 'Upper', ['Pull-up', 'Dips']);
   await page.locator('[data-edit="Upper"]').click();
@@ -1447,25 +1448,26 @@ test('an Undo toast is hidden under a dialog and comes back after it, and a tap 
   await expect(page.locator('[data-edit="Upper"]')).toHaveCount(0);
 });
 
-test('Share and the username wait inside their prompts and say what they do', async ({ page }) => {
+test('workout plan sharing reports progress and account changes work from their prompts', async ({ page }) => {
   const { makeUser, uniqueName } = await import('../integration/helpers.js');
   const u = await makeUser(uniqueName('sh'));
   await open(page); await signInAs(page, u);
   await createWorkout(page, 'Upper', ['Pull-up', 'Dips']);
-  await page.locator('[data-edit="Upper"]').click();
-  await page.route('**/rest/v1/shared_workouts*', async (r) => { if (r.request().method() === 'POST') await new Promise((res) => setTimeout(res, 1500)); return r.continue(); });
-  await page.locator('[data-share]').click();
-  await expect(page.locator('.sheet-backdrop.open input[name=value]')).not.toBeFocused();
-  await sheetAction(page, 'Share');
-  const sheet = page.locator('.sheet-backdrop.open .sheet');
-  await expect(sheet.locator('.form-status')).toHaveText('Sharing…');
-  await expect(sheet.locator('[type=submit]')).toHaveText('Sharing…');
-  await expect(sheet.locator('[data-sheet-close]')).toBeHidden();
-  await expect(sheet.locator('.form-status')).toHaveCSS('color', 'rgb(160, 168, 177)');
-  await expect(sheet.locator('.form-status')).toHaveAttribute('aria-live', 'polite');
-  await expect(page.locator('.sheet-backdrop.open')).toHaveCount(0, { timeout: 10000 });
-  await expect(page.locator('#toast')).toContainText('Shared with your friends');
-  await page.goBack();
+  let unblock;
+  const waiting = new Promise(resolve => { unblock = resolve; });
+  await page.route('**/rest/v1/profiles*', async route => {
+    const request = route.request();
+    if (request.method() === 'PATCH' && request.postDataJSON()?.share_workout_plan === true) await waiting;
+    await route.continue();
+  });
+  const toggle = page.getByRole('button', { name: 'Share my workout plan' });
+  await toggle.click();
+  try {
+    await expect(toggle).toHaveAttribute('aria-disabled', 'true');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  } finally { unblock(); }
+  await expect(page.getByRole('button', { name: 'Stop sharing my plan' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#toast')).toContainText('Your workout plan is shared');
   await page.locator('.page.active [data-open-settings]').click();
   await openAccountSettings(page);
   await page.locator('[data-edit-names]').click();
@@ -1725,8 +1727,7 @@ test('late answers to sign-in and a manual update check wait behind an Undo', as
   let page = await (await newPhone(browser)).newPage();
   await open(page);
   await page.route('**/auth/v1/token*', async (r) => { await new Promise((res) => setTimeout(res, 1500)); return r.continue(); });
-  await page.locator('.page.active [data-open-settings]').click();
-  const form = page.locator('#authForm');
+  const form = page.locator('#accountGate #authForm');
   await form.locator('[name=email]').fill(u.email);
   await form.locator('[name=password]').fill(u.password);
   await form.locator('[type=submit]').click();
@@ -1737,7 +1738,7 @@ test('late answers to sign-in and a manual update check wait behind an Undo', as
   page = await (await newPhone(browser)).newPage();
   await prepareOfflineAccount(page);
   let asked = false;
-  await page.route('**/Version*', async (r) => { if (asked) await new Promise((res) => setTimeout(res, 1500)); return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ version: asked ? '9.9.9' : '0.0.1' }) }); });
+  await page.route('**/Version*', async (r) => { if (asked) await new Promise((res) => setTimeout(res, 1500)); return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ version: asked ? '9.9.0' : '0.0.1' }) }); });
   await open(page);
   await page.locator('.page.active [data-open-settings]').click();
   asked = true;
