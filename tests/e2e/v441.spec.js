@@ -162,6 +162,7 @@ test('split-day and Train anyway use the themed workout picker with keyboard foc
   await page.setViewportSize({ width: 320, height: 620 });
   await open(page);
   await createWorkout(page, 'Legs', ['Leg Press']);
+  await page.getByRole('tab', {name:'Schedule',exact:true}).click();
   const today = (new Date().getDay() + 6) % 7;
   const day = page.locator(`#page-plan [data-day="${today}"]`);
   const sheet = page.locator('.sheet-backdrop.open .choice-sheet');

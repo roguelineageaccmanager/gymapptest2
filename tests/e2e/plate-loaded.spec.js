@@ -1,8 +1,8 @@
 import { exerciseFamily } from '../../js/domain/exercise-families.js';
-import { test, expect, open, tab, fillPrompt, startTodayWorkout, sheetAction } from './helpers.js';
+import { test, expect, open, tab, fillPrompt, startTodayWorkout, sheetAction, prepareOfflineAccount } from './helpers.js';
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/cloud-config.js', route => route.fulfill({contentType:'text/javascript',body:'window.GYM_CLOUD_CONFIG={url:"",anonKey:""};'}));
+  await prepareOfflineAccount(page);
 });
 
 test('plate-loaded equipment is discoverable, saves separately and has working calculator ranks', async ({ page }) => {

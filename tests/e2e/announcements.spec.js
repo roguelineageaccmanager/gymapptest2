@@ -16,10 +16,11 @@ async function setup(page,isAdmin){
   return r.fulfill({contentType:'application/json',body:JSON.stringify(posts)});
  });
  await page.addInitScript(()=>localStorage.setItem('gymSettings',JSON.stringify({selectedColor:'#445566',buttonTextColor:'#ff88cc'})));
- await openSignedIn(page);await page.evaluate(async id=>{
+ await open(page);await page.evaluate(async id=>{
   const{account}=await import('/js/cloud/sync.js'),{supabase}=await import('/js/cloud/client.js');
-  account.user={id,user_metadata:{role:'admin'}};account.profile={username:'rat'};account.ready=true;
+  account.user={id,user_metadata:{role:'admin'}};account.profile={username:'rat'};account.checked=true;account.ready=true;
   supabase.auth.getSession=async()=>({data:{session:{user:{id:account.user.id},access_token:'announcement-test'}}});
+  window.dispatchEvent(new CustomEvent('gym:account'));
  },uid);
  await tab(page,'crew');await expect(page.locator('[role=tab][data-crew-tab]')).toHaveText(['Leaderboard','Friends','Gym dates']);await expect(page.locator('[data-crew-tab=announcements]')).toHaveAccessibleName(/Announcements/);await page.locator('[data-crew-tab=announcements]').click();
  await expect(page.locator('.announcements-panel')).toContainText('No announcements yet.');

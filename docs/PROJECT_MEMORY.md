@@ -1333,3 +1333,10 @@ Requested by the owner; build after the usage limit resets. Don't run the full C
 
 - Automatic tours wait while Customize or Settings is open. The preview sample and hidden tour layers pass taps through.
 - Exercise removals in Stats and Plan pin Undo to the top safe area.
+
+## 5.6.0 release candidate
+
+- Publish combined updates by incrementing the minor and resetting the patch to zero. Version 5.6.0 bundles the approved preview changes into public PR #88.
+- Sign-in is required before accessing tracking screens. A device with a saved session can still work offline. On sign-in, existing local progress and meals follow the account ownership checks before sync.
+- Plan has My workouts, Schedule and Training. Shared workouts live under My workouts, and the optional weight wheel and automatic training settings live under Training.
+- Android CI compares packaged web assets to the prepared public source before signing. Publication and the released APK still need verification after the required browser checks pass.

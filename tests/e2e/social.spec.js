@@ -24,6 +24,7 @@ test('workouts sync between two devices, including deletions', async ({ browser 
   await open(b);
   await signIn(b, user);
   await closeSettings(b);
+  await tab(b, 'today');
   await expect(b.locator('.hero-title')).toHaveText('Push');
   await expect(b.locator('.hero-card.done')).toBeVisible();
 

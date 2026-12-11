@@ -9,8 +9,7 @@ test('resets a forgotten password with the code from the email', async ({ page }
   const { makeUser, uniqueName, adminClient, anonClient } = await import('../integration/helpers.js');
   const u = await makeUser(uniqueName('reset'));
   await open(page);
-  await page.locator('.page.active [data-open-settings]').click();
-  await page.locator('[data-forgot]').click();
+  await page.locator('#accountGate [data-forgot]').click();
   await page.locator('.sheet-backdrop.open input[name=value]').fill(u.email);
   await sheetAction(page, 'Send email');
   // Once the email is sent (a code made earlier would be replaced by it), read the code it would contain.
@@ -1496,8 +1495,7 @@ test('reset password: each step waits in its prompt, refusals stay there, and th
   const { makeUser, uniqueName, adminClient, anonClient } = await import('../integration/helpers.js');
   const u = await makeUser(uniqueName('rp'));
   await open(page);
-  await page.locator('.page.active [data-open-settings]').click();
-  await page.locator('[data-forgot]').click();
+  await page.locator('#accountGate [data-forgot]').click();
   // A refused email step.
   let refuse = true;
   await page.route('**/auth/v1/recover*', async (r) => {
