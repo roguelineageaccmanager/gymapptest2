@@ -150,6 +150,11 @@ export function searchMovements(query,group,equipment,allowed=null){
  const matchingGroup = exerciseId(query || '');
  return groups.sort((a,b)=>Number(b.movement.id === matchingGroup) - Number(a.movement.id === matchingGroup));
 }
+export function hasExplicitEquipment(query, entry) {
+ const token = entry.equipment === 'plate-loaded machine' ? 'plate loaded'
+   : entry.equipment === 'kettlebells' ? 'kettlebell' : entry.equipment;
+ return Boolean(token && exerciseId(query || '').includes(token));
+}
 export function changeMovement(exercise,name,routine){
  const movement=movementFor(exercise.name), next=movement?.variants.find(e=>exerciseId(e.name)===exerciseId(name));
  if(!next)return {error:'That equipment or version is not available.'};
