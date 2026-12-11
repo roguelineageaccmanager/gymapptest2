@@ -51,6 +51,15 @@ export async function open(page, path = '/') {
   if (await close.isVisible()) await close.click();
 }
 
+/** Enter through the account gate with an isolated, confirmed test account. */
+export async function openSignedIn(page, path = '/') {
+  const { makeUser, uniqueName } = await import('../integration/helpers.js');
+  const user = await makeUser(uniqueName('fixture'));
+  await open(page, path);
+  await signIn(page, user, { settings: false });
+  return user;
+}
+
 export async function tab(page, name) {
   if (name === 'calendar') {
     await tab(page, 'stats');
@@ -99,6 +108,7 @@ export async function finishExercisePick(page,name){
 
 export async function createWorkout(page, name, exercises) {
   await tab(page, 'plan');
+  await page.getByRole('tab', { name: 'My workouts', exact: true }).click();
   await page.getByRole('button', { name: 'New workout' }).click();
   await fillPrompt(page, name);
   for (const [index, ex] of exercises.entries()) {
@@ -125,6 +135,7 @@ export async function createWorkout(page, name, exercises) {
 
 export async function scheduleToday(page, name) {
   await tab(page, 'plan');
+  await page.getByRole('tab', { name: 'Schedule', exact: true }).click();
   const dow = await page.evaluate(() => (new Date().getDay() + 6) % 7);
   const day = page.locator(`#page-plan [data-day="${dow}"]`);
   await day.click();
@@ -151,14 +162,21 @@ export async function signUp(page, user) {
   await expect.poll(() => page.evaluate(async () => (await import('/js/cloud/sync.js')).account.status), { timeout: 15000 }).toMatch(/Synced/);
 }
 
-export async function signIn(page, user) {
-  const form = page.locator('#authForm');
-  if(!await form.isVisible())await page.locator('.page.active [data-open-settings]').first().click();
-  await expect(form).toBeVisible();
+export async function signIn(page, user, { settings = true } = {}) {
+  const form = page.locator('#accountGate #authForm');
+  await expect(form).toBeVisible({ timeout: 15000 });
   await form.locator('[name=email]').fill(user.email);
   await form.locator('[name=password]').fill(user.password);
   await form.locator('[type=submit]').click();
-  await expect.poll(() => page.evaluate(async () => (await import('/js/cloud/sync.js')).account.status), { timeout: 15000 }).toMatch(/Synced/);
+  const decision = page.getByRole('button', { name: 'Add to my account', exact: true });
+  const nav = page.locator('.nav-btn[data-page="today"]:visible');
+  await expect(decision.or(nav).first()).toBeVisible({ timeout: 15000 });
+  if (await decision.isVisible()) await decision.click();
+  await expect(nav).toBeVisible({ timeout: 15000 });
+  await expect.poll(() => page.evaluate(async () => (await import(new URL('js/cloud/sync.js', document.baseURI).href)).account.status), { timeout: 15000 }).toMatch(/Synced/);
+  if (settings && !await page.locator('#page-settings.active').isVisible()) {
+    await page.locator('.page.active [data-open-settings]').first().click();
+  }
 }
 
 export async function closeSettings(page) {
@@ -167,8 +185,7 @@ export async function closeSettings(page) {
 
 /** Signs in through the UI as a user created with tests/integration/helpers.js makeUser. */
 export async function signInAs(page, u) {
-  await signIn(page, { email: u.email, password: u.password });
-  await closeSettings(page);
+  await signIn(page, u, { settings: false });
 }
 
 /** Two signed-in browser pages for users who are already friends. */

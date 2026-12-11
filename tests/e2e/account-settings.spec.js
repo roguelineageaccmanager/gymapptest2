@@ -46,7 +46,10 @@ test('appearance follows an account across phones, including offline changes and
 
 test('switching accounts restores each person’s appearance without copying it', async ({ page }) => {
   const a = await makeUser(uniqueName('prefa')), b = await makeUser(uniqueName('prefb'));
-  await open(page); await signIn(page, a);
+  await open(page);
+  await expect(page.locator('#accountGate #authForm')).toBeVisible();
+  await expect(page.locator('.nav-btn[data-page=today]')).toBeHidden();
+  await signIn(page, a);
   await page.locator('[data-customize="appearance"]').click();
   await revealAccent(page);
   await page.locator('[data-preset="ocean"]').click();

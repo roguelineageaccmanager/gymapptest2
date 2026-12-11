@@ -1,8 +1,7 @@
 // Server results, background refreshes and pending states must never move or
 // drop keyboard focus (and with it the screen-reader position).
-import { test, expect, open, tab, createWorkout, scheduleToday, friendsPair, newPhone, signInAs, startTodayWorkout, sheetAction, openPlanExercise } from './helpers.js';
+import { test, expect, open, openSignedIn, tab, createWorkout, scheduleToday, friendsPair, newPhone, signInAs, startTodayWorkout, sheetAction, openPlanExercise } from './helpers.js';
 
-const offline = (page) => page.route('**/cloud-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
 const refreshCrew = (page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 const focused = (page) => page.evaluate(() => {
   const el = document.activeElement;
@@ -39,15 +38,13 @@ test('switching crew tabs keeps focus on the tabs', async ({ browser }) => {
 });
 
 test('adding exercises from search with the keyboard keeps focus in the results', async ({ page }) => {
-  await offline(page);
-  await open(page);
+  await openSignedIn(page);
   await createWorkout(page, 'Upper', ['Pull-up']);
   await page.locator('[data-edit="Upper"]').click();
   await page.locator('#exSearch').fill('dip');
   const dips = page.locator('[data-add="Dips"]');
   await dips.focus();
   await page.keyboard.press('Enter');
-  const currentEquipment=page.getByRole('option',{name:'Other equipment',exact:true});await currentEquipment.focus();await page.keyboard.press('Enter');
   const version=page.getByRole('option',{name:'Dips',exact:true});await version.focus();await page.keyboard.press('Enter');
   await expect(page.locator('[data-ex="Dips"]')).toHaveCount(1);
   await expect(dips).toBeFocused();
@@ -63,8 +60,7 @@ test('adding exercises from search with the keyboard keeps focus in the results'
 });
 
 test('closing a workout reopened from the running bar returns focus to the bar', async ({ page }) => {
-  await offline(page);
-  await open(page);
+  await openSignedIn(page);
   await createWorkout(page, 'Pull', ['Lat Pulldown']);
   await scheduleToday(page, 'Pull');
   await tab(page, 'today');
@@ -81,8 +77,7 @@ test('closing a workout reopened from the running bar returns focus to the bar',
 });
 
 test('an Undo toast stays while it has focus, survives other messages, then focus goes back', async ({ page }) => {
-  await offline(page);
-  await open(page);
+  await openSignedIn(page);
   await createWorkout(page, 'Upper', ['Pull-up', 'Dips', 'Plank']);
   await page.locator('[data-edit="Upper"]').click();
   // Remove the middle exercise with the keyboard: focus moves to the next row.
@@ -112,8 +107,7 @@ test('an Undo toast stays while it has focus, survives other messages, then focu
 });
 
 test('an Undo is offered even right after an error message', async ({ page }) => {
-  await offline(page);
-  await open(page);
+  await openSignedIn(page);
   await createWorkout(page, 'Upper', ['Pull-up', 'Dips']);
   await page.locator('[data-edit="Upper"]').click();
   await page.evaluate(async () => (await import('/js/core/dom.js')).toast('Something failed', { tone: 'error' }));
@@ -179,8 +173,7 @@ test('a workout ended in another tab leaves focus on the page, not nowhere', asy
 });
 
 test('opening and leaving Settings moves focus with the page', async ({ page }) => {
-  await offline(page);
-  await open(page);
+  await openSignedIn(page);
   const gear = page.locator('#page-today [data-open-settings]');
   await gear.focus();
   await page.keyboard.press('Enter');
