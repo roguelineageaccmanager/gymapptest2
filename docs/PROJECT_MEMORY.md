@@ -1340,3 +1340,9 @@ Requested by the owner; build after the usage limit resets. Don't run the full C
 - Sign-in is required before accessing tracking screens. A device with a saved session can still work offline. On sign-in, existing local progress and meals follow the account ownership checks before sync.
 - Plan has My workouts, Schedule and Training. Shared workouts live under My workouts, and the optional weight wheel and automatic training settings live under Training.
 - Android CI compares packaged web assets to the prepared public source before signing. Publication and the released APK still need verification after the required browser checks pass.
+
+## 5.6.0 release candidate follow-up (2026-12-11)
+
+- GitHub Tests run 48739463377 for 5194ec5 passed 283 browser scenarios, failed 23 and skipped one. Its lint/unit/database checks, focused account and Undo checks, and Android project validation passed. The optional Android emulator job was skipped.
+- Recovered and preserved pending browser account-fixture, sign-out and Crew retry test edits from the prior session. Fixed empty accessibility state on the live workout-sharing toggle by rendering explicit ARIA values, then regenerated the offline cache hash.
+- Updated stale browser scenarios for the visible Bench Press label, workout weight input, current Plan/Schedule tabs, and filtered/paginated equipment search. Seven previously failing user flows and the two-state sharing-toggle browser smoke check passed with a single mobile browser worker and a loopback offline-account fixture. The full database-connected browser suite still needs GitHub Tests or another Docker-capable runner; the local Windows and cloud machines do not currently have a working container runtime. No production service or release was changed.

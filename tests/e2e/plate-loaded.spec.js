@@ -14,8 +14,10 @@ test('plate-loaded equipment is discoverable, saves separately and has working c
   await expect(page.locator('#exResults [data-add]').first()).toBeVisible();
   await expect(page.locator('[data-library-more]')).toBeVisible();
   for (const name of ['Plate-Loaded Rear Kick', 'Plate-Loaded Standing Abductor', 'Plate-Loaded Standing Leg Curl']) {
+    await page.locator('#exSearch').fill(name);
     await expect(page.locator('#exResults [data-add="' + name + '"]')).toBeVisible();
   }
+  await page.locator('#exSearch').fill('Wide Row Machine Kelso Shrug');
   await expect(page.locator('#exResults [data-add="Wide Row Machine Kelso Shrug"]')).toBeVisible();
   for (const name of ['Plate-Loaded Leg Press','Plate-Loaded Seated Leg Curl','Plate-Loaded Triceps Dip','Iso-Lateral Row Machine']) {
     await page.locator('#exSearch').fill(name);

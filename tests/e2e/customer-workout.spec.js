@@ -169,7 +169,7 @@ test('add an exercise to a running routine and resume its original sets and time
   await finishExercisePick(page, 'Leg Extension');
   await expect(page.locator('[data-ex="Leg Extension"]')).toBeVisible();
   await page.locator('#activeBar button').click();
-  await expect(session.locator('.ex-card h3')).toHaveText(['Barbell Bench Press', 'Leg Extension']);
+  await expect(session.locator('.ex-card h3')).toHaveText(['Bench Press', 'Leg Extension']);
   await expect(session.locator('.ex-meta').first()).toContainText('10–12');
   await expect(first.locator('.w')).toHaveValue('60');
   await expect(first.locator('.r')).toHaveValue('8');

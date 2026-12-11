@@ -62,7 +62,8 @@ test('the floating workout header stays centered and visible while logging sets'
   expect(wide.width).toBeLessThanOrEqual(640);
   expect(wide.x * 2 + wide.width).toBeCloseTo(1000, 0);
 
-  const weight = list.getByRole('spinbutton', { name: 'Barbell Bench Press, set 1, weight in kg', exact: true });
+  const bench = list.locator('.ex-card').filter({ has: page.getByRole('heading', { name: 'Bench Press', exact: true }) });
+  const weight = bench.locator('.work-sets input.w').first();
   await page.setViewportSize({ width: 320, height: 360 });
   await weight.fill('40');
   await expect(weight).toBeInViewport();

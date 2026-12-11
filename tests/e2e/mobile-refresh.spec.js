@@ -1,4 +1,4 @@
-import { openAccountSettings, test, expect, open, tab, createWorkout, scheduleToday, startTodayWorkout, sheetAction, openPlanExercise, prepareOfflineAccount } from './helpers.js';
+import { openAccountSettings, test, expect, open, tab, createWorkout, scheduleDay, scheduleToday, startTodayWorkout, sheetAction, openPlanExercise, prepareOfflineAccount } from './helpers.js';
 
 test('profile banners save images and colors and profiles open from leaderboard and friends', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('gymSettings', JSON.stringify({ buttonColor: '#000000', buttonTextColor: '#ff88cc', borderColor: '#445566' })));
@@ -495,11 +495,7 @@ test('view, confirmed start and cancel keep workout history safe', async ({ page
 test('future previews cannot change drafts or a running workout; today starts after confirmation', async ({ page }) => {
   await open(page);
   await createWorkout(page, 'Push', ['Dips']);
-  await scheduleToday(page, 'Push');
-  for (let day = 0; day < 7; day++) {
-    await page.locator(`[data-day="${day}"]`).click();
-    await page.locator('.sheet-backdrop.open').getByRole('option', { name: 'Push', exact: true }).click();
-  }
+  for (let day = 0; day < 7; day++) await scheduleDay(page, day, 'Push');
   await tab(page, 'today');
   await startTodayWorkout(page);
   await expect(page.locator('#sessionMain')).toHaveText('Finish workout');

@@ -336,9 +336,8 @@ test('removing the data at sign-out works offline with an expired session', asyn
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('sb-')))).toEqual([]);
   await context.setOffline(false);
   await page.reload();
-  await expect(page.locator('#page-today h1')).toHaveText('Today');
-  await page.locator('.page.active [data-open-settings]').click();
-  await expect(page.locator('#authForm')).toBeVisible();
+  await expect(page.locator('#accountGate #authForm')).toBeVisible();
+  await expect(page.locator('#bottomNav')).toBeHidden();
 });
 
 test('restoring a backup brings back deleted workouts once, also after a day was cleared', async ({ page }) => {
@@ -939,8 +938,11 @@ test('a Crew retry reports only what it loaded, not another tab\'s old error', a
   await pa.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(pa.locator('[data-key="crew-error"]')).toBeVisible();
   await pa.locator('[data-crew-tab="announcements"]').click();
+  await expect(pa.getByRole('heading', { name: 'Announcements', exact: true })).toBeVisible();
+  await expect(pa.locator('[data-key="crew-error"]')).toHaveCount(0);
+  await pa.getByRole('button', { name: 'Back to Friends', exact: true }).click();
   failFriends = false;
-  await pa.locator('[data-retry]').first().click();
+  await pa.locator('[data-key="crew-error"] [data-retry]').click();
   await expect(pa.locator('#toast')).toContainText('Loaded');
   errors[0].length = 0;
   expect(errors.flat()).toEqual([]);
@@ -1836,7 +1838,7 @@ test('Crew "Try again" during a running load reports the new load', async ({ bro
   await tab(pa, 'crew');
   await expect(pa.locator('[data-retry]').first()).toBeVisible({ timeout: 10000 });
   await pa.locator('[data-crew-tab="friends"]').click();
-  await pa.locator('[data-crew-tab="announcements"]').click(); // starts a load that will fail
+  await pa.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); // starts a load that will fail
   await pa.waitForTimeout(200);
   fail = false;
   await pa.locator('[data-retry]').first().click();

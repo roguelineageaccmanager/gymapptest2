@@ -64,14 +64,23 @@ export async function prepareOfflineAccount(browserSurface) {
   const { data: { session }, error } = await user.client.auth.getSession();
   if (error || !session) throw error || new Error('Local test account has no session');
 
-  await browserSurface.addInitScript(({ session, storageKey }) => {
+  await browserSurface.addInitScript(({ session, storageKey, endpoint }) => {
     if (!/^http:\/\/127\.0\.0\.1:(4174|4175)$/.test(location.origin)) return;
     if (localStorage.getItem('offlineTestAccount')) return;
-    localStorage.setItem(storageKey, JSON.stringify(session));
-    const sync = JSON.parse(localStorage.getItem('gymSyncState') || '{}');
-    localStorage.setItem('gymSyncState', JSON.stringify({ ...sync, accountId: session.user.id }));
-    localStorage.setItem('offlineTestAccount', session.user.id);
-  }, { session, storageKey: user.client.auth.storageKey });
+    Object.defineProperty(window, 'GYM_CLOUD_CONFIG', {
+      configurable: true,
+      set(config) {
+        // A test can substitute its own API and account. Keep the fixture out
+        // of that test even when the SDK derives the same key from both URLs.
+        Object.defineProperty(window, 'GYM_CLOUD_CONFIG', { value: config, configurable: true, writable: true });
+        if (config?.url?.replace(/\/$/, '') !== endpoint) return;
+        localStorage.setItem(storageKey, JSON.stringify(session));
+        const sync = JSON.parse(localStorage.getItem('gymSyncState') || '{}');
+        localStorage.setItem('gymSyncState', JSON.stringify({ ...sync, accountId: session.user.id }));
+        localStorage.setItem('offlineTestAccount', session.user.id);
+      },
+    });
+  }, { session, storageKey: user.client.auth.storageKey, endpoint: endpoint.origin });
   await browserSurface.route(url => url.origin === endpoint.origin, route => route.abort('internetdisconnected'));
   return user;
 }

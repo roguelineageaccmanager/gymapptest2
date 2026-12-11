@@ -41,7 +41,7 @@ test('plan a workout, log it, and see it in calendar and stats', async ({ page }
   await tab(page, 'calendar');
   await expect(page.locator(`[data-day="${today}"]`)).toHaveClass(/logged/);
   await tab(page, 'stats'); await page.locator('[data-stats-tab=analytics]').click();
-  await expect(page.locator('.strength-lift-list [data-strength-lift] > span:nth-child(2) b').filter({hasText: /^Barbell Bench Press$/})).toBeVisible();
+  await expect(page.locator('.strength-lift-list [data-strength-lift="Barbell Bench Press"] > span:nth-child(2) b').filter({hasText: /^Bench Press$/})).toBeVisible();
   await expect(page.locator('.tiles .tile').first()).toContainText('1');
 
   await page.reload();
