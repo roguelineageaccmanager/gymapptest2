@@ -1,17 +1,18 @@
-import { addableMovements, canAddExercise, chooseMovementVersion, defaultExerciseSetup, popularExerciseEntries, recentExerciseEntries } from './exercise-picker.js';
-import { hasExplicitEquipment, movementFor, pickerMovement, equipmentOptions, equipmentLabel, changeMovement, matchesExerciseSearch } from '../domain/movement-groups.js';
+import { loggingHint, withLoggingSides } from '../domain/exercise-logging.js';
+import { canAddExercise, chooseLibraryExercise, chooseMovementVersion, defaultExerciseSetup, libraryMatches, libraryNeedsChoice, libraryRowDetail, popularExerciseEntries, recentExerciseEntries } from './exercise-picker.js';
+import { movementFor, movementVersions, equipmentLabel, changeMovement } from '../domain/movement-groups.js';
 import { ATTACHMENTS, attachmentArms, needsAttachment, attachmentOptions, attachmentFor, attachmentLabel, attachmentHint, GRIPS, gripOptions, gripFor, gripLabel } from '../domain/attachments.js';
 import { streakBadge } from './streak.js';
 import { dayUnset, setRestDay, missingAttachments, paintPlanDot, initPlanAttention } from './plan-attention.js';
 import { measurement, targetValue, withUnit } from '../domain/measurement.js';
 import { exerciseFamily, sideLabel, changeExerciseVariant, variantAlreadyIn } from '../domain/exercise-families.js';
-import { exerciseDisplayName, exercisePickerLabel, sameExercise, workoutExerciseTitle } from '../domain/exercises.js';
+import { exerciseDisplayName, sameExercise, workoutExerciseTitle } from '../domain/exercises.js';
 // Plan: weekly schedule, routine library and the routine editor.
 import { sharedRoutinesPanel, loadSharing } from './sharing.js';
 import { $, html, raw, render, on, toast, busyAttr } from '../core/dom.js';
 import { DOW, fmtClock, mondayIndex, addDays, parseYmd, MONTHS_SHORT } from '../core/dates.js';
 import { animateViewArrival, go, pushLayer } from '../core/router.js';
-import { listen } from '../core/store.js';
+import { listen, read, write } from '../core/store.js';
 import { state, savePlan, saveSettings, createWorkout, deleteWorkout, planTombstones, setPlanTombstones, restImage } from '../state.js';
 import { editRestSound } from './rest-sound-editor.js';
 import { restSound } from '../domain/rest-sounds.js';
@@ -20,34 +21,37 @@ import { capitalizedWorkoutName, sanitizeWorkout, workoutBadge, displaySets, wor
 import { baseLift, comparableRows } from '../domain/set-setup.js';
 import { catalogueRegionLabels, CATALOG, GROUP_FILTERS, EQUIPMENT_FILTERS } from '../domain/catalog.js';
 import { account } from '../cloud/sync.js';
-import { shareWorkout } from '../cloud/social.js';
+import { PROGRESSION_INCREMENTS, trainingIncrease } from '../domain/settings.js';
 import { confirmDialog, promptDialog, openSheet } from './sheet.js';
 import { rotationOn, saveRotation } from './rotation.js';
 import { MAX_ROTATION } from '../domain/rotation.js';
 import { weekPlanOn, saveWeekPlan } from './week-plan.js';
-import { pickWeekDay, copyLastWeek, weekPicks, lastWeekPicks, weekKey, renameInWeekPlan, MAX_WEEKS_AHEAD } from '../domain/week-plan.js';
+import { pickWeekDay, copyLastWeek, weekPicks, lastWeekPicks, weekSchedule, weekKey, renameInWeekPlan, MAX_WEEKS_AHEAD } from '../domain/week-plan.js';
 import { renameRunningWorkout } from './session.js';
 import { icons } from './icons.js';
 import { choiceField, chooseOption } from './choice.js';
 
+let planPane = 'workouts';
 let editing = null; // routine name open in the editor
 let editorCopy = null; // what the editor last showed, to offer it back if the routine is deleted elsewhere
 let closeEditorLayer = null;
 let exerciseEditor = null;
-const libraryPageSize = 40;
+let observedExerciseHeading = null;
+const exerciseHeadingResize = typeof ResizeObserver === 'function'
+  ? new ResizeObserver(() => updateExerciseHeadingFade(observedExerciseHeading)) : null;
+const libraryPageSize = 24;
 let libraryLimit = libraryPageSize;
+let libraryRows = new Map();
 let query = '';
 let group = 'All';
 let equipment = 'All equipment';
 const REST_OPTIONS = [0, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300];
 
 
-// Says what the "!" marks in Plan mean (a friend asked "why are there !").
+// Surface unfinished exercise setup without adding instructions to the schedule.
 function planAttentionNote() {
-  const days = DOW.filter((_, i) => dayUnset(i)).length;
   const attachments = Object.keys(state.workouts).reduce((n, name) => n + missingAttachments(name).length, 0);
-  const parts = [attachments ? `pick an attachment for ${attachments} ${attachments === 1 ? 'exercise' : 'exercises'}` : '', days ? `choose a workout or Rest for ${days} ${days === 1 ? 'day' : 'days'}` : ''].filter(Boolean);
-  return parts.length ? html`<p class="attn-note" data-key="plan-attn-note"><span class="attn-pop attn-pulse" aria-hidden="true">!</span><span>To finish your plan, ${parts.join(' and ')}. Tap the rows marked <b>!</b>.</span></p>` : '';
+  return attachments ? html`<p class="attn-note" data-key="plan-attn-note"><span class="attn-pop" aria-hidden="true">!</span><span>Choose attachments for ${attachments} ${attachments === 1 ? 'exercise' : 'exercises'}.</span></p>` : '';
 }
 
 // Working sets per muscle group for one week of the schedule; groups at 0 are named.
@@ -66,11 +70,11 @@ function muscleSetsCard() {
 function rotationCard() {
   const cycle = state.settings.rotation?.cycle || [];
   return html`<section class="card plan-rotation" data-key="rotation" aria-label="Rotation">
-    <ol class="rotation-steps">${cycle.map((name, i) => html`<li class="${name && state.workouts[name] ? '' : 'rest'}"><span>${i + 1}</span>${name && state.workouts[name] ? name : 'Rest'}</li>`)}</ol>
+    <p class="schedule-up-next"><b>Up next</b> ${state.schedule[mondayIndex(new Date().getDay())] || 'Rest day'}</p><ol class="rotation-steps">${cycle.map((name, i) => html`<li class="${name && state.workouts[name] ? '' : 'rest'}"><span>${i + 1}</span>${name && state.workouts[name] ? name : 'Rest'}</li>`)}</ol>
     <button type="button" class="btn btn-soft btn-block" data-edit-rotation>${icons.edit} Edit rotation</button></section>`;
 }
 
-const planMode = () => (weekPlanOn() ? 'this-week' : rotationOn() ? 'rotation' : 'week');
+const planMode = () => (weekPlanOn() && !state.settings.weekPlan.repeats ? 'this-week' : rotationOn() ? 'rotation' : 'week');
 // Which week the By week view shows: 0 = this week, 1 = next week, ...
 let weekOffset = 0;
 const viewDate = () => addDays(new Date(), 7 * weekOffset);
@@ -89,21 +93,151 @@ function thisWeekCard() {
     ${canCopy ? html`<button type="button" class="btn btn-soft btn-sm btn-block" data-copy-last-week>${icons.copy} Copy the week before</button>` : ''}</section>`;
 }
 
-async function chooseForWeekDay(i, trigger) {
-  const owner = account.user?.id, when = viewDate(), picks = weekPicks(state.settings.weekPlan, when);
-  const value = await chooseOption({
-    trigger,
-    title: `${DOW[i]} ${shortDate(weekDate(i))}`,
-    selected: Object.hasOwn(picks, i) ? (picks[i] && state.workouts[picks[i]] ? picks[i] : '') : null,
-    options: [
-      { value: '', label: 'Rest day', badge: '–' },
-      ...Object.keys(state.workouts).map(name => ({ value: name, label: name, badge: workoutBadge(name, state.settings) })),
-    ],
-  });
-  if (value === null || owner !== account.user?.id || (value && !Object.hasOwn(state.workouts, value))) return;
-  saveWeekPlan(pickWeekDay(state.settings.weekPlan, i, value || null, when));
+
+const setupKey = () => 'scheduleSetupLater:' + (account.user?.id || 'guest');
+const starterNames = ['Leg Press', 'Chest Press Machine', 'Machine Low Row'];
+
+function scheduleEmpty() {
+  const plan = state.settings.weekPlan;
+  return !rotationOn() && !Object.values(state.schedule).some(name => name && Object.hasOwn(state.workouts,name))
+    && !Object.entries(plan?.on ? plan.weeks : {}).some(([date, days]) => date >= weekKey() &&
+      Object.values(days).some(name => name && Object.hasOwn(state.workouts,name)));
+}
+
+function scheduleSetupCard() {
+  if (!scheduleEmpty()) return '';
+  if (read(setupKey(),false)) return html`<button type="button" class="link-btn" data-schedule-setup>Set up schedule</button>`;
+  return html`<section class="card schedule-setup" data-key="schedule-setup">
+    <h3>Plan your first workout</h3>
+    <div class="schedule-setup-actions"><button type="button" class="btn btn-primary" data-schedule-setup>Quick setup</button>
+    <button type="button" class="btn btn-ghost" data-schedule-later>Later</button></div>
+  </section>`;
+}
+
+function scheduleSnapshot() {
+  return {
+    schedule: {...state.schedule},
+    plan: structuredClone(state.settings.weekPlan ?? null),
+    rests: DOW.map((_, i) => !state.schedule[i] && !dayUnset(i)),
+  };
+}
+
+function scheduleUpdate(changes, when, recurring) {
+  const plan = state.settings.weekPlan;
+  if (!recurring) {
+    const next = plan?.on ? plan : {...plan, on:true, repeats:true, fixed:{...state.schedule}};
+    const updated = Object.entries(changes).reduce((result,[day,name]) => pickWeekDay(result,+day,name,when),next);
+    saveWeekPlan(updated,{deliberateRemoval:true});
+  } else if (plan?.on) {
+    const picks = weekPicks(plan,when);
+    for (const day of Object.keys(changes)) delete picks[day];
+    saveWeekPlan({...plan, fixed:{...plan.fixed,...changes}, exceptions:{...plan.exceptions,[weekKey(when)]:picks}},{deliberateRemoval:true});
+  } else {
+    for (const [day,name] of Object.entries(changes)) setRestDay(+day,!name);
+    state.schedule = {...state.schedule,...changes};
+    savePlan({deliberateRemoval:true});
+  }
   renderPlan();
   paintPlanDot();
+}
+
+const scheduleDayName = name => name || 'Rest day';
+const scheduleDayTitle = (i, when) => DOW[i] + ' ' + shortDate(addDays(parseYmd(weekKey(when)),i));
+
+async function editScheduledDay(trigger, i) {
+  const mode = planMode(), owner = account.user?.id, when = mode === 'this-week' ? viewDate() : new Date();
+  const before = scheduleSnapshot(), original = JSON.stringify(before);
+  const stillCurrent = () => account.user?.id === owner && planMode() === mode
+    && (mode === 'this-week' || weekKey() === weekKey(when)) && JSON.stringify(scheduleSnapshot()) === original;
+  const slots = mode === 'this-week' ? weekSchedule(before.plan,state.workouts,when) : before.schedule;
+  const days = skip => DOW.flatMap((_, n) => n === skip ? [] : [{
+    value:n, label:scheduleDayTitle(n,when), description:scheduleDayName(slots[n]),
+  }]);
+  const action = await chooseOption({
+    trigger, title:scheduleDayTitle(i,when), subtitle:scheduleDayName(slots[i]),
+    options:[Object.keys(state.workouts).length ? {value:'pick',label:'Pick a workout'} : {value:'create',label:'Create a workout'},{value:'swap',label:'Swap with another day'},{value:'rest',label:'Make it a rest day'}],
+  });
+  if (!action || !stillCurrent()) return;
+  if (action === 'create') { $('page-plan').querySelector('[data-new]')?.click(); return; }
+  let j = null, changes;
+  if (action === 'swap') {
+    j = await chooseOption({trigger,title:'Swap with another day',subtitle:scheduleDayTitle(i,when)+' · '+scheduleDayName(slots[i]),options:days(i)});
+    if (j === null || !stillCurrent()) return;
+    changes = {[i]:slots[j] ?? null,[j]:slots[i] ?? null};
+  } else if (action === 'pick') {
+    const name = await chooseOption({trigger,title:'Pick a workout',selected:slots[i],options:Object.keys(state.workouts).map(value=>({value,label:value,badge:workoutBadge(value,state.settings)}))});
+    if (name === null || !stillCurrent()) return;
+    changes = {[i]:name};
+  } else changes = {[i]:null};
+  const canRepeat = mode === 'week';
+  const saveLabel = j === null ? 'Save change' : 'Swap ' + DOW[i].slice(0,3) + ' and ' + DOW[j].slice(0,3);
+  const scope = await openSheet({
+    title:j === null ? 'Review change' : 'Review swap', className:'schedule-review-sheet', settleHistory:true,
+    body:html`<ul class="schedule-review">${(j === null ? [i] : [i,j]).map(day=>html`<li><span>${scheduleDayTitle(day,when)}</span><b>${scheduleDayName(changes[day])}</b></li>`)}</ul>
+      ${canRepeat ? html`<fieldset class="schedule-scope"><legend>Apply to</legend>
+        <label class="check-row"><input type="radio" name="scope" value="once" checked> This week only</label>
+        <label class="check-row"><input type="radio" name="scope" value="repeat"> Every week</label></fieldset>` : ''}`,
+    actions:[{label:'Cancel'},{label:saveLabel,tone:'primary',submit:true,onClick:(close,sheet)=>close(new FormData(sheet).get('scope') || 'once')}],
+  });
+  if (!scope) return;
+  if (!stillCurrent() || Object.values(changes).some(name=>name && !Object.hasOwn(state.workouts,name))) {
+    toast('Schedule changed. Try again.');
+    return;
+  }
+  scheduleUpdate(changes,when,scope === 'repeat');
+  const applied = JSON.stringify(scheduleSnapshot());
+  toast(j === null ? 'Schedule updated.' : 'Days swapped.',{placement:'top',action:{label:'Undo',onClick:()=>{
+    if (owner !== account.user?.id || JSON.stringify(scheduleSnapshot()) !== applied ||
+      (mode === 'week' && weekKey() !== weekKey(when))) return;
+    saveWeekPlan(before.plan,{deliberateRemoval:true});
+    if (!before.plan?.on) {
+      DOW.forEach((_, day)=>setRestDay(day,before.rests[day]));
+      state.schedule = before.schedule;
+      savePlan({deliberateRemoval:true});
+    }
+    renderPlan();
+    paintPlanDot();
+    toast('Schedule restored.');
+  }}});
+}
+
+function deferScheduleSetup() {
+  write(setupKey(),true);
+  renderPlan();
+}
+
+async function quickScheduleSetup() {
+  if (!scheduleEmpty()) return;
+  const owner = account.user?.id, names = Object.keys(state.workouts);
+  const when = new Date();
+  const result = await openSheet({
+    title:'Quick setup', className:'schedule-review-sheet', settleHistory:true,
+    body:html`${names.length ? html`<label class="field"><span>Workout</span><select class="input" name="workout">${names.map(name=>html`<option value="${name}">${name}</option>`)}</select></label>`
+      : html`<div class="schedule-starter"><b>Full body starter</b><p>${starterNames.join(' · ')}</p></div>`}
+      <label class="field"><span>First training day</span><select class="input" name="day">${DOW.map((label,i)=>html`<option value="${i}"${i===mondayIndex(when.getDay()) ? raw(' selected') : ''}>${label}</option>`)}</select></label>`,
+    actions:[
+      {label:'Later',value:'later',tone:'ghost'},
+      ...(!names.length ? [{label:'Create a workout',value:'create'}] : []),
+      {label:'Save schedule',tone:'primary',submit:true,onClick:(close,sheet)=>{
+        const form = new FormData(sheet);
+        close({name:form.get('workout'),day:Number(form.get('day'))});
+      }},
+    ],
+  });
+  if (!result || owner !== account.user?.id) return;
+  if (result === 'later') { deferScheduleSetup(); return; }
+  if (result === 'create') { $('page-plan').querySelector('[data-new]')?.click(); return; }
+  if (!scheduleEmpty() || !Number.isInteger(result.day) || result.day < 0 || result.day > 6) return;
+  let name = result.name;
+  if (!name) {
+    const entries = starterNames.map(n=>CATALOG.find(entry=>entry.name === n));
+    if (entries.some(entry=>!entry)) return;
+    name = Object.hasOwn(state.workouts,'Full body') ? copyName('Full body',state.workouts) : 'Full body';
+    createWorkout(name,entries.map(defaultExerciseSetup));
+  } else if (!Object.hasOwn(state.workouts,name)) return;
+  const repeating = planMode() === 'week';
+  scheduleUpdate({[result.day]:name}, repeating ? when : addDays(when,7*weekOffset), repeating);
+  toast('First workout scheduled.');
 }
 
 // Default cycle: the workouts in this week's order, then one rest day.
@@ -150,32 +284,47 @@ function weekView() {
   return html`
     <header class="top" data-view="week"><h1>Plan</h1>
       <div class="top-actions">${streakBadge()}<button type="button" class="icon-btn" data-open-settings aria-label="Settings">${icons.settings}</button></div></header>
-    ${planAttentionNote()}
-    <div class="plan-week-heading" data-key="week-title"><h2 class="section-title">Weekly schedule</h2>
-      <div class="segmented plan-mode" role="group" aria-label="Schedule type">${[['week','Weekdays'],['rotation','Rotation'],['this-week','By week']].map(([id,label])=>html`<button type="button" data-plan-mode="${id}" aria-pressed="${id===planMode()?'true':'false'}">${label}</button>`)}</div></div>
+    <div class="section-tabs app-section-tabs plan-section-tabs" role="tablist" aria-label="Plan sections" data-key="plan-tabs">
+      ${[['workouts','My workouts'],['schedule','Schedule'],['training','Training']].map(([id,label])=>html`<button type="button" role="tab" id="plan-tab-${id}" data-key="plan-tab-${id}"
+        data-plan-pane="${id}" aria-controls="plan-pane-${id}" aria-selected="${planPane === id ? 'true' : 'false'}" tabindex="${planPane === id ? 0 : -1}">${label}</button>`)}
+    </div>
+    <section class="plan-pane" id="plan-pane-schedule" role="tabpanel" aria-labelledby="plan-tab-schedule" data-key="schedule-pane"${planPane === 'schedule' ? '' : raw(' hidden')}>
+    ${scheduleSetupCard()}
+    <div class="plan-week-heading" data-key="week-title">
+      <div class="segmented plan-mode" role="group" aria-label="Schedule type">${[['week','Repeating'],['this-week','By week'],['rotation','Rotation']].map(([id,label])=>html`<button type="button" data-plan-mode="${id}" aria-pressed="${id===planMode()?'true':'false'}">${label}</button>`)}</div></div>
     ${planMode() === 'rotation' ? rotationCard() : planMode() === 'this-week' ? thisWeekCard() : ''}
     <section class="card list plan-week${planMode() === 'rotation' ? ' follows-rotation' : ''}${planMode() === 'this-week' ? ' this-week' : ''}" data-key="week" aria-label="${planMode() === 'this-week' ? weekTitle() : 'Weekly schedule'}">
-      ${DOW.map((day,i)=>{ const dated = planMode() === 'this-week', ahead = dated && weekOffset > 0, picks = dated ? weekPicks(state.settings.weekPlan, viewDate()) : {}, name = ahead ? (picks[i] && state.workouts[picks[i]] ? picks[i] : null) : state.schedule[i], unset = ahead ? !Object.hasOwn(picks, i) : dayUnset(i), open = dated && !name && !Object.hasOwn(picks, i), label = name || (unset ? 'None' : open ? 'No plan' : 'Rest'), isToday = i === today && !ahead; return html`<button type="button" class="row row-btn week-slot${isToday?' is-today':''}${unset && !ahead?' unset':''}" aria-haspopup="dialog" data-day="${i}" data-key="wd-${i}" aria-label="${day}: ${unset ? 'nothing planned yet' : label}" aria-current="${isToday?'date':'false'}">
-        <span class="row-day"><span>${day.slice(0,3)}</span>${dated ? html`<small>${weekDate(i).getDate()}</small>` : ''}</span><span class="row-main"><b class="${name?'':'muted'}">${label}</b></span>${unset && !ahead ? html`<span class="attn-pop" aria-hidden="true" title="Plan this day">!</span>` : ''}<span class="chev">${icons.chevron}</span></button>`; })}
+      ${DOW.map((day,i)=>{ const dated = planMode() === 'this-week', ahead = dated && weekOffset > 0, picks = dated ? weekPicks(state.settings.weekPlan, viewDate()) : {}, name = ahead ? (picks[i] && state.workouts[picks[i]] ? picks[i] : null) : state.schedule[i], unset = ahead ? !Object.hasOwn(picks, i) : dayUnset(i), open = dated && !name && !Object.hasOwn(picks, i), label = name || (unset || open ? 'No workout' : 'Rest'), isToday = i === today && !ahead; return html`<button type="button" class="row row-btn week-slot${isToday?' is-today':''}${unset && !ahead?' unset':''}" aria-haspopup="dialog" data-day="${i}" data-key="wd-${i}" aria-label="${planMode() === 'rotation' ? 'Edit order for' : 'Change'} ${day}: ${unset ? 'nothing planned yet' : label}" aria-current="${isToday?'date':'false'}">
+        <span class="row-day"><span>${day.slice(0,3)}</span>${dated ? html`<small>${weekDate(i).getDate()}</small>` : ''}</span><span class="row-main"><b class="${name?'':'muted'}">${label}</b></span><span class="schedule-change">${planMode() === 'rotation' ? 'Edit order' : 'Change'}</span></button>`; })}
     </section>
     ${account.statusTone === 'error' && account.status ? html`<p class="hint" role="status" data-key="schedule-sync-error">${account.status}</p>` : ''}
-    <div class="plan-routines-heading"><h2 class="section-title" data-key="mine">My workouts</h2>
+    </section>
+    <section class="plan-pane" id="plan-pane-workouts" role="tabpanel" aria-labelledby="plan-tab-workouts" data-key="workouts-pane"${planPane === 'workouts' ? '' : raw(' hidden')}>
+    ${planAttentionNote()}
+    <div class="plan-routines-heading"><h2 class="sr-only" data-key="mine">My workouts</h2>
       <button type="button" class="btn btn-primary btn-block" data-new data-key="new">${icons.plus} New workout</button></div>
-    ${names.length ? html`<div class="routine-list${names.length > 1 ? ' reorderable' : ''}" data-key="routines">${names.map((n, index) => {
+    ${names.length ? html`<div class="routine-list plan-workout-list${names.length > 1 ? ' reorderable' : ''}" data-key="routines">${names.map((n, index) => {
       const missing=missingAttachments(n);
       return html`<div class="routine-item" data-key="routine-${n}" data-routine="${n}">${names.length > 1 ? html`<button type="button" class="drag-handle routine-drag" data-drag-workout aria-label="${n}: position ${index + 1}. Drag to reorder or use Alt and arrow up or down." aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">${icons.grip}</button>` : ''}<button type="button" class="routine" data-edit="${n}">
         <span class="routine-mark" aria-hidden="true">${workoutBadge(n, state.settings)}</span>
-        <span class="row-main"><b>${n}</b><small>${[workoutSummary(state.workouts[n]), DOW.filter((_,i)=>state.schedule[i]===n).map(d=>d.slice(0,3)).join(', ') || 'Not scheduled'].join(' · ')}</small>${missing.length?html`<small>Choose attachment · ${missing.map(e=>exerciseDisplayName(e.name)).join(', ')}</small>`:''}</span>
+        <span class="row-main"><b>${n}</b><small>${workoutSummary(state.workouts[n])}</small>${missing.length?html`<small>Choose attachment · ${missing.map(e=>exerciseDisplayName(e.name)).join(', ')}</small>`:''}</span>
+        <span class="routine-days">${DOW.filter((_,i)=>state.schedule[i]===n).map(d=>d.slice(0,3)).join(', ') || 'Not scheduled'}</span>
         ${missing.length ? html`<span class="attn-pop" aria-hidden="true" title="Pick ${missing.length === 1 ? 'an attachment' : missing.length + ' attachments'}">!</span>` : ''}<span class="chev">${icons.chevron}</span></button>
         </div>`;
     })}</div>` : html`<div class="empty-inline" data-key="no-routines"><p>No workouts yet.</p><p class="muted">Create one like Push, Pull, Legs, Upper or Lower.</p></div>`}
     ${muscleSetsCard()}
-    <label class="toggle plan-deload" data-key="deload"><input type="checkbox" data-deload aria-describedby="deloadHint"${state.settings.deloadWeek ? raw(' checked') : ''}><span><b>Deload week</b><small id="deloadHint">${state.settings.deloadWeek ? 'On: Today suggests about 60% of your sets. Routines stay as saved.' : 'Today suggests about 60% of your sets. Routines stay as saved.'}</small></span></label>
     <section class="plan-rest" data-key="rest-controls" aria-label="Rest">
       <button type="button" class="routine rest-day-routine" data-edit-rest-day data-key="rest-day"><img src="${restImage()}" alt=""><span class="row-main"><b>Rest day</b></span><span class="chev">${icons.image}</span></button>
       <button type="button" class="routine rest-alert-option" data-edit-rest-sound data-key="rest-sound"><span class="row-main"><b>Rest alert</b><small>${restSound(state.settings.restSound).name}</small></span><span class="chev">${icons.chevron}</span></button>
     </section>
-    ${sharedRoutinesPanel()}`;
+    <section class="shared-workouts-section" aria-label="Shared workouts" data-key="shared-workouts">
+      <h2 class="section-title">Shared workouts</h2>
+      ${planPane === 'workouts' ? sharedRoutinesPanel() : ''}
+    </section>
+    </section>
+    <section class="plan-pane" id="plan-pane-training" role="tabpanel" aria-labelledby="plan-tab-training" data-key="training-pane"${planPane === 'training' ? '' : raw(' hidden')}>
+      ${planPane === 'training' ? trainingSettings() : ''}
+    </section>`;
 }
 
 // A one-arm exercise can't keep a bar, and a two-arm one can't keep a single
@@ -195,12 +344,18 @@ function executionControl(e) {
 }
 
 function lastRows(e) {
-  return comparableRows(state.logs, e);
+  return comparableRows(state.logs, withLoggingSides(e));
+}
+
+function planProgression(e) {
+  const step = trainingIncrease(state.settings, e);
+  const exercise = withLoggingSides(e);
+  return step > 0 && measurement(exercise) !== 'seconds' ? progressionHint(exercise, lastRows(exercise), step) : null;
 }
 
 function exerciseRow(e, index, link = {}) {
   const name = workoutExerciseTitle(baseLift(e.name), e.unilateral);
-  const hint = progressionHint(e, e.progressKg > 0 ? lastRows(e) : []);
+  const hint = planProgression(e);
   const count = displaySets(e);
   const sets = count + (count === 1 ? ' set' : ' sets') + (e.unilateral ? '/side' : '');
   const target = targetValue(e) + (measurement(e) === 'seconds' ? ' s' : ' reps');
@@ -212,14 +367,11 @@ function exerciseRow(e, index, link = {}) {
   </li>`;
 }
 
-const PROGRESS_STEPS = [1, 1.25, 2.5, 5];
-const progressLabel = kg => kg > 0 ? '+' + kg + ' kg' : 'Off';
-
 // Progression rule and superset pairing, both optional and stored on the exercise.
 function planExtras(e) {
   const routine = list() || [], index = routine.findIndex(x => x.name === e.name), next = routine[index + 1];
   const seconds = measurement(e) === 'seconds';
-  const hint = seconds ? null : progressionHint(e, e.progressKg > 0 ? lastRows(e) : []);
+  const hint = seconds ? null : planProgression(e);
   const advice = !hint ? '' : hint.next == null ? `After every set reaches ${hint.top || 'the top of the'} reps, add ${hint.step} kg. Log this exercise once to get a suggestion.`
     : hint.ready ? `Last time every set reached ${hint.top} reps at ${hint.last} kg. Next: ${hint.next} kg.`
     : `Stay at ${hint.last} kg until every set reaches ${hint.top} reps, then add ${hint.step} kg.`;
@@ -246,7 +398,7 @@ function exerciseEditorView(e) {
 
   return html`<header class="top editor-top plan-exercise-top" data-view="exercise"><button type="button" class="icon-btn" data-close-exercise aria-label="Back to ${editing}">${icons.back}</button><div class="grow">
       <small>${editing}</small>
-      <h1 class="h1-sm" tabindex="-1">${name}</h1>
+      <h1 class="h1-sm" tabindex="-1" title="${name}"><span>${name}</span></h1>
     </div></header>
     <section class="ex-edit plan-exercise-detail" data-ex="${e.name}" data-key="exercise-detail">
     <div class="plan-exercise-detail-head">
@@ -264,6 +416,7 @@ function exerciseEditorView(e) {
       ${choiceField({ label: 'Rest', value: e.rest ? fmtClock(e.rest) : 'None', field: 'rest', context: e.name })}
     </div>
 
+    <p class="hint">${loggingHint(withLoggingSides(e))}</p>
     ${planExtras(e)}
     <label class="field compact"><span>Exercise note</span><input class="input input-note" data-field="note" value="${e.note}" maxlength="200" placeholder="Seat height, grip…"></label>
     <button type="button" class="btn btn-ghost btn-sm plan-remove-exercise" data-remove aria-label="Remove ${e.name}">${icons.trash} Remove exercise</button>
@@ -278,38 +431,68 @@ function updateLibraryFilters(){
 }
 
 function searchResults(list) {
-  const all = addableMovements(query, group, equipment), results = all.slice(0, libraryLimit);
-  const recent = !query.trim() && group === 'All' && equipment === 'All equipment'
-    ? recentExerciseEntries(state.lastUsed).filter(entry => !variantAlreadyIn(list, entry)) : [];
-  const popular = !query.trim() && group === 'All' && equipment === 'All equipment'
-    ? popularExerciseEntries(entry => !variantAlreadyIn(list, entry) && !recent.includes(entry)) : [];
-  // The count is read out to screen readers only; on screen the list speaks for itself.
-  return html`<p class="sr-only picks-count" role="status">${all.length} movements${group === 'All' ? '' : ' · ' + group}${all.length > results.length ? ' · showing ' + results.length : ''}</p>${group!=='All'||equipment!=='All equipment'?html`<div class="library-results-head"><button type="button" class="link-btn" data-reset-library>Reset filters</button></div>`:''}
-    ${recent.length ? html`<div class="library-recent"><h3>Favorites and recent</h3><div class="library-shortcuts">${recent.map(entry => html`<button type="button" class="pick" data-add="${entry.name}" data-add-recent data-key="recent-${entry.name}"><span class="row-main"><b>${exerciseDisplayName(entry.name)}</b><small>${equipmentLabel(entry.equipment, movementFor(entry.name))}</small></span><span class="pick-tag">${icons.plus} Add</span></button>`)}</div></div>` : ''}
-    ${popular.length ? html`<h3 class="library-all">Popular exercises</h3>${popular.map(entry => html`<div class="catalog-pick"><button type="button" class="pick" data-add-popular="${entry.name}" data-key="popular-${entry.name}"><span class="row-main"><b>${exercisePickerLabel(entry.name)}</b><small>${catalogueRegionLabels(entry).join(' / ')} · ${equipmentLabel(entry.equipment, movementFor(entry.name))}</small></span><span class="pick-tag">${icons.plus} Add</span></button></div>`)}` : ''}
-    ${recent.length || popular.length ? html`<h3 class="library-all">All exercises</h3>` : ''}
-    ${results.map(x => {
-      const available = x.movement.variants;
-      const exact = matchesExerciseSearch(x.name, query) || x.movement.id === 't bar row' && available.length === 1;
-      const complete = exact ? variantAlreadyIn(list, x) : available.every(v => variantAlreadyIn(list, v));
-      return html`<div class="catalog-pick"><button type="button" class="pick${complete ? ' added' : ''}" data-add="${x.name}" data-movement="${x.movement.id}" data-key="pick-${x.movement.id}"${busyAttr(complete)}>
-        <span class="row-main"><b>${x.displayName}</b><small>${catalogueRegionLabels(x).join(' / ')} · ${exact ? equipmentLabel(x.equipment,x.movement) : equipmentOptions(x.movement).length>3 ? equipmentOptions(x.movement).length+' equipment options' : equipmentOptions(x.movement).map(value=>equipmentLabel(value,x.movement)).join(' / ')}</small></span>
-        <span class="pick-tag">${complete ? 'Added' : !exact && x.movement.variants.length > 1 ? 'Choose' : html`${icons.plus} Add`}</span></button></div>`;
-    })}
-    ${all.length > results.length ? html`<button type="button" class="btn btn-soft library-more" data-library-more>Show ${Math.min(libraryPageSize, all.length - results.length)} more</button>` : ''}
-    ${!results.length?html`<div class="library-empty">${icons.search}<b>No matching exercises</b><p>Try another name or change the filters.</p></div>`:''}`;
+  const searching = !!query.trim();
+  const filtered = group !== 'All' || equipment !== 'All equipment';
+  const recent = !searching && !filtered ? recentExerciseEntries(state.lastUsed) : [];
+  const popular = !searching && !filtered ? popularExerciseEntries(canAddExercise) : [];
+  const hits = libraryMatches(query, group, equipment, canAddExercise);
+  const popularGroups = new Set(popular.map(item => item.movement.id));
+  const results = hits.filter(item => !popularGroups.has(item.movement.id));
+  libraryRows = new Map();
+
+  const row = (item, key, showVersions = false) => {
+    libraryRows.set(key, item);
+    const complete = item.exact ? variantAlreadyIn(list, item) : item.movement.variants.every(entry => variantAlreadyIn(list, entry));
+    const choice = !complete && libraryNeedsChoice(item);
+    const variants = showVersions && item.exact ? movementVersions(movementFor(item.name), equipment === 'All equipment' ? undefined : equipment)
+      .filter(entry => canAddExercise(entry) && entry.name !== item.name && !variantAlreadyIn(list, entry)) : [];
+    return html`<div class="exercise-library-result${showVersions && item === results[0] && item.exact ? ' best-match' : ''}" data-key="${key}">
+      <button type="button" class="exercise-library-row${complete ? ' added' : ''}" data-add="${item.name}" data-library-key="${key}"${busyAttr(complete)}>
+        <span class="exercise-library-name"><b>${item.displayName}</b><small>${libraryRowDetail(item)}</small></span>
+        <span class="exercise-library-action"${complete ? '' : html` aria-hidden="true"`}>${complete ? 'Added' : choice ? 'Choose' : html`${icons.plus} Add`}</span>
+      </button>
+      ${variants.length ? html`<button type="button" class="link-btn exercise-library-versions" data-library-versions="${key}">Other versions<span class="sr-only"> of ${item.displayName}</span></button>` : ''}
+    </div>`;
+  };
+
+  return html`<div class="exercise-library-results-head">
+      <span role="status">${searching || filtered ? hits.length + (hits.length === 1 ? ' match' : ' matches') : ''}</span>
+      ${filtered ? html`<button type="button" class="link-btn" data-reset-library>Reset filters</button>` : ''}
+    </div>
+    ${recent.length ? html`<details class="exercise-library-recent" data-key="exercise-recents"><summary>Favorites &amp; recent</summary>
+      ${recent.map(entry => row({ ...entry, displayName: exerciseDisplayName(entry.name), movement: {...movementFor(entry.name), variants: [entry]}, exact: true }, 'recent-' + entry.name))}
+    </details>` : ''}
+    ${popular.length ? html`<h3 class="exercise-library-section">Popular exercises</h3><div class="exercise-library-popular">
+      ${popular.map(item => row(item, 'popular-' + item.name))}
+    </div>` : ''}
+    ${!searching && !filtered && results.length ? html`<h3 class="exercise-library-section">All exercises</h3>` : ''}
+    ${results.slice(0, libraryLimit).map(item => row(item, item.movement.id, searching))}
+    ${results.length > libraryLimit ? html`<button type="button" class="btn btn-soft library-more" data-library-more>Show more exercises</button>` : ''}
+    ${!hits.length ? html`<div class="exercise-library-empty"><b>No matching exercises</b><p class="muted">${filtered ? 'Reset the filters to search the full library.' : 'Try a shorter name or the equipment you use.'}</p></div>` : ''}`;
 }
 
-// Workout-wide switches: each one sets every exercise of the workout at once.
-const weighted = list => list.filter(e => measurement(e) !== 'seconds');
-const routineStep = list => weighted(list).find(e => e.progressKg > 0)?.progressKg || 2.5;
-function routineSettings(list) {
-  if (!list.length) return '';
-  const warm = list.every(e => e.warmupSets > 0), lifts = weighted(list), grow = lifts.length > 0 && lifts.every(e => e.progressKg > 0);
-  return html`<section class="card routine-settings" data-key="routine-settings" aria-label="Workout settings">
-    <label class="toggle routine-toggle"><input type="checkbox" data-routine-toggle="warmup"${warm ? raw(' checked') : ''}><span><b>Warm-up sets</b><small>A warm-up set before every exercise in this workout.</small></span></label>
-    ${lifts.length ? html`<label class="toggle routine-toggle"><input type="checkbox" data-routine-toggle="progress"${grow ? raw(' checked') : ''}><span><b>Weight increase</b><small>When every set of an exercise reaches the top of its rep range, the app suggests going heavier next time.</small></span></label>
-    ${grow ? html`<button type="button" class="row row-btn routine-step" data-routine-step><span class="row-main"><b>Increase by</b></span><span class="routine-step-value">${progressLabel(routineStep(list))}</span><span class="chev">${icons.chevron}</span></button>` : ''}` : ''}
+function trainingSettings() {
+  const warmupsOn = state.settings.autoWarmup !== false;
+  const warmup = state.settings.warmupEveryLift ? 'all' : 'first';
+  const increase = state.settings.progressIncreaseKg || 'saved';
+  const increaseOn = state.settings.progressSuggestions ?? (state.settings.progressIncreaseKg !== undefined
+    ? state.settings.progressIncreaseKg > 0
+    : Object.values(state.workouts).some(list => list.some(exercise => exercise.progressKg > 0)));
+  return html`<section class="card training-settings" aria-label="Training defaults">
+    <div class="training-setting" data-key="warmups">
+      <label class="toggle"><input type="checkbox" role="switch" data-warmup-enabled ${warmupsOn?raw('checked'):''}><span><b>Automatic warm-ups</b></span></label>
+      <label class="training-choice"><span>Apply to</span><select class="input" data-plan-warmup ${warmupsOn?'':raw('disabled')}>${[['first','First lift'],['all','Each lift']].map(([value,label])=>html`<option value="${value}" ${warmup===value?raw('selected'):''}>${label}</option>`)}</select></label>
+    </div>
+    <div class="training-setting" data-key="progression">
+      <label class="toggle"><input type="checkbox" role="switch" data-increase-enabled ${increaseOn?raw('checked'):''}><span><b>Weight increase</b><small>Suggest more weight when all sets reach the rep target.</small></span></label>
+      <label class="training-choice"><span>Increase by</span><select class="input" data-plan-increase ${increaseOn?'':raw('disabled')}>${[['saved','Use exercise settings'],...PROGRESSION_INCREMENTS.filter(Boolean).map(value=>[value,'+' + value + ' kg'])].map(([value,label])=>html`<option value="${value}" ${increase===value?raw('selected'):''}>${label}</option>`)}</select></label>
+    </div>
+    <div class="training-setting" data-key="deload">
+      <label class="toggle"><input type="checkbox" role="switch" data-deload ${state.settings.deloadWeek?raw('checked'):''}><span><b>Deload week</b><small>Start workouts with about 60% of their usual working sets.</small></span></label>
+    </div>
+    <div class="training-setting" data-key="weight-picker">
+      <label class="toggle"><input type="checkbox" role="switch" data-plan-weight-picker ${state.settings.weightPicker?raw('checked'):''}><span><b>Tap to pick weight</b><small>Scroll to a weight when you tap the kg field.</small></span></label>
+    </div>
   </section>`;
 }
 
@@ -321,25 +504,48 @@ function editorView() {
       <div class="grow"><h1 class="h1-sm">${name}</h1></div>
       <button type="button" class="icon-btn" data-rename data-key="rename" aria-label="Rename workout">${icons.edit}</button>
       <button type="button" class="icon-btn" data-duplicate data-key="duplicate" aria-label="Duplicate workout">${icons.copy}</button>
-      ${account.user ? html`<button type="button" class="icon-btn" data-share data-key="share" aria-label="Share with friends">${icons.share}</button>` : ''}
       <button type="button" class="icon-btn danger" data-delete data-key="delete" aria-label="Delete workout">${icons.trash}</button>
     </header>
     <section class="card workout-badge-editor" data-key="workout-badge">
       <label class="field"><span>Workout badge</span><input class="input" data-workout-badge value="${workoutBadge(name, state.settings)}" maxlength="3" autocomplete="off" placeholder="${Array.from(name)[0] || 'W'}" aria-describedby="badgeHint"></label>
       <p class="hint" id="badgeHint">Up to 3 letters shown on your week calendar.</p>
     </section>
-    ${routineSettings(list)}
     ${list.some(needsAttachment) ? html`<p class="attn-note" data-key="attn-note"><span class="attn-pop attn-pulse" aria-hidden="true">!</span><span>Exercises marked <b>!</b> need an attachment. Open one and pick it under Attachment.</span></p>` : ''}
     ${list.length ? html`<button type="button" class="btn btn-soft btn-block jump-add" data-jump-exercises data-key="jump-add">${icons.plus} Add exercises</button><ol class="ex-edit-list" data-key="ex-list">${(links => list.map((e, i) => exerciseRow(e, i, links[i])))(supersetLinks(list))}</ol>`
       : html`<div class="empty-inline" data-key="ex-empty"><p>Start with one exercise.</p><p class="muted">Search the library below.</p></div>`}
-    <section class="card add-ex" data-key="add-ex">
-      <header class="library-head"><h2>Exercise library</h2></header>
-      <label class="field library-search"><span class="sr-only">Search the exercise library</span>${icons.search}
-        <input class="input" id="exSearch" type="search" value="${query}" placeholder="Search by name, alias or muscle" autocomplete="off" enterkeyhint="search"></label>
-      <div class="library-filters">${choiceField({label:'Muscle',value:group==='All'?'All muscles':group,field:'muscle',id:'exMuscle'})}${choiceField({ label: 'Equipment', value: equipmentLabel(equipment), field: 'equipment', id: 'exEquipment' })}</div>
-      <div class="picks no-swipe" id="exResults">${searchResults(list)}</div>
+    <section class="card add-ex exercise-library" data-key="add-ex">
+      <header class="exercise-library-head"><h2>Exercise library</h2></header>
+      <div class="exercise-library-controls">
+        <div class="exercise-library-search">${icons.search}
+          <label for="exSearch" class="sr-only">Search the exercise library</label>
+          <input class="input" id="exSearch" type="search" value="${query}" placeholder="Bench press, RDL, meow curl" autocomplete="off" enterkeyhint="search">
+          <button type="button" class="icon-btn exercise-library-clear" aria-label="Clear exercise search" data-clear-ex-search${query ? '' : html` hidden`}>${icons.x}</button>
+        </div>
+        <div class="exercise-library-filters">${choiceField({label:'Muscle',value:group==='All'?'All muscles':group,field:'muscle',id:'exMuscle'})}${choiceField({ label: 'Equipment', value: equipmentLabel(equipment), field: 'equipment', id: 'exEquipment' })}</div>
+      </div>
+      <div class="exercise-library-list" id="exResults">${searchResults(list)}</div>
     </section>
     <p class="sr-only" role="status" id="planStatus"></p>`;
+}
+
+function updateExerciseHeadingFade(heading) {
+  if (!heading) return;
+  const maxScroll = heading.scrollWidth - heading.clientWidth;
+  heading.toggleAttribute('data-fade-start', heading.scrollLeft > 1);
+  heading.toggleAttribute('data-fade-end', maxScroll - heading.scrollLeft > 1);
+  heading.tabIndex = maxScroll > 1 ? 0 : -1;
+}
+
+function watchExerciseHeading(heading) {
+  if (heading !== observedExerciseHeading) {
+    exerciseHeadingResize?.disconnect();
+    observedExerciseHeading = heading;
+    if (heading) {
+      exerciseHeadingResize?.observe(heading);
+      exerciseHeadingResize?.observe(heading.firstElementChild);
+    }
+  }
+  updateExerciseHeadingFade(heading);
 }
 
 export function renderPlan() {
@@ -359,6 +565,7 @@ export function renderPlan() {
       }
     }
     closeEditor();
+    watchExerciseHeading(null);
     render(page, weekView());
     const h = page.querySelector('[data-key="mine"]');
     if (hadFocus && h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
@@ -374,10 +581,12 @@ export function renderPlan() {
     if (exercise) {
       editorCopy = { name: editing, list: structuredClone(list()) };
       render(page, exerciseEditorView(exercise));
+      watchExerciseHeading(page.querySelector('.plan-exercise-top h1'));
       return;
     }
     void closeExerciseEditor();
   }
+  watchExerciseHeading(null);
   render(page, editing ? editorView() : weekView());
 }
 
@@ -399,6 +608,7 @@ function openEditor(name) {
 
 /** Called when the user switches tabs: the editor's back entry must not linger. */
 export function leavePlan() {
+  watchExerciseHeading(null);
   if (editing) closeEditor();
 }
 
@@ -454,24 +664,6 @@ function nameError(v, current) {
   if (!n) return 'Give it a name.';
   if (n !== current && Object.hasOwn(state.workouts, n)) return 'You already have a workout with that name.';
   return '';
-}
-
-async function chooseForDay(i, trigger) {
-  const owner = account.user?.id;
-  const value = await chooseOption({
-    trigger,
-    title: DOW[i],
-    selected: state.schedule[i] || (dayUnset(i) ? null : ''),
-    options: [
-      { value: '', label: 'Rest day', badge: '–' },
-      ...Object.keys(state.workouts).map(name => ({ value: name, label: name, badge: workoutBadge(name, state.settings) })),
-    ],
-  });
-  if (value === null || owner !== account.user?.id || (value && !Object.hasOwn(state.workouts, value))) return;
-  setRestDay(i, !value);
-  state.schedule[i] = value || null;
-  savePlan({ deliberateRemoval: true });
-  paintPlanDot();
 }
 
 function movedExercise(routine, name, originalIndex, originalNext, message) {
@@ -641,6 +833,9 @@ export function initPlan() {
     heading?.focus({ preventScroll: true });
   });
   const page = $('page-plan');
+  page.addEventListener('scroll', event => {
+    if (event.target === observedExerciseHeading) updateExerciseHeadingFade(observedExerciseHeading);
+  }, { capture: true, passive: true });
   on(page, 'click', '[data-edit-rest-sound]', async () => { await editRestSound(); renderPlan(); });
   enableDragReorder(page);
   on(page, 'change', '[data-workout-badge]', (e, input) => {
@@ -649,7 +844,15 @@ export function initPlan() {
     saveSettings();
     renderPlan();
   });
-  on(page, 'click', '[data-day]', (e, b) => { const mode = planMode(); if (mode === 'rotation') editRotation(); else if (mode === 'this-week') chooseForWeekDay(+b.dataset.day, b); else chooseForDay(+b.dataset.day, b); });
+  on(page, 'click', '[data-plan-pane]', (_, button) => {
+    if (planPane === button.dataset.planPane) return;
+    planPane = button.dataset.planPane;
+    renderPlan();
+    if (planPane === 'workouts') loadSharing('workouts');
+  });
+  on(page, 'click', '[data-day]', (e, b) => planMode() === 'rotation' ? editRotation() : editScheduledDay(b,+b.dataset.day));
+  on(page, 'click', '[data-schedule-setup]', quickScheduleSetup);
+  on(page, 'click', '[data-schedule-later]', deferScheduleSetup);
   on(page, 'click', '[data-copy-last-week]', () => { saveWeekPlan(copyLastWeek(state.settings.weekPlan, viewDate())); renderPlan(); paintPlanDot(); toast('Copied.'); });
   on(page, 'click', '[data-week-step]', (e, b) => { weekOffset = Math.min(MAX_WEEKS_AHEAD, Math.max(0, weekOffset + Number(b.dataset.weekStep))); renderPlan(); });
   on(page, 'click', '[data-edit-rotation]', () => editRotation());
@@ -659,12 +862,16 @@ export function initPlan() {
     const weekPlan = state.settings.weekPlan;
     if (mode === 'this-week') {
       // Remember the weekday plan so switching back restores it.
-      saveWeekPlan({ ...weekPlan, on: true, fixed: was === 'week' ? { ...state.schedule } : weekPlan?.fixed });
+      saveWeekPlan({ ...weekPlan, on:true, repeats:false, fixed:was === 'week' ? {...(weekPlan?.repeats ? weekPlan.fixed : state.schedule)} : weekPlan?.fixed });
       weekOffset = 0; renderPlan(); paintPlanDot(); return;
     }
     if (was === 'this-week') {
       saveWeekPlan({ ...weekPlan, on: false });
       if (mode === 'week' && weekPlan?.fixed) { state.schedule = { ...weekPlan.fixed }; savePlan({ deliberateRemoval: true }); }
+    }
+    if (was === 'rotation' && mode === 'week' && weekPlan?.repeats && weekPlan.fixed) {
+      saveWeekPlan({...weekPlan,on:true},{deliberateRemoval:true});
+      renderPlan(); paintPlanDot(); return;
     }
     const rotation = mode === 'rotation';
     if (!rotation) { if (was === 'rotation') saveRotation({ ...state.settings.rotation, on: false }); renderPlan(); paintPlanDot(); toast('Back to fixed weekdays. Pick a workout for each day.'); return; }
@@ -681,6 +888,34 @@ export function initPlan() {
     }
   });
   on(page, 'click', '[data-edit]', (e, b) => openEditor(b.dataset.edit));
+  on(page, 'change', '[data-plan-weight-picker]', (_, input) => {
+    state.settings.weightPicker = input.checked;
+    saveSettings();
+  });
+  on(page, 'change', '[data-warmup-enabled]', (_, input) => {
+    state.settings.autoWarmup = input.checked;
+    saveSettings();
+    renderPlan();
+  });
+  on(page, 'change', '[data-increase-enabled]', (_, input) => {
+    if (input.checked && !state.settings.progressIncreaseKg) {
+      const saved = state.settings.progressIncreaseKg !== 0
+        && Object.values(state.workouts).some(list => list.some(exercise => exercise.progressKg > 0));
+      if (!saved) state.settings.progressIncreaseKg = 2.5;
+    }
+    state.settings.progressSuggestions = input.checked;
+    saveSettings();
+    renderPlan();
+  });
+  on(page, 'change', '[data-plan-warmup]', (_, input) => {
+    state.settings.warmupEveryLift = input.value === 'all';
+    saveSettings();
+  });
+  on(page, 'change', '[data-plan-increase]', (_, input) => {
+    if (input.value === 'saved') delete state.settings.progressIncreaseKg;
+    else if (PROGRESSION_INCREMENTS.includes(Number(input.value))) state.settings.progressIncreaseKg = Number(input.value);
+    saveSettings();
+  });
   on(page, 'change', '[data-deload]', (e, input) => {
     state.settings.deloadWeek = input.checked;
     saveSettings();
@@ -716,6 +951,7 @@ export function initPlan() {
     const name = await promptDialog({ title: 'New workout', label: 'Name', transform: capitalizedWorkoutName, input: {autocapitalize:'sentences'}, placeholder: 'e.g. Push day', maxLength: 40, ok: 'Create', validate: (v) => nameError(v) });
     if (!name) return;
     const title = capitalizedWorkoutName(name);
+    planPane = 'workouts';
     createWorkout(title);
     openEditor(title);
   });
@@ -750,12 +986,6 @@ export function initPlan() {
     closeEditor();
     deleteWorkout(name);
     toast('Workout deleted.');
-  });
-  on(page, 'click', '[data-share]', async () => {
-    // Shared from inside the prompt: busy while it sends, once, with any error shown there.
-    const routine = list();
-    const title = await promptDialog({ title: 'Share with friends', label: 'Title your friends will see', value: editing, maxLength: 80, ok: 'Share', autofocus: false, busy: 'Sharing…', hint: 'Friends can copy this routine into their plan.', submit: async (t) => (await shareWorkout(t, routine)).error || '' });
-    if (title) toast('Shared with your friends.');
   });
   on(page,'click','[data-remove]',async(event,button)=>{
     const {l,i}=exerciseOf(button),routine=editing,owner=account.user?.id||null;
@@ -936,27 +1166,6 @@ export function initPlan() {
     renderPlan();
     if (undo) toast(`${value === 'seconds' ? 'Seconds' : 'Reps'} now: ${name}.`, { action: { label: 'Undo', onClick: undo } });
   });
-  on(page, 'change', '[data-routine-toggle]', (e, input) => {
-    const l = list();
-    if (!l) return;
-    const kind = input.dataset.routineToggle, step = routineStep(l);
-    for (const ex of l) {
-      if (kind === 'warmup') ex.warmupSets = input.checked ? (ex.warmupSets > 0 ? ex.warmupSets : ex.unilateral ? 2 : 1) : 0;
-      else if (measurement(ex) !== 'seconds') ex.progressKg = input.checked ? step : 0;
-    }
-    savePlan();
-    renderPlan();
-  });
-  on(page, 'click', '[data-routine-step]', async (e, button) => {
-    const routine = editing, owner = account.user?.id || null, l = list();
-    if (!l) return;
-    const value = await chooseOption({ trigger: button, title: 'Increase by', subtitle: 'How much heavier the app suggests once every set reaches the top of the rep range.',
-      selected: routineStep(l), options: PROGRESS_STEPS.map(kg => ({ value: kg, label: progressLabel(kg), description: 'Suggest ' + kg + ' kg more than last time' })) });
-    if (value === null || editing !== routine || (account.user?.id || null) !== owner) return;
-    for (const ex of state.workouts[routine] || []) if (measurement(ex) !== 'seconds' && ex.progressKg > 0) ex.progressKg = value;
-    savePlan();
-    renderPlan();
-  });
   on(page, 'change', '[data-field]', (e, input) => {
     const { l, i } = exerciseOf(input);
     if (!l || i < 0) return;
@@ -982,46 +1191,50 @@ export function initPlan() {
   });
   on(page,'click','[data-library-more]',()=>{
     const results = $('exResults');
-    const firstNew = results.querySelectorAll('.catalog-pick button').length;
+    const firstNew = results.querySelectorAll('[data-library-key]').length;
     libraryLimit += libraryPageSize;
     render(results, searchResults(list()));
-    results.querySelectorAll('.catalog-pick button')[firstNew]?.focus();
+    results.querySelectorAll('[data-library-key]')[firstNew]?.focus();
   });
   on(page,'click','[data-reset-library]',()=>{
     libraryLimit = libraryPageSize;
     group='All';equipment='All equipment';updateLibraryFilters();render($('exResults'),searchResults(list()));$('exSearch')?.focus({preventScroll:true});
   });
-  on(page, 'input', '#exSearch', (e, input) => {
+  on(page, 'input', '#exSearch', (_event, input) => {
     libraryLimit = libraryPageSize;
     query = input.value;
+    page.querySelector('[data-clear-ex-search]').hidden = !query;
     render($('exResults'), searchResults(list()));
+  });
+  on(page, 'click', '[data-clear-ex-search]', () => {
+    const input = $('exSearch');
+    input.value = '';
+    input.dispatchEvent(new Event('input', {bubbles: true}));
+    input.focus();
   });
   const add = (entry) => {
     const {name} = entry;
     const l = list();
     if (!l) return;
     if (l.some((x) => sameExercise(x.name, name))) return;
-    const warm = l.length > 0 && l.every(e => e.warmupSets > 0), lifts = weighted(l), grow = lifts.length > 0 && lifts.every(e => e.progressKg > 0);
     const setup = defaultExerciseSetup(entry);
-    if (warm && !(setup.warmupSets > 0)) setup.warmupSets = setup.unilateral ? 2 : 1;
-    if (grow && measurement(setup) !== 'seconds') setup.progressKg = routineStep(l);
     l.push(setup);
     savePlan();
     toast(exerciseDisplayName(name) + ' added.');
   };
 
-  on(page, 'click', '[data-add], [data-add-popular]', async (e, b) => {
-    let x = CATALOG.find(c => c.name === (b.dataset.add || b.dataset.addPopular));
-    if (!x || !canAddExercise(x)) return;
-    if (b.hasAttribute('data-add-recent') || b.hasAttribute('data-add-popular')) { if (!variantAlreadyIn(list() || [], x)) add(x); return; }
-    const routine=editing,owner=account.user?.id||null,movement=pickerMovement(x.name,query);
-    const explicitEquipment=hasExplicitEquipment(query,x);
-    const exact=matchesExerciseSearch(x.name,query);
-    if (exact && variantAlreadyIn(list() || [], x)) return;
-    const needsVersion = !exact && !explicitEquipment;
-    x=await chooseMovementVersion(b,movement,x,needsVersion && equipment==='All equipment',equipment,v=>canAddExercise(v)&&!variantAlreadyIn(list()||[],v),needsVersion);
-    if(!x||editing!==routine||(account.user?.id||null)!==owner||!b.isConnected)return;
-    if (x && !variantAlreadyIn(list() || [], x)) add(x);
+  on(page, 'click', '[data-add], [data-library-versions]', async (_event, button) => {
+    const more = button.dataset.libraryVersions;
+    const result = libraryRows.get(more || button.dataset.libraryKey);
+    if (!result || (!more && button.getAttribute('aria-disabled') === 'true')) return;
+    const routine = editing, owner = account.user?.id || null;
+    const allowed = entry => canAddExercise(entry) && !variantAlreadyIn(list() || [], entry);
+    const base = movementFor(result.name);
+    const item = more ? {...result, exact: false, attachment: undefined, movement: {...base, variants: base.variants.filter(entry =>
+      entry.name !== result.name && (equipment === 'All equipment' || entry.equipment === equipment))}} : result;
+    const selected = await chooseLibraryExercise(button, item, allowed);
+    if (!selected || editing !== routine || (account.user?.id || null) !== owner || !button.isConnected) return;
+    if (allowed(selected)) add(selected);
   });
 }
 
@@ -1052,4 +1265,4 @@ export function onPlanUpdated() {
   if (keepSearch) $('exSearch')?.focus({ preventScroll: true });
 }
 
-export function onPlanShown() { loadSharing(); }
+export function onPlanShown() { if (planPane === 'workouts') loadSharing('workouts'); }

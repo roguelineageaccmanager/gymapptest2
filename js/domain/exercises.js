@@ -1,6 +1,10 @@
 // Explicit aliases only. Distinct equipment, angles and assistance stay distinct.
 export const normalizedExerciseName = name => String(name || '').normalize('NFKC').toLowerCase().replace(/[–—_-]/g, ' ').replace(/\s+/g, ' ').trim();
 const aliases = {
+  'recline curl': 'Incline Dumbbell Curl',
+  'recline curls': 'Incline Dumbbell Curl',
+  'reclined curl': 'Incline Dumbbell Curl',
+  'reclined curls': 'Incline Dumbbell Curl',
   'preacher curls': 'Preacher Curl',
   'leg extensions': 'Leg Extension',
   'standing calf raises': 'Standing Calf Raise',
@@ -18,8 +22,15 @@ export const exerciseName = name => canonical.get(normalizedExerciseName(name)) 
 export const exerciseId = name => normalizedExerciseName(exerciseName(name));
 export const sameExercise = (a, b) => exerciseId(a) === exerciseId(b);
 const displayNames = new Map([
+  ['barbell bench press', 'Bench Press'],
+  ['bench press powerlifting', 'Competition Bench Press'],
+  ['incline barbell press', 'Incline Barbell Bench Press'],
+  ['close grip bench press', 'Close-Grip Bench Press'],
+  ['overhead triceps', 'Partner Overhead Triceps Stretch'],
+  ['split squats', 'Alternating Split Squat Jump'],
   ['meow curls', 'High-Pulley Cable Wrist Extension'],
   ['lu raise', 'Overhead Plate Lateral Raise'],
+  ['kroc dumbbell row', 'High-Rep One-Arm Dumbbell Row'],
   ['single arm cross body overhead cable extension', 'Single-Arm Cross-Body Cable Triceps Extension'],
   ['hip abduction', 'Hip Abduction Machine'],
   ['hip adduction', 'Hip Adduction Machine'],
@@ -32,12 +43,6 @@ const displayNames = new Map([
 // Stretch"); in plans and logs it always meant the lying leg curl machine (7 Dec 2026).
 export const storedExerciseName = name => normalizedExerciseName(name) === 'lying hamstring' ? 'Lying Leg Curl' : name;
 export const exerciseDisplayName = name => displayNames.get(exerciseId(name)) ?? name;
-
-const pickerNames = new Map([
-  ['barbell bench press', 'Bench Press'],
-  ['bench press powerlifting', 'Competition Bench Press'],
-]);
-export const exercisePickerLabel = name => pickerNames.get(exerciseId(name)) ?? exerciseDisplayName(name);
 export const isTBarRow = name => ['t bar row', 'lying t bar row'].includes(exerciseId(name));
 export const isPlateLatPulldown = name => /^(single arm )?plate loaded pulldown$/.test(exerciseId(name));
 export function workoutExerciseTitle(name, unilateral = false) {

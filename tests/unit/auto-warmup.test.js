@@ -20,7 +20,7 @@ describe('automatic warm-up suggestions',()=>{
 it.each([
   ['Single-Arm Plate-Loaded Pulldown',50,40],
   ['Linear Leg Press',50,40],
-  ['Smith Machine Shoulder Press',50,40],
+  ['Smith Machine Shoulder Press',50,35],
   ['Single-Arm Cable Lateral Raises',7.5,5],
 ])('suggests a loadable warm-up for %s',(name,load,expected)=>{
   expect(setupWarmupWeight(load,warmupProfile({name,target:'8–12'}),1)).toBe(expected);

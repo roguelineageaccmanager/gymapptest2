@@ -1,18 +1,18 @@
+import { bodyWeightOn, needsLoggingSides } from '../domain/exercise-logging.js';
 import {baseLift,liftTimeline,setupText} from '../domain/set-setup.js';
 import {attachmentLabel} from '../domain/attachments.js';
 import { bodyRegions } from '../domain/body-regions.js';
 import { html, render, toast } from '../core/dom.js';
-import { fmtShort } from '../core/dates.js';
+import { fmtShort, ymd } from '../core/dates.js';
 import { refresh } from '../core/router.js';
 import { listen } from '../core/store.js';
 import { cleanHiddenStatsExercises } from '../domain/settings.js';
 import { exerciseDisplayName, exerciseId } from '../domain/exercises.js';
 import { state, saveSettings } from '../state.js';
 import { account } from '../cloud/sync.js';
-import { RANKS, movement, rankSet, rankSetupKey } from '../domain/ranks.js';
+import { MAX_CALCULATOR_LOAD, MAX_STRENGTH_REPS, RANKS, calculatorSet, movement, rankSetupKey } from '../domain/ranks.js';
 import { isTimedCardioExercise } from '../domain/measurement.js';
-import { searchMovements, pickerMovement, hasExplicitEquipment, matchesExerciseSearch } from '../domain/movement-groups.js';
-import { chooseMovementVersion } from './exercise-picker.js';
+import { chooseLibraryExercise, libraryMatches } from './exercise-picker.js';
 import { rankModelEntry } from '../domain/rank-models.js';
 import { BODY_GEOMETRY, BACK_ANCHORS } from './body-geometry.js';
 import { openSheet } from './sheet.js';
@@ -105,7 +105,7 @@ function bodyFigure(side, stats, scope = 'original-body') {
 const liftDisplayRank = lift => lift.estimatedRank || lift.rank || lift.trainingRank;
 const lpLabel = (rank, {training, estimated}) => rank.lp + (training ? ' Training LP' : estimated ? ' Est. LP' : ' LP');
 const liftRankType = lift => ({ training: !!lift.trainingRank, estimated: !!lift.estimatedRank });
-const workingRounds = lift => lift.sets - (lift.pairedSets || 0);
+const workingRounds = lift => lift.sets - (lift.pairedSets || 0) - (lift.unpairedSets || 0);
 const countLabel = (count, label) => count + ' ' + label + (count === 1 ? '' : 's');
 function strongestSetups(lifts) {
   const best=new Map();
@@ -122,7 +122,7 @@ function exerciseRow(lift) {
   const count = countLabel(workingRounds(lift), 'working set');
   const summary = best ? `${best.w} ${side ? 'kg/side' : 'kg'} × ${best.r} · ${side || fmtShort(best.date)}`
     : lift.timedSets ? `${lift.bestSeconds} s best · ${count}` : lift.sets ? count : 'Ready to train';
-  return html`<button type="button" class="rank-exercise" data-key="${rankSetupKey(lift)}" data-strength-key="${rankSetupKey(lift)}" data-strength-lift="${lift.name}" data-strength-setup="${lift.attachment||''}" data-rank-color="${color(rank)}">${rankBadge(rank, 'mini')}<span><b>${exerciseDisplayName(lift.name)}${lift.attachment?' · '+attachmentLabel(lift):''}</b><small>${summary}</small></span><span class="rank-exercise-result"><b>${rank?.name || 'History only'}</b><small>${rank ? lpLabel(rank, liftRankType(lift)) : 'View history'}</small></span>${icons.chevron}</button>`;
+  return html`<button type="button" class="rank-exercise" data-key="${rankSetupKey(lift)}" data-strength-key="${rankSetupKey(lift)}" data-strength-lift="${lift.name}" data-strength-setup="${lift.attachment||''}" data-rank-color="${color(rank)}">${rankBadge(rank, 'mini')}<span><b>${exerciseDisplayName(lift.name)}${lift.unilateral && needsLoggingSides(lift.name) ? ' · L/R' : ''}${lift.attachment?' · '+attachmentLabel(lift):''}</b><small>${summary}</small></span><span class="rank-exercise-result"><b>${rank?.name || 'History only'}</b><small>${rank ? lpLabel(rank, liftRankType(lift)) : 'View history'}</small></span>${icons.chevron}</button>`;
 }
 export function bodygraphPanel(stats, {groupSetups=true} = {}) {
   stats = { ...stats, muscles: bodyRegions(stats) };
@@ -331,8 +331,8 @@ export function openRankCalculator() {
   return openSheet({
     title: 'Rank calculator',
     className: 'rank-calculator',
-    body: html`<label for="rankMovementName">Exercise</label><input type="hidden" name="exercise" value="Barbell Bench Press"><button type="button" id="rankMovementName" class="rank-movement-picker input" data-pick-rank-exercise><span>Barbell Bench Press</span>${icons.chevron}</button><div class="rank-calculator-fields"><label>Weight <span data-rank-unit>kg total</span><input class="input" type="number" name="weight" inputmode="decimal" min="0" max="2000" step="0.1" placeholder="0" required></label><label>Reps<input class="input" type="number" name="reps" inputmode="numeric" min="1" step="1" value="1" required></label></div><div id="rankCalculatorResult" aria-live="polite"></div>`,
-    actions: [{ label: 'Calculate rank', tone: 'primary', submit: true, onClick: (_, form) => {
+    body: html`<label for="rankMovementName">Exercise</label><input type="hidden" name="exercise" value="Barbell Bench Press"><button type="button" id="rankMovementName" class="rank-movement-picker input" data-pick-rank-exercise><span>${exerciseDisplayName('Barbell Bench Press')}</span>${icons.chevron}</button><div class="rank-calculator-fields"><label><span data-rank-weight-label>Weight</span> <span data-rank-unit>kg total</span><input class="input" type="number" name="weight" inputmode="decimal" min="0" max="${MAX_CALCULATOR_LOAD}" step="any" placeholder="0" required></label><label>Reps in one set<input class="input" type="number" name="reps" inputmode="numeric" min="1" step="1" value="1" required aria-describedby="rankCalculatorHelp"></label></div><p class="muted small" data-rank-weight-help hidden>Leave added weight blank for a bodyweight set.</p><p class="muted small" id="rankCalculatorHelp">1–${MAX_STRENGTH_REPS} reps estimate strength. Higher reps show endurance and set volume.</p><div id="rankCalculatorResult" aria-live="polite"></div>`,
+    actions: [{ label: 'Calculate', tone: 'primary', submit: true, onClick: (_, form) => {
       if (form.reportValidity()) calculateRank(form);
     } }],
     onMount(form, close) {
@@ -346,31 +346,65 @@ export function openRankCalculator() {
 export async function pickRankExercise(form) {
   const owner = account.user?.id;
   const customs = [...new Set(Object.values(state.workouts).flatMap(list=>list.map(e=>e.name)))].filter(name=>!rankModelEntry(name) && movement(name,state.workouts).reference);
-  let query='';
-  const options = query => html`${searchMovements(query).filter(item => item.movement.variants.some(v => movement(v.name).reference)).slice(0,60).map(item => html`<button type="button" data-rank-choice="${item.name}">${item.displayName}${icons.chevron}</button>`)}${customs.filter(name=>name.toLowerCase().includes(query.toLowerCase())).slice(0,20).map(name=>html`<button type="button" data-rank-choice="${name}">${name}${icons.chevron}</button>`)}`;
-  let name = await openSheet({ title: 'Choose exercise', className: 'rank-exercise-picker', body: html`<label class="sr-only" for="rankExerciseSearch">Search exercises</label><input id="rankExerciseSearch" class="input" type="search" placeholder="Search exercises" autocomplete="off"><div class="rank-pick-list">${options('')}</div>`, onMount: (sheet, finish) => {
-    sheet.querySelector('input').addEventListener('input', event => render(sheet.querySelector('.rank-pick-list'), options(query=event.target.value)));
+  const allowed = entry => !!movement(entry.name).reference;
+  let rows = new Map();
+  const options = query => {
+    const matches = libraryMatches(query, 'All', 'All equipment', allowed).slice(0, 60);
+    rows = new Map(matches.map(item => [item.name, item]));
+    return html`${matches.map(item => html`<button type="button" data-rank-choice="${item.name}">${item.displayName}${icons.chevron}</button>`)}
+      ${customs.filter(name => name.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 20).map(name => html`<button type="button" data-rank-choice="${name}">${name}${icons.chevron}</button>`)}`;
+  };
+  let name = await openSheet({ title: 'Choose exercise', className: 'rank-exercise-picker', body: html`<label class="sr-only" for="rankExerciseSearch">Search exercises</label><input id="rankExerciseSearch" class="input" type="search" placeholder="Bench press, RDL, pull-up" autocomplete="off"><div class="rank-pick-list">${options('')}</div>`, onMount: (sheet, finish) => {
+    sheet.querySelector('input').addEventListener('input', event => render(sheet.querySelector('.rank-pick-list'), options(event.target.value)));
     sheet.addEventListener('click', event => { const button = event.target.closest('[data-rank-choice]'); if (button) finish(button.dataset.rankChoice); });
   } });
   if (!name || account.user?.id !== owner || !form.isConnected) return;
-  const group=pickerMovement(name,query);
-  if(group){
-    const preferred=group.variants.find(e=>e.name===name)||group.variants[0];
-    const exact=matchesExerciseSearch(preferred.name,query);
-    const picked=await chooseMovementVersion(form.querySelector('[data-pick-rank-exercise]'),group,preferred,!exact&&!hasExplicitEquipment(query,preferred),'All equipment',e=>!!movement(e.name).reference);
-    if(!picked||account.user?.id!==owner||!form.isConnected)return;
-    name=picked.name;
+  const result = rows.get(name);
+  if (result) {
+    const picked = await chooseLibraryExercise(form.querySelector('[data-pick-rank-exercise]'), result, allowed);
+    if (!picked || account.user?.id !== owner || !form.isConnected) return;
+    name = picked.name;
   }
   form.querySelector('[name=exercise]').value = name;
   const model = movement(name, state.workouts);
-  form.querySelector('[data-rank-unit]').textContent = model.unit;
+  const bodyweight = model.mode === 'bodyweight';
+  const load = form.elements.weight;
+  load.required = !bodyweight;
+  load.value = '';
+  form.querySelector('[data-rank-weight-label]').textContent = bodyweight ? 'Added weight' : 'Weight';
+  form.querySelector('[data-rank-unit]').textContent = bodyweight ? 'kg' : model.unit;
+  form.querySelector('[data-rank-weight-help]').hidden = !bodyweight;
   form.querySelector('[data-pick-rank-exercise] span').textContent = exerciseDisplayName(name);
   render(form.querySelector('#rankCalculatorResult'), '');
 }
 export function calculateRank(form) {
   const values = new FormData(form), name = String(values.get('exercise'));
-  const rank = rankSet(name, Number(values.get('weight')), Number(values.get('reps')), undefined, state.workouts);
+  const set = calculatorSet(name, Number(values.get('weight')), Number(values.get('reps')), {
+    bodyWeightKg: bodyWeightOn(state.weights, ymd()), workouts: state.workouts,
+  });
   const result = form.querySelector('#rankCalculatorResult');
-  render(result, rank ? html`<div class="calculator-result" data-rank-color="${color(rank)}">${rankBadge(rank, 'large')}<h3>${rank.name}</h3><b>${rank.lp} LP</b>${rankMeter(rank)}<p>${rank.max} kg equivalent 1RM · ${rank.fixedReferenceKg} kg fixed reference</p></div>` : html`<p class="form-error">Use a supported exercise with a valid load and at least one rep.</p>`);
-  paintStrength(result);
+  if (!set) {
+    render(result, html`<p class="form-error">Enter a positive load and a whole number of reps. For bodyweight sets, added weight can be blank.</p>`);
+    return;
+  }
+  const { rank, reps, weight, usesBodyWeight, weighIn, load, volume, perSide } = set;
+  const format = value => value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  const details = load === null
+    ? html`<p>${weight ? format(weight) + ' kg added. ' : 'Bodyweight only. '}Log a weigh-in to see estimated set volume.</p>`
+    : html`<dl class="calculator-metrics">
+        <div><dt>${usesBodyWeight ? 'Estimated load per rep' : 'Load per rep'}</dt><dd>${format(load)} kg${perSide ? ' / side' : ''}</dd></div>
+        <div><dt>${usesBodyWeight ? 'Estimated set volume' : 'Set volume'}</dt><dd>${format(volume)} kg${perSide ? ' / side' : ''}</dd></div>
+      </dl>${usesBodyWeight ? html`<p>Uses your latest weigh-in of ${format(weighIn)} kg${weight ? ' and ' + format(weight) + ' kg added' : ''}.</p>` : ''}`;
+  render(result, rank
+    ? html`<div class="calculator-result" data-rank-color="${color(rank)}">
+        ${rankBadge(rank, 'large')}<h3>${rank.name}</h3><b>${rank.lp} LP</b>${rankMeter(rank)}
+        <p>${rank.max} kg estimated 1RM · ${rank.fixedReferenceKg} kg game benchmark</p>
+        ${usesBodyWeight ? html`<p>The strength rank uses ${rank.standardBodyLoadKg} kg standard body load.</p>` : ''}
+        ${details}
+      </div>`
+    : html`<div class="calculator-result calculator-endurance">
+        <small>Endurance result</small><h3>${format(reps)} reps</h3>${details}
+        <p>Strength ranks use a hard set of 1–${MAX_STRENGTH_REPS} reps.</p>
+      </div>`);
+  if (rank) paintStrength(result);
 }

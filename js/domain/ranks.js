@@ -1,3 +1,4 @@
+import { cleanBodyWeight, needsLoggingSides, workingRowVolume, withLoggingSides } from './exercise-logging.js';
 // Gym Tracker game scale v2. These are explicit app reference targets, not population percentiles.
 import { setupRuns,baseLift } from './set-setup.js';
 import { measurement } from './measurement.js';
@@ -15,7 +16,8 @@ const recordedSideMode = exercise => exercise.unilateral ?? (exercise.sides === 
 // Match that record to the same one-arm setup without changing the saved log.
 function rankedSetup(exercise, unilateral) {
   if(baseLift(exercise.name)==='Cable Curl' && unilateral===false)return {...exercise,name:'Cable Curl'};
-  const name = unilateral ? singleSideNames.get(exerciseId(exercise.name)) : undefined;
+  // Left/right logging for a two-dumbbell movement does not change its execution variant.
+  const name = unilateral && !needsLoggingSides(exercise.name) ? singleSideNames.get(exerciseId(exercise.name)) : undefined;
   if (!name) return exercise;
   const attachment = rankAttachment(exercise);
   if (attachment && attachmentFor(name, attachment) !== attachment) return exercise;
@@ -55,11 +57,13 @@ export function movement(name, workouts = {}, unilateral) {
   }
   return base;
 }
+export const MAX_STRENGTH_REPS = 12;
+export const MAX_CALCULATOR_LOAD = 2000;
 export function estimatedMax(weight, reps) {
-  if (!Number.isFinite(weight) || weight <= 0 || !Number.isInteger(reps) || reps < 1 || reps > 12) return null;
+  if (!Number.isFinite(weight) || weight <= 0 || !Number.isInteger(reps) || reps < 1 || reps > MAX_STRENGTH_REPS) return null;
   return reps === 1 ? weight : weight * (1 + reps / 30);
 }
-export const benchmarkReps = reps => Number.isSafeInteger(reps) ? Math.min(reps, 12) : 0;
+export const benchmarkReps = reps => Number.isSafeInteger(reps) ? Math.min(reps, MAX_STRENGTH_REPS) : 0;
 // Divisions are a display layer over the existing 0–999 strength score.
 // Four divisions share each existing tier; no stored/shared scores are rescaled.
 function rankLevel(score) {
@@ -84,13 +88,34 @@ export function rankText(value) {
 
 // The old bodyweight argument remains in the position existing callers use.
 export function rankSet(name, weight, reps, _bodyweight, workouts = {}, unilateral) {
+  if (!Number.isSafeInteger(reps) || reps < 1 || reps > MAX_STRENGTH_REPS) return null;
   const model = movement(name, workouts, unilateral);
   return scoreMax(model, equivalentMax(model, weight, reps));
 }
+
+// A calculator entry represents one set. High reps can describe endurance
+// without estimating a one-rep max or assigning league points.
+export function calculatorSet(name, weight, reps, { bodyWeightKg, workouts = {} } = {}) {
+  if (!Number.isSafeInteger(reps) || reps < 1 || !Number.isFinite(weight) || weight < 0 || weight > MAX_CALCULATOR_LOAD) return null;
+  const model = movement(name, workouts);
+  const usesBodyWeight = model.mode === 'bodyweight';
+  if (!model.reference || (!usesBodyWeight && weight === 0)) return null;
+  const weighIn = usesBodyWeight ? cleanBodyWeight(bodyWeightKg) : null;
+  const load = usesBodyWeight && weighIn === null ? null : totalSetLoad(model, weight, weighIn);
+  return {
+    rank: reps <= MAX_STRENGTH_REPS ? scoreMax(model, equivalentMax(model, weight, reps)) : null,
+    reps, weight, usesBodyWeight, weighIn, load, perSide: model.unilateral,
+    volume: load === null ? null : load * reps,
+  };
+}
+
 function equivalentMax(model, weight, reps) {
   if (!Number.isFinite(weight) || weight < 0) return null;
-  const bodyLoad = model.mode === 'bodyweight' ? RANK_REFERENCE_BODYWEIGHT * model.factor : 0;
-  return estimatedMax((bodyLoad + weight) * model.multiplier, benchmarkReps(reps));
+  return estimatedMax(totalSetLoad(model, weight, RANK_REFERENCE_BODYWEIGHT), benchmarkReps(reps));
+}
+function totalSetLoad(model, weight, bodyWeightKg) {
+  const bodyLoad = model.mode === 'bodyweight' ? bodyWeightKg * model.factor : 0;
+  return (bodyLoad + weight) * model.multiplier;
 }
 function scoreMax(model, max) {
   const fixedReferenceKg = model.fixedReferenceKg;
@@ -144,13 +169,20 @@ function recordMax(lift, date, performance) {
 export function strengthStats(logs, _weights, workouts = null, today = '9999-12-31', schedule = null, hiddenExercises = []) {
   const hidden=new Set(hiddenExercises.map(normalize));
   // People who train without a weekly plan (every day Rest) are ranked on all their saved workouts.
-  const planned = schedule ? Object.values(schedule).filter(Boolean) : [];
+  const planned = schedule ? Object.values(schedule).filter(name => name && (!workouts || Object.hasOwn(workouts, name))) : [];
   const assigned = planned.length ? new Set(planned) : null;
   const active = workouts ? new Set() : null;
   const plannedLifts = new Map();
   for (const [routine, exercises] of Object.entries(workouts || {})) {
     if ((assigned && !assigned.has(routine)) || !Array.isArray(exercises)) continue;
-    for (const planned of exercises) {
+    for (const saved of exercises) {
+      const planned = withLoggingSides(saved);
+      const oldMode = recordedSideMode(saved);
+      if (planned !== saved) {
+        const legacy = rankedSetup(saved, oldMode);
+        const model = movement(legacy.name, workouts, oldMode);
+        active.add(eligibilityKey(rankSetupKey(legacy), model.unilateral, measurement(legacy)));
+      }
       const unilateral = recordedSideMode(planned);
       const exercise = rankedSetup(planned, unilateral);
       if (hidden.has(normalize(planned.name)) || hidden.has(normalize(exercise.name))) continue;
@@ -183,18 +215,19 @@ export function strengthStats(logs, _weights, workouts = null, today = '9999-12-
           const completed = completedRound(working, start, rowsPerRound);
           if (!completed.length) continue;
           if (!lift) { lift = trackedLift(exercise, model); lifts.set(key, lift); }
-          sets += completed.length;
+          const finished = completed.length === rowsPerRound ? 1 : 0;
+          sets += finished;
           lift.sets += completed.length;
           if (model.unilateral) {
             if (completed.length === 2) lift.pairedSets++;
             else lift.unpairedSets++;
           }
-          if (inSplit && lift.lastTrainingDay !== date) {
-            lift.active = true;
+          if (inSplit) lift.active = true;
+          if (inSplit && finished && lift.lastTrainingDay !== date) {
             lift.lastTrainingDay = date;
             lift.trainingDays++;
           }
-          for (const {w,r} of completed) {
+          for (const {w,r,side} of completed) {
             if (timed) {
               lift.timedSets++;
               lift.bestSeconds = Math.max(lift.bestSeconds, r);
@@ -204,7 +237,7 @@ export function strengthStats(logs, _weights, workouts = null, today = '9999-12-
               else lift.timedPoints.push({date,w:r});
             } else {
               reps += r;
-              volume += w * r;
+              volume += workingRowVolume({ ...recorded, unilateral: model.unilateral }, working[start + (side === 'right' ? 1 : 0)]);
               lift.best = Math.max(lift.best, w);
             }
           }

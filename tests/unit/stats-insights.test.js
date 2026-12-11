@@ -22,15 +22,15 @@ it('sums completed working sets and tonnage per Monday-based week', () => {
   expect(weeks.at(-1)).toMatchObject({ start: '2026-12-07', sets: 0, volume: 0 });
   expect(weeks.at(-2)).toMatchObject({ start: '2026-11-30', sets: 4, volume: 1000 + 540 + 700, workouts: 2 });
   expect(weeks.find(week => week.start === '2026-11-03')).toBeUndefined();
-  expect(weeks.find(week => week.start === '2026-11-02')).toMatchObject({ sets: 1, volume: 450 });
-  // Warm-ups, unfinished sets and timed holds are left out.
+  expect(weeks.find(week => week.start === '2026-11-02')).toMatchObject({ sets: 2, volume: 450 });
+  // Completed holds count as sets. Warm-ups and unfinished sets are excluded.
   expect(weeks.find(week => week.start === '2026-10-19')).toMatchObject({ sets: 2, volume: 655 });
 });
 
 it('compares this month so far with last month', () => {
   expect(monthComparison(logs, '2026-12-07')).toEqual({
     current: { month: '2026-12', workouts: 1, sets: 2, volume: 1240 },
-    previous: { month: '2026-11', workouts: 2, sets: 3, volume: 1450 },
+    previous: { month: '2026-11', workouts: 2, sets: 4, volume: 1450 },
   });
 });
 

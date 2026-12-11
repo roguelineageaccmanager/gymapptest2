@@ -44,7 +44,7 @@ describe('expanded exercise catalogue', () => {
 
     expect(searchMovements('row')[0]?.displayName).toBe('Row');
     expect(searchMovements('low row')[0]?.movement.variants.map(entry => entry.name))
-      .toEqual(['Plate-Loaded Low Row', 'Single-Arm Plate-Loaded Low Row']);
+      .toEqual(['Machine Low Row', 'Single-Arm Machine Low Row', 'Plate-Loaded Low Row', 'Single-Arm Plate-Loaded Low Row']);
     expect(searchMovements('hip adduction')[0]?.movement.variants.some(entry => sameExercise(entry.name, 'Hip Adduction'))).toBe(true);
     expect(searchCatalog('precher curl', 'Chest')).toHaveLength(0);
   });

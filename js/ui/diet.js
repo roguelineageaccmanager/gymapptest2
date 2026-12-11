@@ -8,7 +8,8 @@ import { switchSectionTab, animateViewArrival } from '../core/router.js';
 import { $, html, render, on, replaceContent, appendContent, toast } from '../core/dom.js';
 import { read, write, listen } from '../core/store.js';
 import { addDays, ymd, parseYmd, fmtLong } from '../core/dates.js';
-import { account } from '../cloud/sync.js';
+import { account, retryFoodBackup } from '../cloud/sync.js';
+import { foodBackupStatus, hasDeferredGuestFood, setGuestFoodDecision } from '../cloud/food-diary.js';
 import { choiceField, chooseOption } from './choice.js';
 import { openSheet } from './sheet.js';
 import { newSessionId } from '../domain/logs.js';
@@ -239,6 +240,7 @@ function waterPanel(date) {
 
 export function foodBackupControls() {
   return html`<details class="card" data-key="food-backup"><summary>Food backup</summary>
+    <p class="muted small" data-diary-backup role="status">${dietBackupText()}</p>
     <div class="btn-row">${button('json','Export JSON')} ${button('csv','Export CSV')} ${button('import','Import diary')}</div>
     <input type="file" accept=".json,.csv,application/json,text/csv" data-diet-import hidden></details>`;
 }
@@ -278,6 +280,14 @@ export const setEveningReminder = value => write(reminderKey(), value);
 /** Opens Meals on today's date at the given section the next time it renders. */
 export function showDietSection(name) { if (name === 'Water') name = 'Overview'; if (sections.includes(name)) { owner = key(); section = name; selected = null; } }
 
+function dietBackupText() {
+  const status = foodBackupStatus(account.user?.id);
+  if (status === 'synced') return 'Diary synced';
+  if (status === 'unavailable') return 'This diary is saved on this device. Cloud backup is unavailable.';
+  if (status === 'error') return html`Saved on this device <button class="link-btn" type="button" data-retry-diary>Retry backup</button>`;
+  return status === 'pending' ? 'Waiting to sync diary…' : 'Checking diary backup…';
+}
+
 export function renderDiet() {
   if (owner !== key()) { owner=key();selected=null;section='Overview'; }
   if(read(key()+':schema',0)!==2){
@@ -288,6 +298,7 @@ export function renderDiet() {
   const date = selected || ymd(), entries = diary().filter(row=>row.date === date);
   const goals=goalsOn(read(goalKey()+':history',null), read(goalKey(),{}) || {}, date, ymd());
   render($('page-diet'),html`<header class="top"><h1>Meals</h1><div class="top-actions">${streakBadge()}<button type="button" class="icon-btn" data-open-settings aria-label="Settings">${icons.settings}</button></div></header>
+    ${hasDeferredGuestFood(account.user?.id) ? html`<button class="link-btn" type="button" data-import-device-meals>Bring over meals saved on this device</button>` : ''}
     <div role="tablist" aria-label="Meals sections" class="section-tabs app-section-tabs">${sections.map(name=>html`<button type="button" role="tab" id="diet-tab-${name}" data-diet-tab="${name}" aria-selected="${section===name ? 'true' : 'false'}" aria-controls="diet-panel" tabindex="${section===name?0:-1}">${name}</button>`)}</div>
     <div role="tabpanel" id="diet-panel" data-key="diet-${section}" aria-labelledby="diet-tab-${section}">
     <div class="diet-date"><button class="icon-btn" data-diet-action="prev" aria-label="Previous day">${icons.back}</button><b class="diet-day-label" data-key="diet-day-label-${date}">${date === ymd() ? 'Today' : fmtLong(date)}</b><button class="icon-btn" data-diet-action="next" aria-label="Next day">${icons.chevron}</button></div>
@@ -998,6 +1009,22 @@ export function initDiet() {
     renderDiet();
   });
   listen('gym:account',()=>{if(page.classList.contains('active'))renderDiet();});
+  listen('gym:food-restored', ({ detail }) => { if (account.user?.id === detail.uid && page.classList.contains('active')) renderDiet(); });
+  on(page, 'click', '[data-import-device-meals]', async () => {
+    const uid = account.user?.id;
+    const confirmed = await openSheet({
+      title: 'Bring over meals saved on this device?',
+      body: html`<p class="sheet-text">Meals and favorites you saved before sign-in will be added to this account. Recent meals follow your profile’s sharing settings.</p>`,
+      actions: [{ label: 'Add to my account', value: true, tone: 'primary' }, { label: 'Cancel' }],
+    });
+    if (confirmed && account.ready && account.user?.id === uid && hasDeferredGuestFood(uid) && setGuestFoodDecision(uid, true)) {
+      renderDiet();
+      void retryFoodBackup();
+    }
+  });
+  window.addEventListener('storage', ({ key: changed }) => {
+    if (changed?.startsWith('dietDiary:') && changed.split(':')[1] === account.user?.id && page.classList.contains('active')) renderDiet();
+  });
   on(page,'click','[data-edit-food]',(_,btn)=>{
     const row=diary().find(item=>item.id===btn.dataset.editFood);
     if(row)editFood(row.meal,row);
@@ -1022,6 +1049,11 @@ export function initDiet() {
 }
 
 export function bindFoodBackup(page){
+  listen('gym:food-backup-status', ({ detail }) => {
+    const label = page.querySelector('[data-diary-backup]');
+    if (account.user?.id === detail.uid && label) render(label, dietBackupText());
+  });
+  on(page, 'click', '[data-retry-diary]', retryFoodBackup);
   on(page,'change','[data-diet-import]',async (_,input)=>{
     const accountKey=key(), file=input.files[0];input.value='';if(!file)return;
     try {

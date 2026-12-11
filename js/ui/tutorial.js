@@ -3,31 +3,29 @@
 // between tabs by itself. Skip any time; replay it from Settings.
 // The same spotlight tour shows "What's new" once to people who update.
 import { state } from '../state.js';
+import { APP_VERSION, isBundledVersion, isPreviewSite } from '../version.js';
 import { go } from '../core/router.js';
-import { emit } from '../core/store.js';
 
 const SEEN_KEY = 'gym:tutorial-seen';
 // One key per update tour, stored on this device.
-const WHATS_NEW_KEY = 'whatsNew:5.3.0';
+const WHATS_NEW_KEY = 'whatsNew:' + APP_VERSION;
 
 // Some steps open a sub-tab first (Stats → Calendar, Meals → Checklist, Friends → Gym dates…).
 const clickTab = (selector) => () => document.querySelector(selector)?.click();
 const dietTab = (name) => () => [...document.querySelectorAll('#page-diet .section-tabs button')].find(b => b.textContent.trim() === name)?.click();
 const showOverview = dietTab('Overview');
 
-// Signed out: the first steps show how to make an account (it backs everything up and unlocks Friends).
-const signedOut = () => { try { return !Object.keys(localStorage).some(key => key.startsWith('sb-') && key.endsWith('-auth-token')); } catch { return true; } };
-const showSignup = () => document.querySelector('#page-settings [data-auth-mode="signup"]')?.click();
+const pairedDemo = {
+  page: 'today', target: null, demo: true, title: 'Finish a paired set',
+  text: 'We switched the sample curl to Recline Curl. L1 and R1 are both part of Set 1. The left arm did 10 reps with a 12 kg dumbbell. Tap Match to log the same work for the right arm. In a real workout, enter each side separately if they differ.',
+};
 
 const ALL_STEPS = [
   { page: 'today', target: null, title: 'Welcome to Gym Tracker!', text: 'Plan your training, log every set, get ranked from Iron to Challenger, track your food and train with friends. Let’s set you up and walk through the app. Skip any time.' },
-  // Account (only when signed out)
-  { account: true, page: 'today', target: '#page-today [data-open-settings]', title: 'First: your account', text: 'Your account backs up your workouts, meals and ranks, and lets you add friends. It’s free. You make it in Settings, behind this gear.' },
-  { account: true, page: 'settings', before: showSignup, target: '#page-settings #authForm', title: 'Create your account', text: 'Fill in your email, a password of at least 8 characters and a username (that’s how friends find you). Tick the age box and tap Create account. Then open the email we send and tap the link to confirm.' },
-  { account: true, page: 'settings', before: () => document.querySelector('#page-settings [data-auth-mode="signin"]')?.click(), target: '#page-settings #authForm', title: 'Already have one?', text: 'Tap Sign in instead. Everything you did on this phone before signing in is kept and moves into your account.' },
   // Today
   { page: 'today', target: '#page-today .week', title: 'Today · your week', text: 'A tick for every day you trained, the letter of the workout planned for each day. Tap a day to look at it.' },
   { page: 'today', target: '#page-today [data-key="hero"]', title: 'Today · your workout', text: 'Your workout for today. Tap Start: type weight and reps, tick the circle when a set is done and the rest timer starts by itself. Use Change setup to switch machine, attachment or grip, and Skip warm-up if you’re already warm.' },
+  pairedDemo,
   { page: 'today', target: '#page-today [data-key="fuel"]', title: 'Today · food and water', text: 'Calories eaten and water drunk today against your goals. Tap either one to open Meals.' },
   { page: 'today', target: '#page-today .top-actions .streak', title: 'Your streak', text: 'Days in a row you followed your plan. Planned rest days count too.' },
   // Plan
@@ -42,7 +40,7 @@ const ALL_STEPS = [
   { page: 'stats', before: clickTab('#page-stats [data-stats-tab="progress"]'), target: '#page-stats [data-stats-tab="progress"]', title: 'Stats · progress', text: 'Your body weight and progress pictures, private unless you share them with friends.' },
   // Meals
   { page: 'diet', before: showOverview, target: '#page-diet .diet-energy', title: 'Meals · calories', text: 'Calories left for the day, with protein, carbs and fat. Set your goals with Set goal or Edit goal.' },
-  { page: 'diet', before: showOverview, target: '#page-diet [data-meal="Breakfast"] .meal-add', title: 'Meals · add food', text: 'Tap + on a meal. Type what you ate (“2 eggs and toast”) and the AI works out each food, or take a photo of your plate, scan a barcode or nutrition label, or search. Foods you had before come back with one tap.' },
+  { page: 'diet', before: showOverview, target: '#page-diet [data-meal="Breakfast"] .meal-add', title: 'Meals · add food', text: 'Tap + on a meal. Talk with Gemini by typing, attaching a photo, or sending both. You can also scan a barcode or nutrition label. Foods you had before come back with one tap.' },
   { page: 'diet', before: showOverview, target: '#page-diet .meals-water', title: 'Meals · water', text: 'Tap +250, +500 or +750 ml as you drink, or enter any amount.' },
   { page: 'diet', before: dietTab('Checklist'), target: '#page-diet .section-tabs', title: 'Meals · checklist', text: 'Daily things like creatine or vitamins. Tick them off, they reset every day.' },
   // Friends
@@ -56,15 +54,17 @@ const ALL_STEPS = [
 ];
 let STEPS = ALL_STEPS;
 
-const showCustomize = (tab) => () => emit('gym:show-customize', tab);
-
 const WHATS_NEW = [
-  { page: 'today', target: null, title: 'What’s new in 5.3', text: 'Friends got a new home screen and Settings is sorted into groups. A quick look, skip any time.' },
-  { page: 'crew', before: clickTab('#crew-tab-ranking'), target: ['#page-crew [data-key="crew-today"]', '#page-crew [data-key="leaderboard-controls"]'], title: 'Friends at a glance', text: 'Above the leaderboard: who is training right now, friend requests and your next gym date. Next to the title you see your own place.' },
-  { page: 'crew', target: '#crew-tab-announcements', title: 'Announcements', text: 'News and updates moved to the megaphone at the top. A dot shows when something new is posted.' },
-  { page: 'crew', before: clickTab('#crew-tab-friends'), target: ['#page-crew [data-key="friends-list"]', '#crew-tab-friends'], title: 'Friends by rank', text: 'Your friends are sorted by strength rank. A green dot means they trained today. Tap a friend and choose Invite to gym date.' },
-  { page: 'crew', target: '#page-crew .top h1', title: 'Pull to refresh', text: 'Pull down at the top of Friends to load the latest leaderboard, friends and gym dates.' },
-  { page: 'settings', target: ['#page-settings [data-key="training"]', '#page-settings h1'], title: 'Settings in groups', text: 'Account, Customization, Training, Privacy and notifications, Backup and About, each in its own place.' },
+  { page: 'plan', before: clickTab('#plan-tab-workouts'), target: '#page-plan .plan-section-tabs', title: 'What’s new in ' + APP_VERSION, text: 'Plan now has My workouts, Schedule and Training. Shared workouts sits below your own routines.' },
+  { page: 'plan', before: clickTab('#plan-tab-schedule'), target: '#page-plan .plan-week', title: 'Build your schedule', text: 'Choose Repeating, By week or Rotation. To change or swap a day, tap Change next to it.' },
+  { page: 'plan', before: clickTab('#plan-tab-training'), target: '#plan-pane-training', title: 'Set your training defaults', text: 'Turn on automatic warm-ups or weight increase suggestions once for your account. Deload week reduces working sets.' },
+  { page: 'plan', before: clickTab('#plan-tab-training'), target: '[data-key="weight-picker"]', title: 'Pick weight without typing', text: 'Turn on Tap to pick weight. In a workout, tap the kg field, scroll to the weight and apply it.' },
+  pairedDemo,
+  { page: 'stats', target: '.nav-btn[data-page="stats"]', title: 'See your strength progress', text: 'Ranks follow the full rotation or scheduled split. Your past workouts stay in your history.' },
+  { page: 'diet', before: showOverview, target: '#page-diet [data-meal="Breakfast"] .meal-add',
+    title: 'Talk with Gemini', text: 'Talk with Gemini is the first action in Add food. Send a message, a photo, or both. Review the portions before you log the meal.' },
+  { page: 'diet', before: showOverview, target: '#page-diet [data-meal="Breakfast"] .meal-add',
+    title: 'Find favorite foods', text: 'Tick Save as favorite when you log a food. Open Favorite foods in Add food to use it again, adjust its portion, or remove it from favorites.' },
 ];
 
 const flag = (key, memory) => ({
@@ -87,26 +87,34 @@ const findTarget = (selector) => (Array.isArray(selector) ? selector : [selector
 /** Opens the guided tour (from Settings, or once for a new person). Pass a tour
  *  ({ steps, onClose }) to show other steps in the same spotlight style. */
 export async function openTutorial(tour = null) {
-  if (running) return;
+  if (running || document.documentElement.hasAttribute('data-account-required')) return;
   if (!tour) markSeen();
-  STEPS = tour ? tour.steps : ALL_STEPS.filter(step => !step.account || signedOut());
+  STEPS = tour ? tour.steps : ALL_STEPS;
   const root = el('div', 'coach'), hole = el('div', 'coach-hole'), card = el('section', 'coach-card');
   card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-labelledby', 'coachTitle');
   const count = el('small', 'coach-count'), title = el('h3', 'coach-title'), text = el('p', 'coach-text');
   title.id = 'coachTitle';
   const actions = el('div', 'coach-actions'), skip = el('button', 'btn btn-ghost btn-sm', 'Skip tour'), back = el('button', 'btn btn-soft btn-sm', 'Back'), next = el('button', 'btn btn-primary btn-sm', 'Next');
-  // Some steps let you try the feature right there ("Try the stars").
+  // The practice set uses the same primary action slot as the update tour.
   const tryIt = el('button', 'btn btn-secondary btn-block coach-try');
   [skip, back, next, tryIt].forEach(button => { button.type = 'button'; });
   tryIt.hidden = true;
+  const example = el('div', 'coach-example');
+  const exampleName = el('b', '', 'Recline Curl');
+  const exampleSet = el('div', 'coach-example-set');
+  const rightSide = el('span', '', 'R1 · Ready');
+  const exampleStatus = el('small', 'muted', '0 of 1 sets complete');
+  exampleStatus.setAttribute('role', 'status');
+  exampleSet.append(el('span', 'coach-example-number', '1'), el('span', '', 'L1 · 12 kg × 10 ✓'), rightSide);
+  example.append(exampleName, exampleSet, exampleStatus);
   const dots = el('div', 'coach-dots');
   STEPS.forEach(() => dots.append(el('i', '')));
   actions.append(skip, back, next);
-  card.append(count, title, text, tryIt, dots, actions);
+  card.append(count, title, text, example, tryIt, dots, actions);
   root.append(hole, card);
   document.body.append(root);
   const returnFocus = document.activeElement;
-  let at = 0, target = null;
+  let at = 0, target = null, demoComplete = false;
 
   const place = () => {
     const box = target?.getBoundingClientRect();
@@ -163,17 +171,21 @@ export async function openTutorial(tour = null) {
     title.textContent = step.title; text.textContent = step.text;
     back.hidden = at === 0;
     next.textContent = at === STEPS.length - 1 ? (tour ? 'Done' : 'Let’s go') : at === 0 ? 'Show me' : 'Next';
-    tryIt.hidden = !step.action;
-    if (step.action) { const done = step.action.on(); tryIt.textContent = done ? step.action.done : step.action.label; tryIt.disabled = done; }
+    example.hidden = !step.demo;
+    tryIt.hidden = !step.demo;
+    tryIt.textContent = demoComplete ? 'Set complete' : 'Match R1 to L1';
+    tryIt.disabled = demoComplete;
+    next.disabled = !!step.demo && !demoComplete;
     root.classList.toggle('coach-light', !!step.light);
     [...dots.children].forEach((dot, i) => dot.classList.toggle('on', i === at));
     place();
     root.classList.add('ready');
     requestAnimationFrame(() => { if (ticket === showing) root.classList.remove('moving', 'switching'); });
-    next.focus({ preventScroll: true });
+    (next.disabled ? tryIt : next).focus({ preventScroll: true });
   };
 
   const close = () => {
+    showing++;
     window.removeEventListener('resize', place); window.visualViewport?.removeEventListener('resize', place);
     document.removeEventListener('keydown', keys, true);
     root.classList.add('closing');
@@ -185,7 +197,7 @@ export async function openTutorial(tour = null) {
   };
   const keys = (event) => {
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); }
-    else if (event.key === 'ArrowRight') { event.preventDefault(); if (at < STEPS.length - 1) show(at + 1); }
+    else if (event.key === 'ArrowRight') { event.preventDefault(); if (!next.disabled && at < STEPS.length - 1) show(at + 1); }
     else if (event.key === 'ArrowLeft') { event.preventDefault(); if (at > 0) show(at - 1); }
     else if (event.key === 'Tab') { // keep focus inside the tour card
       const items = [tryIt, skip, back, next].filter(button => !button.hidden && !button.disabled);
@@ -198,13 +210,15 @@ export async function openTutorial(tour = null) {
   back.addEventListener('click', () => show(at - 1));
   skip.addEventListener('click', close);
   tryIt.addEventListener('click', () => {
-    const step = STEPS[at];
-    if (!step.action || tryIt.disabled) return;
-    step.action.run();
-    tryIt.textContent = step.action.done; tryIt.disabled = true;
+    if (!STEPS[at].demo || demoComplete) return;
+    demoComplete = true;
+    rightSide.textContent = 'R1 · 12 kg × 10 ✓';
+    exampleStatus.textContent = '1 of 1 sets complete';
+    tryIt.textContent = 'Set complete';
+    tryIt.disabled = true;
+    next.disabled = false;
     next.focus({ preventScroll: true });
-    // The page underneath changed (new switches): follow the spotlighted card.
-    setTimeout(() => { target = step.target ? findTarget(step.target) : null; place(); }, 80);
+    place();
   });
   // Tapping the spotlighted spot or the dim area moves on, like a coach would.
   root.addEventListener('click', (event) => { if (event.target === root || event.target === hole) next.click(); });
@@ -215,10 +229,12 @@ export async function openTutorial(tour = null) {
   await show(0);
 }
 
-/** The tour of this update (stars first). Shown once per device; replay with Settings → Patch notes. */
+export function dismissTutorial() { running?.close(); }
+
+/** Shown once per device; replay with Settings → Patch notes. */
 export function openWhatsNew() {
   whatsNewSeen.set();
-  return openTutorial({ steps: WHATS_NEW, onClose: showCustomize(null) });
+  return openTutorial({ steps: WHATS_NEW });
 }
 
 /** Shows the tour once for someone opening the app for the first time, or
@@ -226,7 +242,7 @@ export function openWhatsNew() {
 export function maybeShowTutorial() {
   // Automated browser tests start every run as a "new person"; they skip the tour.
   if (navigator.webdriver) return;
-  const quiet = () => document.body.dataset.page !== 'settings' && !running && !document.querySelector('#sheetRoot .sheet-backdrop, #session:not([hidden])');
+  const quiet = () => !document.documentElement.hasAttribute('data-account-required') && document.body.dataset.page !== 'settings' && !running && !document.querySelector('#sheetRoot .sheet-backdrop, #session:not([hidden])');
   if (!seen()) {
     // Anyone with workouts, history or a signed-in account already knows the app.
     let signedIn = false;
@@ -239,5 +255,7 @@ export function maybeShowTutorial() {
       return;
     }
   }
-  if (!whatsNewSeen.get()) setTimeout(() => { if (!whatsNewSeen.get() && quiet()) void openWhatsNew(); }, 700);
+  if (!isPreviewSite() && isBundledVersion(APP_VERSION) && !whatsNewSeen.get()) {
+    setTimeout(() => { if (!whatsNewSeen.get() && quiet()) void openWhatsNew(); }, 700);
+  }
 }

@@ -307,7 +307,7 @@ textarea.input { resize: vertical; min-height: 64px; }
 .leaderboard-row.me .avatar { width: 32px; height: 32px; font-size: 13px; outline: 1px solid var(--accent); outline-offset: 2px; }
 .profile-banner { display: block; flex: none; overflow: hidden; background-color: var(--accent-soft); }
 .profile-banner img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.account-banner-preview { height: 96px; margin: -18px -18px 18px; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+.account-banner-preview { height: 96px; margin: -14px -14px 14px; border-radius: var(--r-lg) var(--r-lg) 0 0; }
 .profile-banner-controls { margin: 14px 0; padding-top: 14px; border-top: 1px solid var(--line); }
 .profile-banner-controls h3 { margin: 0 0 10px; font-size: 13px; }
 .banner-color-label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
@@ -564,14 +564,27 @@ button.up-row { border-radius: var(--r-md); }
 .cal-month-head { display: flex; justify-content: space-between; align-items: baseline; margin: 0 2px 8px; }
 .cal-month-head h2 { font-size: 16px; font-weight: 800; }
 .cal-month-head small { color: var(--muted); font-size: 12px; }
-.cal-dow, .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.cal-dow, .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.cal-grid { grid-auto-rows: minmax(44px, 1fr); align-content: start; }
+.cal-grid:has(.ranked) { grid-auto-rows: minmax(54px, 1fr); padding-top: 9px; row-gap: 10px; }
+.friend-month-grid:has(.ranked) { grid-auto-rows: minmax(48px, 1fr); }
 .cal-dow { text-align: center; font-size: 11px; font-weight: 700; color: var(--dim); margin-bottom: 6px; }
-.cal-cell { position: relative; aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface); color: var(--text); padding: 0; min-width: 0; }
+.cal-cell { position: relative; display: grid; align-items: center; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface); color: var(--text); padding: 5px 1px; min-width: 0; }
+.cal-day-content { display: grid; justify-items: center; gap: 1px; min-width: 0; }
+.cal-cell.ranked { padding-block: 9px 3px; align-items: start; }
+.cal-day-rank { display: grid; justify-items: center; width: 100%; min-width: 0; }
+.cal-day-rank .rank-emblem.cal { position: absolute; top: 0; left: 50%; width: 16px; height: 18px; margin: 0; transform: translate(-50%, -50%); }
+.cal-rank { font-size: 8px; font-weight: 750; line-height: 1.1; letter-spacing: -.02em; text-transform: uppercase; color: color-mix(in srgb, var(--rank-color) 76%, var(--text)); }
+[data-theme=light] .cal-rank { color: color-mix(in srgb, var(--rank-color) 35%, var(--text)); }
+@media (max-width: 350px) {
+  :is(.cal-dow,.cal-grid) { column-gap: 4px; }
+  .cal-rank { font-size: 7.25px; }
+}
 .cal-cell.empty { background: none; border-color: transparent; }
-.cal-num { font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
-.cal-workout-badge { font-size: 10px; font-weight: 750; line-height: 1; max-width: 100%; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cal-cell.logged :is(.cal-num, .cal-tag) { line-height: 1.05; }
-.cal-tag { font-size: 10px; font-weight: 600; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
+.cal-num { font-weight: 750; font-size: 14px; line-height: 1; font-variant-numeric: tabular-nums; }
+.cal-day-content :is(.cal-rank,.cal-workout-badge,.cal-tag,.cal-time) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-workout-badge { font-size: 10px; font-weight: 750; line-height: 1.1; }
+.cal-tag { font-size: 10px; font-weight: 600; line-height: 1.1; color: var(--muted); }
 .cal-cell.rest { background: transparent; color: var(--dim); }
 .cal-cell.logged { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .cal-cell.logged .cal-tag { color: var(--accent-ink); }
@@ -728,8 +741,6 @@ button.up-row { border-radius: var(--r-md); }
   background: var(--surface);
 }
 .session-top-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: clamp(10px, 2.8vw, 16px); }
-.keyboard-open .session-workspace { --session-header-inset: 6px; }
-.keyboard-open .session-top { padding-block: 8px; gap: 6px; }
 .session-heading .eyebrow { margin: 0 0 2px; text-transform: none; letter-spacing: 0; color: var(--muted); font-size: 12px; }
 .session-heading h2 {
   overflow-wrap: anywhere;
@@ -785,6 +796,24 @@ button.up-row { border-radius: var(--r-md); }
 .sets td { padding: 0 3px; text-align: center; }
 .set-label { font-weight: 800; color: var(--dim); font-variant-numeric: tabular-nums; }
 .set-row.done .set-label { color: var(--accent-text); }
+.sets :is(.first-side, .second-side) td:first-child { position: relative; }
+.sets :is(.first-side, .second-side) .set-label {
+  display: inline-block;
+  margin-inline-start: 12px;
+  font-size: 10px;
+}
+.set-round-number {
+  position: absolute;
+  inset-inline-start: 2px;
+  top: calc(100% + 3px);
+  transform: translateY(-50%);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  pointer-events: none;
+}
 .sets input[type=number] { width: 100%; min-height: 50px; padding: 0 4px; border-radius: 12px; border: 1px solid transparent; background: transparent; text-align: center; font: 800 18px var(--display); font-variant-numeric: tabular-nums; color: var(--text); appearance: textfield; -moz-appearance: textfield; }
 .sets input::-webkit-inner-spin-button, .sets input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .sets input::placeholder { font: 400 13px var(--font); color: var(--muted); }
@@ -978,8 +1007,29 @@ body:has(.sheet-backdrop:not(.closing)) #app .rank-in-view::after { animation-pl
 }
 
 /* ---------- loading ---------- */
-#loadingScreen { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--page-bg,var(--bg)); transition: opacity .35s ease; }
+#loadingScreen { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--page-bg,var(--bg)); isolation: isolate; overflow: hidden; transition: opacity .35s ease; }
 #loadingScreen.gone { opacity: 0; pointer-events: none; }
+#accountGate { display: none; }
+html[data-account-required] body > :is(#app, #bottomNav, #activeBar, #session:not([data-exercise-test]), #restBar, .coach) { display: none !important; }
+html[data-account-required] #accountGate { display: grid; }
+.account-gate { min-height: 100dvh; place-items: center; padding: calc(var(--safe-t) + 32px) 20px calc(var(--safe-b) + 30px); }
+.account-gate-content { width: min(100%, 410px); display: grid; gap: 22px; }
+.account-gate-intro { display: grid; gap: 9px; }
+.account-gate-brand { font-size: 13px; font-weight: 750; color: var(--accent-text, var(--text)); }
+.account-gate-intro h1 { font-size: clamp(29px, 8vw, 37px); letter-spacing: -.038em; }
+.account-gate-intro p:not(.account-gate-brand), .account-gate-status, .account-entry-sharing { color: var(--muted); font-size: 14px; }
+.account-entry { padding: clamp(12px, 4vw, 20px); border: 1px solid var(--line); border-radius: 22px; }
+.account-entry .segmented { margin-bottom: 15px; }
+.account-entry #authPanel { display: grid; gap: 12px; }
+.account-entry .field { margin: 0; }
+.account-entry .input { min-height: 46px; border: 1px solid var(--line) !important; }
+.account-entry .input:focus { border-color: var(--accent) !important; }
+.account-entry .form-error:empty { display: none; }
+.account-entry .btn-primary { min-height: 48px; background-color: var(--selected-bg, var(--accent)) !important; color: var(--selected-ink, var(--accent-ink)); }
+.account-entry-links { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 14px; }
+.account-entry-links .link-btn { min-height: 40px; }
+.account-entry-sharing, .account-entry-note { font-size: 13px; }
+.account-entry-note { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
 #loadingScreen img { width: 140px; height: 140px; }
 :is(.loading-label, .loading-status) {
   max-width: calc(100% - 32px);
@@ -992,7 +1042,6 @@ body:has(.sheet-backdrop:not(.closing)) #app .rank-in-view::after { animation-pl
   text-transform: uppercase;
 }
 .loading-label { margin-top: 20px; font-size: clamp(18px, 5.5vw, 25px); color: var(--text); }
-.loading-status { margin-top: 8px; font-size: clamp(10px, 3vw, 12px); color: var(--muted); }
 .loading-status { margin-top: 8px; font-size: clamp(10px, 3vw, 12px); color: var(--muted); }
 .noscript { padding: 40px; text-align: center; }
 .card-head > div { min-width: 0; }
@@ -1085,7 +1134,6 @@ body:has(.sheet-backdrop:not(.closing)) #app .rank-in-view::after { animation-pl
 .theme-palette { display: flex; gap: 3px; margin-bottom: 3px; }
 .theme-palette i { display: block; width: 13px; height: 13px; border-radius: 50%; border: 1px solid var(--line); }
 .theme-tile b { display: block; font-size: 12px; line-height: 1; }
-.library-recent > .pick + .pick { margin-top: 4px; }
 .quick-exercise-add { margin-top: 10px; }
 .log-warmups { margin-top: 4px; }
 .onboarding [data-quick-start] { margin-top: 12px; }
@@ -1238,6 +1286,12 @@ html[data-theme="light"] .strength-hero .rank-help { color: color-mix(in srgb, v
 .calculator-result h3 { font-size: 28px; margin: 10px 0 4px; }
 .calculator-result .rank-progress { margin: 18px auto; max-width: 230px; }
 .calculator-result p, .calculator-result > small { font-size: 11px; color: var(--muted); }
+.calculator-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 14px 0 0; }
+.calculator-metrics > div { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
+.calculator-metrics dt { color: var(--muted); font-size: 11px; }
+.calculator-metrics dd { margin: 3px 0 0; font-weight: 700; overflow-wrap: anywhere; }
+.calculator-endurance { padding-top: 16px; }
+.calculator-endurance h3 { margin-top: 3px; }
 .stats-periods { display: flex; gap: 3px; }
 .stats-periods button, .analytics-metric-tabs button { background: var(--control-bg, var(--surface)); color: var(--button-text, var(--text)); border: 1px solid var(--line); padding: 7px 10px; border-radius: 8px; font-size: 11px; min-height: 34px; }
 .stats-periods [aria-pressed="true"], .analytics-metric-tabs [aria-pressed="true"] { background: var(--selected-bg, var(--accent)); color: var(--selected-ink, var(--accent-ink)); border-color: var(--selected-bg, var(--accent)); }
@@ -1538,9 +1592,6 @@ body.account-settings-open:has(#activeBar:not([hidden])) #app { padding-bottom: 
 body.account-settings-open #activeBar { bottom: calc(12px + var(--nav-safe-b)); }
 
 /* Catalogue details share the user's surface, text and border tokens. */
-.catalog-pick { display: flex; align-items: center; border-top: 1px solid var(--line); }
-.catalog-pick .pick { flex: 1; min-width: 0; border: 0; }
-.catalog-pick .row-main { min-width: 0; overflow-wrap: anywhere; }
 .exercise-instructions { padding-left: 24px; }
 .exercise-instructions li { margin-bottom: 12px; }
 .exercise-media { display: flex; flex-wrap: wrap; gap: 12px; }
@@ -1750,9 +1801,9 @@ body.account-settings-open #activeBar { bottom: calc(12px + var(--nav-safe-b)); 
 .announcement-empty > .icon { width: 36px; height: 36px; padding: 8px; box-sizing: content-box; border-radius: 16px; background: var(--field-bg, var(--surface-2)); color: var(--text); }
 .announcement-empty p { margin: 0; font-size: 14px; }
 .announcement-post { min-width: 0; max-width: 100%; border: 0; border-radius: 20px; padding: 18px; background: var(--surface); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-.announcement-post header { gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+.announcement-post header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; margin-bottom: 16px; }
 .announcement-post header > div { gap: 10px; }
-.announcement-post .announcement-actions { margin-left: auto; gap: 4px; }
+.announcement-post .announcement-actions { display: flex; gap: 4px; }
 .page .announcement-post > h2 { font-size: 17px; line-height: 1.3; letter-spacing: -.02em; font-weight: 650; overflow-wrap: anywhere; }
 .announcement-post .role-badge { border: 0; background: var(--field-bg, var(--surface-2)); color: var(--muted); }
 .announcement-body { margin: 8px 0 0; font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -1767,37 +1818,47 @@ body.account-settings-open #activeBar { bottom: calc(12px + var(--nav-safe-b)); 
 .announcement-editor .input { border-radius: 14px; }
 
 /* Library controls stay visible without a long row of muscle chips. */
-.add-ex { border: 0; border-radius: 20px; padding: 16px; }
-.library-head { margin-bottom: 10px; }
-.library-head h2 { margin: 0; font-size: 17px; font-weight: 700; }
-.add-ex > .field { margin-bottom: 12px; }
-.add-ex #exSearch { min-height: 48px; border-radius: 14px; font-size: 14px; }
-.library-filters { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin-bottom: 10px; }
-.library-filters .field > span { position: absolute; clip-path: inset(50%); }
-.library-filters .field { min-width: 0; margin: 0; }
-.library-filters .choice-trigger { height: 46px; min-height: 46px; border-radius: 12px; font-size: 13px; }
-.library-results-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; padding: 8px 2px 10px; background: var(--surface); }
-.library-results-head .picks-count { margin: 0; font-size: 11px; line-height: 1.5; }
-.library-results-head .link-btn { padding: 2px 0; min-height: 32px; font-size: 11px; }
-.add-ex .picks { margin: 0; padding: 0 2px 4px; max-height: min(48dvh,420px); scroll-padding-top: 50px; }
-.add-ex .catalog-pick { margin-bottom: 6px; border: 0; }
-.add-ex .pick { min-height: 52px; padding: 8px 12px; gap: 10px; border: 0; border-radius: 14px; background: var(--control-bg,var(--surface-2)); color: var(--button-text,var(--control-ink,var(--text))); }
-.add-ex .pick .row-main b { font-size: 14px; font-weight: 600; }
-.add-ex .pick .row-main small { font-size: 11px; line-height: 1.4; margin-top: 5px; color: inherit; opacity: .75; }
-.add-ex .pick-tag { min-width: 40px; justify-content: flex-end; font-size: 11px; font-weight: 600; color: inherit; }
-
+.exercise-library { padding: clamp(10px, 3.4vw, 18px); }
+.exercise-library-head h2 { margin: 0 0 12px; font-size: 19px; letter-spacing: -.025em; }
+.exercise-library-controls { display: grid; gap: 8px; margin-bottom: 12px; }
+.exercise-library-search { position: relative; }
+.exercise-library-search > svg { position: absolute; inset: 50% auto auto 13px; transform: translateY(-50%); width: 18px; height: 18px; color: var(--muted); pointer-events: none; fill: none; stroke: currentColor; stroke-width: 2; }
+.exercise-library-search .input { min-height: 48px; padding-inline: 40px 42px; border: 1px solid color-mix(in srgb, var(--text) 20%, transparent); border-radius: 12px; font-size: 15px; }
+.exercise-library-search .input:placeholder-shown { padding-inline-end: 10px; }
+.exercise-library-search .input::-webkit-search-cancel-button { display: none; }
+.exercise-library-search .input:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.exercise-library-clear { position: absolute; inset: 50% 4px auto auto; transform: translateY(-50%); width: 40px; height: 40px; min-height: 40px; padding: 8px; }
+.exercise-library-clear[hidden] { display: none; }
+.exercise-library-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.exercise-library-filters .field { min-width: 0; margin: 0; }
+.exercise-library-filters .field > span { position: absolute; clip-path: inset(50%); }
+.exercise-library-filters .choice-trigger { min-height: 42px; padding-inline: 8px; gap: 4px; font-size: 13px; }
+.exercise-library-filters .choice-chevron { flex: 0 0 16px; }
+.exercise-library-filters .choice-trigger > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.exercise-library-results-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; padding-inline: 3px; font-size: 12px; color: var(--muted); }
+.exercise-library-results-head:has(span:empty):not(:has(button)) { display: none; }
+.exercise-library-results-head .link-btn { font-size: 12px; }
+.exercise-library-list { display: grid; gap: 4px; min-width: 0; }
+.exercise-library-section { margin: 14px 2px 6px; font-size: 13px; font-weight: 750; color: var(--text); }
+.exercise-library-recent { padding: 0 5px 4px; border-bottom: 1px solid color-mix(in srgb, var(--text) 12%, transparent); }
+.exercise-library-recent summary { padding: 10px 0; font-size: 13px; font-weight: 700; cursor: pointer; }
+.exercise-library-popular { display: grid; gap: 4px; }
+.exercise-library-result { min-width: 0; border-radius: 12px; }
+.exercise-library-result.best-match { box-shadow: inset 2px 0 var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.exercise-library-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 54px; padding: 8px 10px 8px 12px; text-align: left; border: 1px solid color-mix(in srgb, var(--text) 10%, transparent); border-radius: 12px; background: transparent; color: var(--text); }
+.exercise-library-name { min-width: 0; display: grid; gap: 2px; }
+.exercise-library-name b { font-size: 14px; font-weight: 720; line-height: 1.18; overflow-wrap: anywhere; }
+.exercise-library-name small { color: var(--muted); font-size: 11px; line-height: 1.25; overflow-wrap: anywhere; }
+.exercise-library-action { display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 54px; min-height: 28px; padding: 0 8px; border-radius: 999px; background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); font-size: 11px; font-weight: 680; }
+.exercise-library-action .icon { width: 14px; height: 14px; }
+.exercise-library-row.added .exercise-library-action { color: var(--muted); background: transparent; }
+.exercise-library-versions { margin-left: 10px; min-height: 30px; padding: 0 0 6px; font-size: 11px; text-align: left; }
+.exercise-library-empty { padding: 18px 4px; font-size: 14px; }
+.exercise-library-empty p { font-size: 12px; margin: 4px 0 0; }
+@media (hover: hover) { .exercise-library-row:not(.added):hover { background: color-mix(in srgb, var(--text) 7%, transparent); } }
+html:root[data-keep-outlines] .exercise-library-row:not(:focus-visible) { outline: 0; }
 .library-more { width: 100%; min-height: 44px; margin-top: 4px; }
-.quick-exercise-sheet [data-quick-results] { display: grid; gap: 4px; }
-.quick-exercise-sheet [data-quick-pick] { min-height: 48px; padding: 7px 12px; border: 0; border-radius: 12px; background: var(--control-bg,var(--surface-2)); }
-.quick-exercise-sheet .picks-count { margin: 8px 2px 4px; }
-.library-empty { display: grid; justify-items: center; gap: 10px; padding: 32px 12px; text-align: center; color: var(--muted); }
-.library-empty .icon { width: 28px; height: 28px; }
-.library-empty b { font-size: 14px; color: var(--text); }
-.library-empty p { margin: 0; font-size: 12px; line-height: 1.5; }
-@media (hover:hover) { .add-ex .pick:hover { background: var(--field-bg,var(--surface-2)); } }
-.library-search { position: relative; }
-.library-search > .icon { position: absolute; left: 14px; bottom: 15px; width: 18px; height: 18px; color: var(--muted); pointer-events: none; }
-.library-search #exSearch { padding-left: 42px; }
+
 
 /* A common glass finish. Blur is reserved for layers with moving content beneath them. */
 @media not (prefers-reduced-transparency: reduce) {
@@ -1807,12 +1868,6 @@ body.account-settings-open #activeBar { bottom: calc(12px + var(--nav-safe-b)); 
       155deg, color-mix(in srgb, var(--text) 12%, transparent), transparent 64%
     );
     --glass-edge: 0 0 0 transparent;
-    --glass-ambient: radial-gradient(
-      ellipse at 18% 0, color-mix(in srgb, var(--accent) 13%, transparent), transparent 76%
-    );
-  }
-  :root[data-glass-surfaces] :is(body, .session) {
-    background-image: var(--glass-ambient);
   }
   :root[data-glass-surfaces] :is(
     .card, .session-footer, .rest-bar, .toast,
@@ -1850,7 +1905,7 @@ body.account-settings-open #activeBar { bottom: calc(12px + var(--nav-safe-b)); 
     background-color: color-mix(in srgb, var(--control-bg, var(--surface)) 46%, transparent);
     background-image: var(--glass-sheen);
   }
-  :root[data-glass-surfaces] :is(.btn, .icon-btn, .choice-option, .chip, .theme-tile, .add-ex .pick) {
+  :root[data-glass-surfaces] :is(.btn, .icon-btn, .choice-option, .chip, .theme-tile) {
     background-image: var(--glass-sheen);
   }
   :root[data-glass-surfaces] :is(.input, .stepper) {
@@ -1912,11 +1967,7 @@ html body, html[data-glass-surfaces] body, .tab-slide-tile, .page.swipe-preview 
   background: transparent;
   box-shadow: none;
 }
-html:root[data-wallpaper] .session { background-image: var(--wallpaper); }
-html:root:not([data-wallpaper]) .session {
-  background-image: var(--glass-ambient, none),
-    linear-gradient(to bottom, var(--surface), var(--page-bg, var(--bg)));
-}
+.session { background-image: var(--wallpaper, none); }
 .wallpaper-palette { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .customize-trigger { margin-block: 12px; }
 :root[data-surface-alpha] :is(.card, .section-tabs, .segmented, .progress-post, .ex-edit, .ex-card, .toast, .muscle-rank-body, .leaderboard-row) {
@@ -1936,7 +1987,9 @@ html:root:not([data-wallpaper]) .session {
   }
 }
 
-html[data-wallpaper], html[data-wallpaper] #loadingScreen { background-size: 100vw 100vh; background-size: 100vw 100lvh; background-repeat: no-repeat; background-position: left top; }
+html[data-wallpaper], html[data-wallpaper] :is(#loadingScreen,.session), html[data-ios-web][data-wallpaper]::before {
+  background-size: 100vw 100vh; background-size: 100vw 100lvh; background-repeat: no-repeat; background-position: left top;
+}
 .theme-family h4 { margin: 14px 0 7px; color: var(--muted); font-size: 13px; }
 .settings-destinations { display: grid; gap: 6px; margin-block: 16px; }
 .settings-destinations button { justify-content: space-between; padding: 14px; border-radius: var(--r-md); }
@@ -1954,7 +2007,7 @@ html[data-wallpaper], html[data-wallpaper] #loadingScreen { background-size: 100
   background-image: none !important;
   box-shadow: none !important;
 }
-:root[data-no-backgrounds] :is(.btn,.streak,.icon-btn,.cal-cell:not(.logged),.choice-option,.theme-tile) { color: var(--text); }
+:root[data-no-backgrounds] :is(.btn,.streak,.icon-btn,.cal-cell:not(.logged),.choice-option:not([aria-selected=true]),.theme-tile) { color: var(--text); }
 :root[data-no-backgrounds] :is(.top-actions .streak, .top-actions [data-open-settings], .preview-streak) {
   background: transparent;
   -webkit-backdrop-filter: none;
@@ -2036,13 +2089,6 @@ html[data-clear-fill] .preview-card { background: transparent; }
 }
 
 @media not (prefers-reduced-transparency: reduce) {
-  :root[data-glass-surfaces] #session {
-    --workout-light: radial-gradient(ellipse at 22% 0%,
-      color-mix(in srgb, var(--accent) 27%, transparent), transparent 75%);
-    --workout-tint: linear-gradient(145deg, color-mix(in srgb, var(--surface) 55%, transparent), transparent);
-    background-image: var(--workout-light), var(--workout-tint),
-      var(--wallpaper, linear-gradient(var(--surface), var(--page-bg, var(--bg))));
-  }
   html:root[data-glass-surfaces] :is(#session .session-top,#session .session-footer:has(#sessionCancel[hidden]),#session #restBar,#toast) {
     background: color-mix(in srgb, var(--text) calc(var(--surface-alpha, 77%) * .09), transparent) !important;
     -webkit-backdrop-filter: blur(12px);
@@ -2223,13 +2269,12 @@ html:root .confirmation-sheet .sheet-actions .btn-primary { background: var(--se
 .profile-calendar { min-width: 0; margin-block: 16px; }
 .friend-month-nav { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 4px; }
 .friend-month-nav h3 { margin: 0; }
-.friend-month-grid .cal-tag { overflow: hidden; text-overflow: ellipsis; max-width: 100%; white-space: nowrap; }
 
 .shared-workout-preview .ex-card { margin-bottom: 10px; }
 
 .friend-month-rail { display: flex; overflow-x: auto; overscroll-behavior-inline: contain; scroll-snap-type: inline mandatory; scrollbar-width: none; }
 .friend-month-rail::-webkit-scrollbar { display: none; }
-.friend-month { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; padding: 5px 3px; }
+.friend-month { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; padding-block: 5px; }
 .friend-month h4 { margin: 0 0 6px; text-align: center; }
 
 #toast, .toast-ghost { touch-action: none; }
@@ -2323,6 +2368,13 @@ html:root .confirmation-sheet .sheet-actions .btn-primary { background: var(--se
 .plan-exercise-top { margin-bottom: 10px; }
 .plan-exercise-top .plan-routine-return { display: block; min-height: 32px; padding: 3px 8px 3px 0; font-size: 13px; }
 .plan-exercise-top h1 { font-size: clamp(22px, 5vw, 27px); }
+.plan-exercise-top h1 > span { display: inline-block; }
+.plan-exercise-top h1[data-fade-start] { --title-fade-start: 22px; }
+.plan-exercise-top h1[data-fade-end] { --title-fade-end: 22px; }
+.plan-exercise-top h1:is([data-fade-start],[data-fade-end]) {
+  mask-image: linear-gradient(to right, transparent, #000 var(--title-fade-start, 0px),
+    #000 calc(100% - var(--title-fade-end, 0px)), transparent);
+}
 .plan-exercise-detail { padding: 10px 14px 12px; }
 .plan-exercise-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 #page-plan :is(.plan-favorite, .plan-remove-exercise) { background: transparent; box-shadow: none; border: 0; }
@@ -2404,13 +2456,6 @@ html:root .confirmation-sheet .sheet-actions .btn-primary { background: var(--se
 #page-plan .plan-routines-heading [data-new] { min-height:50px; width:100%; }
 :root:not([data-no-backgrounds]) #page-plan :is(.routine-list .routine,.plan-rest,.plan-week) { background:var(--surface); }
 #page-plan .routine-list .routine { min-height:58px; }
-.add-ex .library-head { margin:0 0 10px; }
-.add-ex .library-recent h3,.library-all { font-size:12px; color:var(--muted); margin:10px 0 6px; }
-.library-shortcuts { display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; }
-.library-shortcuts .pick { flex:0 0 auto; max-width:80%; }
-.library-shortcuts .pick-tag { min-width:0; }
-.add-ex .catalog-pick { margin-bottom:3px; }
-.add-ex .catalog-pick .pick-tag { padding:5px 8px; border-radius:var(--r-md); color:var(--accent-text); }
 #diet-panel .diet-energy { grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); gap:4px 14px; }
 #diet-panel .diet-energy .card-head { grid-column:1/-1; margin:0; }
 #diet-panel .energy-total { text-align:center; }
@@ -2453,12 +2498,11 @@ html:root .confirmation-sheet .sheet-actions .btn-primary { background: var(--se
 :root:is([data-no-backgrounds],[data-clear-fill]) :is(.strength-lift-list,.rank-exercise,.lift-rank-heading,.muscle-rank-card summary,#page-plan .routine) {
   background:transparent !important; box-shadow:none !important; border-color:transparent;
 }
-:root[data-no-backgrounds]:not([data-glass-surfaces]) .sheet { background:var(--bg); backdrop-filter:none; }
 .sheet[data-busy] .sheet-close { display:none; }
 
 .sheet-head .sheet-close:last-child { margin-inline-start:auto; }
 .ex-title,.plan-exercise-top .grow,.rank-exercise > span:nth-child(2) { min-width:0; }
-.ex-title h3,.plan-exercise-top h1,.plan-exercise-open .row-main b,.catalog-pick .row-main b,.strength-detail .sheet-head h2,.rank-exercise > span:nth-child(2) > b {
+.ex-title h3,.plan-exercise-top h1,.plan-exercise-open .row-main b,.strength-detail .sheet-head h2,.rank-exercise > span:nth-child(2) > b {
   display:block; white-space:nowrap; overflow-x:auto; overflow-y:hidden; text-overflow:clip; scrollbar-width:thin; scrollbar-color:var(--scroll-thumb) transparent;
 }
 .strength-detail .sheet-head > div { flex:1; }
@@ -2468,7 +2512,6 @@ html:root .confirmation-sheet .sheet-actions .btn-primary { background: var(--se
 .ranking .leaderboard-row .row-main { gap:1px; }
 .ranking .leaderboard-row .avatar { width:32px; height:32px; min-width:32px; }
 .ranking .leaderboard-row.global-rank-row { grid-template-columns:2ch minmax(0,1fr) auto; }
-.keyboard-open :is(input,textarea,select):focus { font-size:max(16px,1em); }
 .keyboard-open .sheet-actions,.keyboard-open .session-dock,.keyboard-open .chat-compose { flex-shrink:0; }
 .keyboard-open .sheet-actions .btn { min-height:44px; }
 
@@ -2520,23 +2563,6 @@ html:root .confirmation-sheet .sheet-actions .btn-primary { background: var(--se
 .editor-top h1 { flex: 1 1 auto; min-width: 0; text-align: left; }
 
 /* Exercise library: calmer list, pill actions, snapping favorites row. */
-.add-ex .library-head h2 { font-size: 18px; letter-spacing: -.01em; }
-.add-ex .library-results-head { justify-content: flex-end; padding: 0 2px 6px; }
-.add-ex .library-recent h3, .add-ex .library-all { margin: 14px 2px 8px; font-size: 12px; font-weight: 700; letter-spacing: .02em; color: var(--muted); }
-.add-ex .library-recent h3:first-child { margin-top: 4px; }
-.library-shortcuts { gap: 8px; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 0 2px 6px; }
-.library-shortcuts::-webkit-scrollbar { display: none; }
-.library-shortcuts .pick { flex: 0 0 min(72%, 240px); max-width: none; scroll-snap-align: start; }
-.add-ex .catalog-pick { margin-bottom: 6px; }
-.add-ex .pick { min-height: 58px; padding: 10px 10px 10px 14px; }
-.add-ex .pick .row-main { min-width: 0; }
-.add-ex .pick .row-main b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
-.add-ex .pick .row-main small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 3px; }
-.add-ex .pick-tag, .add-ex .catalog-pick .pick-tag {
-  flex: none; min-width: 0; padding: 7px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
-  background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent-text);
-}
-.add-ex .pick.added .pick-tag { background: transparent; color: var(--muted); }
 
 /* Food sheet: even spacing between fields, and the favorite switch on its own row. */
 .food-sheet .sheet-body { display: grid; gap: 14px; align-content: start; }
@@ -2679,8 +2705,7 @@ input[type=range] { --track: color-mix(in srgb, var(--fill-color) 22%, transpare
 .dial-track { stroke: color-mix(in srgb, var(--accent) 18%, transparent); }
 
 /* Calendar: a trained day's edge shows the overall rank after that day, and a dot marks days with food logged. */
-.cal-food { position: absolute; bottom: 3px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--live, #34d399); }
-.cal-cell.ate .cal-tag { margin-bottom: 3px; }
+.cal-food { position: absolute; bottom: 3px; right: 3px; width: 4px; height: 4px; border-radius: 50%; background: var(--live, #34d399); }
 .legend .lg.ate { width: 7px; height: 7px; border-radius: 50%; background: var(--live, #34d399); border: 0; }
 .day-sheet .day-section-title { margin: 6px 0 2px; font-size: 13px; font-weight: 700; color: var(--muted); }
 .day-rank { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 13px; color: var(--muted); }
@@ -2715,7 +2740,6 @@ input[type=range] { --track: color-mix(in srgb, var(--fill-color) 22%, transpare
 /* Calendar rank: small emblem above the day number, "Gold 1" under it. */
 .rank-emblem.cal { width: 17px; height: 19px; margin-bottom: 1px; filter: none; }
 .rank-emblem.cal::after { display: none; }
-.cal-cell.ranked .cal-num { line-height: 1; }
 .day-rank { gap: 10px; margin-bottom: 10px; }
 .day-rank > span { display: grid; gap: 1px; font-size: 12px; }
 .day-rank > span b { font-size: 15px; }
@@ -2782,14 +2806,6 @@ input[type=range] { --track: color-mix(in srgb, var(--fill-color) 22%, transpare
 #page-today .hero-card.done .hero-rank { grid-column: 1; display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 700; color: var(--rank-color, var(--text)); }
 #page-today .hero-rank .rank-emblem.cal { width: 18px; height: 20px; margin: 0; }
 
-/* Calendar: rank emblem centered on the day's top edge, rank name under it, then the number and workout letters. */
-.cal-cell.ranked { overflow: visible; padding-top: 0; }
-.cal-cell.ranked .rank-emblem.cal { position: absolute; top: 0; left: 50%; width: 16px; height: 18px; margin: 0; transform: translate(-50%, -50%); z-index: 2; }
-.cal-grid:has(.ranked) { row-gap: 10px; }
-.cal-rank { font-size: 8px; font-weight: 800; line-height: 1; letter-spacing: 0; text-transform: uppercase; max-width: 100%; padding: 0 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--rank-color, inherit); }
-.cal-cell.ranked .cal-num { line-height: 1.05; }
-.cal-cell.logged .cal-workout-badge { line-height: 1.1; }
-
 /* Today: the week row and the Coming up list sit on cards like the rest of the screen. */
 #page-today .week:not(.week-boxes) { padding: 10px 6px; margin: 0 0 14px; border: 0; border-radius: var(--r-lg); background: var(--surface); }
 #page-today .up-weeks { margin-top: 4px; padding: 4px 12px; border-radius: var(--r-lg); background: var(--surface); }
@@ -2804,8 +2820,6 @@ input[type=range] { --track: color-mix(in srgb, var(--fill-color) 22%, transpare
     box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 18%, transparent), 0 8px 24px #0004;
   }
 }
-/* Calendar emblem glows in its rank color. */
-.cal-cell.ranked .rank-emblem.cal { filter: drop-shadow(0 0 3px var(--rank-color)) drop-shadow(0 0 6px color-mix(in srgb, var(--rank-color) 60%, transparent)); }
 /* Rows in the food sheet keep their own height when the form is taller than the sheet
    (a scroll box such as the search results would otherwise shrink to nothing). */
 .food-sheet .sheet-body { grid-auto-rows: max-content; align-content: start; }
@@ -2822,9 +2836,6 @@ input[type=range] { --track: color-mix(in srgb, var(--fill-color) 22%, transpare
 
 /* Calendar rank: name sits right under the emblem; the glow grows from division 4
    (soft) to division 1 (bright), and tiers without divisions glow fully. */
-.cal-cell.ranked { justify-content: flex-start; padding-top: 10px; gap: 0; }
-.cal-cell.ranked .rank-emblem.cal { transform: translate(-50%, -55%); }
-.cal-cell.ranked .cal-rank { margin: 0 0 2px; }
 .cal-cell.ranked[data-rank-step="4"] .rank-emblem.cal { filter: drop-shadow(0 0 2px color-mix(in srgb, var(--rank-color) 40%, transparent)); }
 .cal-cell.ranked[data-rank-step="3"] .rank-emblem.cal { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--rank-color) 60%, transparent)); }
 .cal-cell.ranked[data-rank-step="2"] .rank-emblem.cal { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--rank-color) 80%, transparent)) drop-shadow(0 0 6px color-mix(in srgb, var(--rank-color) 35%, transparent)); }
@@ -2835,7 +2846,7 @@ input[type=range] { --track: color-mix(in srgb, var(--fill-color) 22%, transpare
 .cal-cell.ranked:is([data-rank-step="1"], [data-rank-step="0"]) { background: color-mix(in srgb, var(--rank-color) 21%, var(--surface)); }
 .seg-tabs > .segmented { margin: 4px 0 12px; }
 .cal-cell.ranked[data-rank-step] { color: var(--text); border-color: color-mix(in srgb, var(--rank-color) 30%, var(--line)); }
-.cal-time { font-size: 8.5px; font-weight: 700; line-height: 1; opacity: .75; font-variant-numeric: tabular-nums; }
+.cal-time { font-size: 7.5px; font-weight: 700; line-height: 1; opacity: .75; font-variant-numeric: tabular-nums; }
 .friend-meals-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .friend-meals-nav .btn { min-width: 44px; font-size: 18px; }
 .share-meals-card p { margin: 6px 0 0; }
@@ -2878,11 +2889,6 @@ html:root #toast { border-radius: 999px; min-height: 48px; padding: 6px 14px 6px
 #toast .toast-action::before { content: ''; position: absolute; inset: -4px -2px; } /* keeps a 44px tap area */
 
 /* With a mouse, the Favorites and recent row shows a thin scrollbar (and the wheel scrolls it). */
-@media (hover: hover) and (pointer: fine) {
-  .library-shortcuts { scroll-snap-type: none; padding-bottom: 10px; }
-  .library-shortcuts::-webkit-scrollbar { display: block; height: 6px; }
-  .library-shortcuts::-webkit-scrollbar-thumb { border-radius: 999px; background: color-mix(in srgb, var(--accent) 60%, transparent); }
-}
 
 /* Daily checklist: each item is a soft tile with a large round check that fills
    with the accent color; done items are crossed out and the delete button is quieter. */
@@ -2921,6 +2927,28 @@ html:root #toast { border-radius: 999px; min-height: 48px; padding: 6px 14px 6px
 .coach-card[data-side="below"]::before { top: -8px; border-right: 0; border-bottom: 0; }
 .coach-card[data-side="above"]::before { bottom: -8px; border-left: 0; border-top: 0; }
 .coach-card[data-side="center"]::before { display: none; }
+.coach-example {
+  margin-block: 10px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--text) 24%, transparent);
+  border-radius: 12px;
+}
+.coach-example-set {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  gap: 3px 6px;
+  margin-block: 5px;
+  font-size: 13px;
+}
+.coach-example-number {
+  grid-row: span 2;
+  align-self: center;
+  font-weight: 800;
+}
+.coach-card:has(.coach-example:not([hidden])) {
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+}
 .coach-count { display: block; margin-bottom: 4px; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-text, var(--accent)); }
 .coach-title { margin: 0 0 6px; font-size: 19px; }
 .coach-text { margin: 0 0 12px; font-size: 14px; line-height: 1.45; color: color-mix(in srgb, var(--text) 85%, transparent); }
@@ -2970,10 +2998,6 @@ html:root #toast[data-tone="error"] { border-color: color-mix(in srgb, var(--dan
 .warmup-load[hidden] { display: none; }
 
 /* Favorites and recent: a thin mouse scrollbar instead of the big one. */
-@media (hover: hover) and (pointer: fine) {
-  .library-shortcuts { padding-bottom: 4px; }
-  .library-shortcuts::-webkit-scrollbar { height: 3px; }
-}
 
 /* The exercise name list gets a slim scrollbar instead of the wide default one. */
 @supports not selector(::-webkit-scrollbar) { .picks { scrollbar-width: thin; } }
@@ -3114,22 +3138,28 @@ html:root .update-banner .update-chip { min-height: 44px; padding: 0 18px; font-
 /* Warm-up rows: one header for the whole table (the working sets' header hides),
    the warm-up rows are tinted with a small W pill, the plates to load sit under
    the weight, and a small × in the corner skips them. No extra text. */
-.session-warmups, .session-warmups.is-auto { position: relative; margin: 4px 0 0; padding: 0; border: 0; background: none; }
+.session-warmups { margin: 6px 0 10px; padding: 0 0 5px; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--text) 14%, transparent); background: none; }
 .session-warmups + .work-sets thead, .session-warmups ~ .work-set-heading { display: none; }
-.warmup-sets tbody td { background: color-mix(in srgb, var(--accent) 9%, transparent); }
-.warmup-sets tbody td:first-child { border-radius: 14px 0 0 14px; }
-.warmup-sets tbody td:last-child { border-radius: 0 14px 14px 0; }
-.warmup-sets tbody tr + tr td { border-top: 2px solid transparent; background-clip: padding-box; }
-.warmup-sets .set-label { display: inline-grid; place-items: center; min-width: 30px; padding: 3px 8px; border-radius: 999px;
+.warmup-sets { margin-top: 0; border-spacing: 0 2px; }
+.warmup-sets tbody td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.warmup-sets tbody td:first-child { border-radius: 10px 0 0 10px; }
+.warmup-sets tbody td:last-child { border-radius: 0 10px 10px 0; }
+.warmup-sets .set-label { display: inline-grid; place-items: center; min-width: 20px; padding: 2px 4px; border-radius: 999px;
   background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent-text, var(--text)); font-size: 11px; font-weight: 800; letter-spacing: .02em; }
 .warmup-sets .w { margin-bottom: 0; }
 .wu-load { display: block; margin-top: -4px; padding-bottom: 4px; color: var(--muted); font-size: 11px; font-weight: 700; text-align: center; white-space: nowrap; }
 .wu-load[hidden] { display: none; }
 /* Everything in a warm-up row sits on the weight's line; the plate hint hangs below it. */
-.warmup-sets tbody td { vertical-align: top; }
-.warmup-sets tbody td:first-child { padding-top: 11px; }
+.warmup-sets tbody td { vertical-align: middle; }
+.warmup-sets input[type=number], .warmup-sets .check { min-height: 44px; height: 44px; }
+.warmup-sets input[type=number] { font-size: 15px; }
+.warmup-sets .check span { width: 23px; height: 23px; }
+.warmup-sets .set-round-number { top: calc(100% + 1px); }
+.warmup-sets :is(.first-side, .second-side) .set-label {
+  background: none;
+  padding: 0;
+}
 /* Skip sits in the empty header cell above the check column, inside the group. */
-.wu-skip { margin-inline-start: 6px; color: var(--muted); }
 .session-warmups + .work-sets { margin-top: 0; }
 
 /* Friends badge: a clear red count with a ring, sitting on the icon's corner. */
@@ -3192,7 +3222,7 @@ html:root .update-banner .update-chip { min-height: 44px; padding: 0 18px; font-
 .ann-author-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .ann-author-name b { font-size: 14px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .announcement-post .ann-author-name .role-badge { min-height: 20px; padding: 1px 7px; font-size: 10px; }
-.ann-author-text small { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+.ann-author-text small { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
 .ann-tabs { background: transparent; padding: 0; }
 .announcement-empty { background: none; box-shadow: none; border: 0; padding: 36px 20px; }
 .announcement-empty > .icon { background: transparent; }
@@ -3225,6 +3255,10 @@ html:root .update-banner .update-chip { min-height: 44px; padding: 0 18px; font-
 .ann-tabs { gap: 18px; border-bottom: 1px solid color-mix(in srgb, var(--text) 10%, transparent); border-radius: 0; }
 .ann-tabs button { flex: none; min-height: 40px; border-radius: 0; padding: 0 2px; position: relative; }
 .ann-tabs button[aria-selected="true"] { background: transparent; color: var(--text); }
+.ann-tabs button:focus-visible { outline-offset: -2px; border-radius: 6px; }
+:root[data-keep-outlines] .ann-tabs,
+:root[data-keep-outlines] .ann-tabs button:not(:focus-visible) { outline: none; }
+:root[data-keep-outlines] .announcement-post.is-latest { border-color: transparent; outline-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 .ann-tabs button[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent); }
 /* Meals: AI scan box, estimate notes, question */
 .diet-ai { display: grid; gap: 10px; margin: 6px 0 10px; }
@@ -3247,17 +3281,13 @@ html:root #toast, .toast-stack .toast-ghost { border-radius: 28px; }
 .toast-stack .toast-ghost { min-width: 0; max-width: 100%; }
 /* Long exercise names still scroll sideways with a swipe, but without a scrollbar:
    phones draw a thick overlay bar here that ignores sizing. */
-:is(.ex-title h3, .plan-exercise-top h1, .plan-exercise-open .row-main b, .catalog-pick .row-main b, .strength-detail .sheet-head h2, .rank-exercise > span:nth-child(2) > b) { scrollbar-width: none; }
-:is(.ex-title h3, .plan-exercise-top h1, .plan-exercise-open .row-main b, .catalog-pick .row-main b, .strength-detail .sheet-head h2, .rank-exercise > span:nth-child(2) > b)::-webkit-scrollbar { display: none; }
+:is(.ex-title h3, .plan-exercise-top h1, .plan-exercise-open .row-main b, .strength-detail .sheet-head h2, .rank-exercise > span:nth-child(2) > b) { scrollbar-width: none; }
+:is(.ex-title h3, .plan-exercise-top h1, .plan-exercise-open .row-main b, .strength-detail .sheet-head h2, .rank-exercise > span:nth-child(2) > b)::-webkit-scrollbar { display: none; }
 /* Tab slides stay smooth: the moving strip gets its own layer, and the pages sliding
    out skip the expensive glass blur and looping animations while they move. */
 .tab-slide-stage > div { will-change: transform; }
 .tab-slide-tile { contain: layout paint; }
 .tab-slide-stage * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; animation: none !important; }
-/* Every day in a month is the same size: rows share one height (the tallest day's,
-   e.g. one with a rank, workout time and meals), and each day fills its row. */
-.cal-grid { container-type: inline-size; grid-auto-rows: minmax(calc((100cqw - 30px) / 7), 1fr); }
-.cal-grid > .cal-cell { aspect-ratio: auto; min-width: 0; align-self: stretch; }
 /* Friends requests and news use the same small dot as Plan (no red number bubble). */
 .nav-btn .badge, .nav-btn[data-page="crew"].has-news::after { top: 5px; left: calc(50% + 7px); right: auto; width: 7px; min-width: 0; height: 7px; padding: 0;
   border-radius: 50%; background: var(--accent); box-shadow: none; font-size: 0; line-height: 0; color: transparent; }
@@ -3298,7 +3328,7 @@ html:root body.session-open .update-banner { display: none; }
 .meal-title { min-width: 0; display: grid; gap: 1px; }
 .meal-title h2 { margin: 0; font-size: 17px; }
 .meal-title small { color: var(--muted); font-size: 13px; }
-#diet-panel .meal-add { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--selected-bg, var(--accent)); color: var(--selected-ink, var(--accent-ink, #fff)); border: 0; }
+#diet-panel .meal-add { flex: none; width: 44px; height: 44px; border-radius: 12px; background: color-mix(in srgb, var(--selected-bg, var(--accent)) 18%, var(--surface)); color: var(--text); border: 1px solid color-mix(in srgb, var(--text) 20%, transparent); }
 #diet-panel .meal-add svg { width: 20px; height: 20px; }
 .meal-rows { display: grid; margin-top: 8px; }
 .meal-rows .meal-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; min-height: 48px; border-top: 1px solid var(--line); border-radius: 0; background: transparent; text-align: left; }
@@ -3351,20 +3381,15 @@ html:root body.session-open .update-banner { display: none; }
 .diet-food-total span { color: var(--muted); font-size: 13px; font-weight: 700; }
 .diet-food-total b { font-size: 20px; font-variant-numeric: tabular-nums; }
 .diet-food-total small { grid-column: 1 / -1; color: var(--muted); }
-.diet-food-card { display: grid; gap: 8px; margin: 0 0 10px; padding: 12px; border-radius: 16px; background: var(--control-bg, var(--surface-2, var(--surface))); border: 1px solid var(--line); }
 .diet-food-card .field { margin: 0; }
 .diet-row-total { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
 .diet-food-card .diet-ai-note { margin: -4px 0 0; }
-.diet-values summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; color: var(--muted); font-size: 13px; font-weight: 700; }
+.diet-values summary { cursor: pointer; min-height: 38px; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--text); font-size: 13px; font-weight: 700; }
+.diet-values summary .icon { width: 14px; height: 14px; color: var(--muted); }
+.diet-values[open] summary .icon { transform: rotate(90deg); }
 .diet-values .diet-nutrients { margin-top: 6px; }
 .diet-values .diet-nutrients-basis { display: none; }
 .diet-food-card [data-remove-food] { justify-self: start; min-height: 36px; font-size: 13px; }
-html:root .sheet .diet-food-fields.diet-food-card { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 8px 10px; margin: 0 0 10px; padding: 12px; border-radius: 16px;
-  background: var(--control-bg, var(--surface-2, var(--surface))); border: 1px solid var(--line); }
-html:root .sheet .diet-food-card > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; padding: 0; }
-html:root .sheet .diet-food-card > :not(.field:nth-of-type(-n+2)) { grid-column: 1 / -1; }
-html:root .sheet .diet-food-card > .field { margin: 0; }
-html:root .sheet .diet-food-card > .field .input { background: var(--surface); }
 
 /* Scan sheets (barcode, label): a clear photo card on top, then the food details
    as one card with visible boxes in every theme. */
@@ -3541,11 +3566,6 @@ html:root .food-sheet .diet-nutrients-basis { grid-column: 1 / -1; margin: 3px 0
 .wg-key .wg-missed { border: 1.5px dashed var(--muted); background: linear-gradient(135deg, transparent calc(50% - 1px), var(--muted) calc(50% - 1px), var(--muted) calc(50% + 1px), transparent calc(50% + 1px)); }
 :root[data-no-backgrounds] .week-goal { background: transparent; }
 /* Resume banner for an unsaved workout draft. */
-.resume-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; padding: 10px 12px 10px 14px; border-radius: var(--r-md); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); color: var(--text); }
-.resume-text { display: grid; min-width: 0; }
-.resume-text b { font-size: 14px; overflow-wrap: anywhere; }
-.resume-text small { font-size: 12px; color: var(--muted); }
-.resume-banner .btn { flex: none; min-height: 44px; padding: 0 18px; }
 /* Today's workout: last best set under each exercise, Start beside View. */
 .ready-list li { align-items: center; }
 .ready-list .ready-name { display: grid; min-width: 0; }
@@ -3723,9 +3743,10 @@ html:root .food-camera-controls .food-camera-torch[hidden], .food-camera-sheet [
 ):not(:focus-visible),
 :root[data-keep-outlines] #diet-panel .meal-add:not(:focus-visible) {
   outline: 1px solid var(--keep-outline);
-  outline-offset: -1px;
+ outline-offset: -1px;
 }
-/* No second frame inside an outlined card; text-style buttons, tabs and the
+:root[data-keep-outlines] #diet-panel .meal-add:not(:focus-visible) { border-color: transparent; }
+ /* No second frame inside an outlined card; text-style buttons, tabs and the
    appearance groups (which sit flush on the page) stay unframed. */
 :root[data-keep-outlines] :where(.card, .ex-card, .muscle-rank-card) :where(.card, .routine):not(:focus-visible),
 :root[data-keep-outlines] :where(.btn-ghost, .link-btn, .nav-btn, .section-tabs button, .segmented button):not(:focus-visible),
@@ -3741,15 +3762,16 @@ html:root[data-no-backgrounds] #diet-panel .meal-add { color: var(--text); }
 
 /* Animated stars: two fixed dot layers behind the page, twinkling with
    opacity only (composited, no repaint). Static with reduced motion. */
-:root[data-star-background] { --star: var(--text, #fff); }
+:root[data-star-background] {
+  --star: var(--text, #fff);
+  --star-pattern:
+    radial-gradient(circle at 23px 41px, var(--star) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 131px 17px, var(--star) 0 .8px, transparent 1.4px),
+    radial-gradient(circle at 87px 152px, var(--star) 0 1.1px, transparent 1.7px),
+    radial-gradient(circle at 168px 109px, var(--star) 0 .7px, transparent 1.3px),
+    radial-gradient(circle at 52px 188px, var(--star) 0 .8px, transparent 1.4px);
+}
 :root[data-star-background][data-theme=light] { --star: color-mix(in srgb, var(--text) 80%, transparent); --twinkle-low: .55; --twinkle-high: 1; }
-:root[data-star-background] #loadingScreen::before {
-  content: ''; position: absolute; inset: -211px 0 0; z-index: -1; pointer-events: none;
-  background-repeat: repeat;
-}
-@media (prefers-reduced-motion: no-preference) {
-  :root[data-star-background] #loadingScreen::before { animation: star-fall-a 42s linear infinite; }
-}
 :root[data-star-background] body::before,
 :root[data-star-background] body::after {
   content: '';
@@ -3759,14 +3781,8 @@ html:root[data-no-backgrounds] #diet-panel .meal-add { color: var(--text); }
   pointer-events: none;
   background-repeat: repeat;
 }
-:root[data-star-background] body::before,
-:root[data-star-background] #loadingScreen::before {
-  background-image:
-    radial-gradient(circle at 23px 41px, var(--star) 0 1px, transparent 1.6px),
-    radial-gradient(circle at 131px 17px, var(--star) 0 .8px, transparent 1.4px),
-    radial-gradient(circle at 87px 152px, var(--star) 0 1.1px, transparent 1.7px),
-    radial-gradient(circle at 168px 109px, var(--star) 0 .7px, transparent 1.3px),
-    radial-gradient(circle at 52px 188px, var(--star) 0 .8px, transparent 1.4px);
+:root[data-star-background] body::before {
+  background-image: var(--star-pattern);
   background-size: 197px 211px;
   opacity: .55;
 }
@@ -3973,6 +3989,10 @@ html:root[data-no-backgrounds] #page-settings .customize-tabs { border: 1px soli
 .crew-today .teaser { margin: 0; padding: 10px 14px; min-height: 56px; }
 .crew-today .teaser-copy b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .crew-today .teaser-copy small { color: var(--muted); font-size: 12px; }
+.crew-today .crew-live { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+.crew-live-summary { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.crew-live-summary b { min-width: 0; }
+.crew-live-more { flex: none; font-size: 11px; font-weight: 700; color: var(--muted); }
 .crew-live-avatars { display: flex; flex: none; }
 .crew-live-avatars > * + * { margin-left: -10px; }
 .crew-live-avatars > * { box-shadow: 0 0 0 2px var(--surface); border-radius: 50%; }
@@ -4017,32 +4037,21 @@ html:root[data-no-backgrounds] #session .session-footer { background: color-mix(
 html:root[data-no-backgrounds]:not([data-keep-outlines]) #session #sessionMain { background: var(--selected-bg, var(--accent)) !important; color: var(--selected-ink, var(--accent-ink, #fff)) !important; }
 html:root[data-no-backgrounds][data-keep-outlines] #session #sessionMain { background: transparent !important; color: var(--text) !important; outline: 1px solid var(--keep-outline); outline-offset: -1px; }
 :root[data-no-backgrounds] .warmup-sets tbody td { background: color-mix(in srgb, var(--text) 4%, transparent); }
-/* Workout screen follows the clear look: the page background (or wallpaper) without the
-   accent glow, and the same falling stars as the pages behind it. */
-html:root[data-no-backgrounds] #session { background: var(--wallpaper, var(--page-bg, var(--bg))) !important; background-size: cover !important; }
-:root[data-star-background] #session::before,
-:root[data-star-background] #session::after { content: ''; position: absolute; inset: -281px 0 0 0; z-index: -1; pointer-events: none; background-repeat: repeat; }
-:root[data-star-background] #session::before {
-  background-image:
-    radial-gradient(circle at 23px 41px, var(--star) 0 1px, transparent 1.6px),
-    radial-gradient(circle at 131px 17px, var(--star) 0 .8px, transparent 1.4px),
-    radial-gradient(circle at 87px 152px, var(--star) 0 1.1px, transparent 1.7px),
-    radial-gradient(circle at 168px 109px, var(--star) 0 .7px, transparent 1.3px),
-    radial-gradient(circle at 52px 188px, var(--star) 0 .8px, transparent 1.4px);
-  background-size: 197px 211px; opacity: .55;
-}
-:root[data-star-background] #session::after {
-  background-image:
-    radial-gradient(circle at 61px 73px, var(--star) 0 1.2px, transparent 1.9px),
-    radial-gradient(circle at 211px 29px, var(--star) 0 .8px, transparent 1.4px),
-    radial-gradient(circle at 149px 231px, var(--star) 0 .9px, transparent 1.5px),
-    radial-gradient(circle at 17px 247px, var(--star) 0 .7px, transparent 1.3px);
-  background-size: 263px 281px; background-position: 31px 47px; opacity: .35;
+/* One composited star layer moves without live blur or twinkling. */
+:root[data-star-background] :is(#loadingScreen,#session)::before {
+  content: ''; position: absolute; inset: -211px 0 0 0; z-index: -1; pointer-events: none;
+  background: var(--star-pattern) 0 0 / 197px 211px repeat;
+  opacity: .55;
 }
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-star-background] #session::before { animation: star-fall-a 38s linear infinite, star-twinkle 6.5s ease-in-out infinite alternate; }
-  :root[data-star-background] #session::after { animation: star-fall-b 22s linear infinite, star-twinkle 9.7s ease-in-out -4s infinite alternate-reverse; }
+  :root[data-star-background] :is(#loadingScreen,#session:not([hidden]))::before { animation: star-fall-a 42s linear infinite; }
 }
+@media (prefers-reduced-motion: reduce) {
+  :root[data-star-background][data-full-visual-effects] #loadingScreen::before { animation: star-fall-a 42s linear infinite !important; }
+}
+:root[data-star-background] body:has(#loadingScreen:not(.gone))::before,
+:root[data-star-background] body:has(#loadingScreen:not(.gone))::after { animation-play-state: paused; }
+:root.sheet-open[data-star-background] #session:not([hidden])::before { animation-play-state: paused; }
 /* Smaller "!" on the Plan tab. */
 .nav-btn .nav-attn { width: 13px; height: 13px; font-size: 8px; top: 3px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent); }
 /* Clear mode: the workout header is clear like the cards, outlined with Keep outlines. */
@@ -4086,22 +4095,13 @@ html:root .confirmation-sheet .sheet-actions .btn-ghost { background: color-mix(
 html:root .confirmation-danger .sheet-actions .btn-danger { background: var(--danger) !important; color: #fff !important; border-color: transparent !important; outline: 0 !important; }
 :root[data-keep-outlines] .confirmation-sheet .sheet-actions .btn-ghost:not(:focus-visible) { outline: 1px solid var(--keep-outline); outline-offset: -1px; background: transparent; }
 /* Exercise picker: search with an icon, rows as tidy list items with equipment tags. */
-.quick-exercise-sheet .picker-search { position: relative; }
-.quick-exercise-sheet .picker-search > svg { position: absolute; left: 14px; top: 50%; width: 18px; height: 18px; transform: translateY(-50%); color: var(--muted); pointer-events: none; fill: none; stroke: currentColor; stroke-width: 2; }
-.quick-exercise-sheet .picker-search .input { padding-left: 42px; min-height: 48px; border-radius: 14px; }
-.quick-exercise-sheet [data-quick-results] { gap: 0; }
-.quick-exercise-sheet [data-quick-results] .row-btn { display: flex; align-items: center; gap: 10px; padding: 12px 4px; border-radius: 0; border-bottom: 1px solid color-mix(in srgb, var(--text) 8%, transparent); background: transparent; }
-.quick-exercise-sheet [data-quick-results] .row-btn:last-of-type { border-bottom: 0; }
-.quick-exercise-sheet [data-quick-results] .row-main { flex: 1; min-width: 0; display: grid; gap: 6px; }
-.quick-exercise-sheet [data-quick-results] .chev { color: var(--muted); flex: none; }
+.quick-exercise-sheet .exercise-library-search { margin-bottom: 8px; }
 .equip-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .equip-tag { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; color: var(--muted); background: color-mix(in srgb, var(--text) 7%, transparent); white-space: nowrap; }
 .equip-tag.more { color: var(--text); }
-:root[data-keep-outlines] .quick-exercise-sheet [data-quick-results] .row-btn:not(:focus-visible) { outline: 0; }
-.quick-exercise-sheet .picks-count { margin: 12px 4px 2px; text-transform: uppercase; letter-spacing: .06em; font-size: 11px; font-weight: 700; }
 .attach-needed-sheet [data-fix-routine] { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--text) 6%, transparent); }
 .attach-needed-sheet [data-fix-routine] small { color: var(--muted); }
-/* Add food: search across the top, the ways to add as icon tiles, saved foods full width. */
+/* Add food gives the main action room, followed by manual tools and saved foods. */
 html:root .food-add-sheet .food-methods { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; margin-block: 10px 6px; }
 html:root .food-add-sheet .food-methods .btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 64px; padding: 6px 3px; border: 1px solid color-mix(in srgb,var(--text) 14%,transparent); border-radius: 12px; text-align: center; font-size: 11px; }
 html:root .food-add-sheet .food-methods .icon { width: 18px; height: 18px; flex: none; }
@@ -4212,9 +4212,7 @@ html:root .member-profile .profile-stats dt { font-size: 11px; color: var(--mute
 html:root .member-profile .profile-stats dd { margin: 2px 0 0; font-weight: 800; font-size: 16px; }
 :root[data-keep-outlines] .member-profile .profile-stats > div { outline: 1px solid var(--keep-outline); outline-offset: -1px; }
 :root[data-no-backgrounds][data-keep-outlines] .member-profile .profile-stats > div { background: transparent; }
-html:root .member-profile .cal-cell { aspect-ratio: auto; height: 38px; min-height: 0; border-radius: 10px; border-color: color-mix(in srgb, var(--text) 9%, transparent); }
-html:root .member-profile .cal-cell .cal-num { font-size: 13px; }
-html:root .member-profile :has(> .cal-cell) { gap: 6px !important; row-gap: 6px !important; }
+.member-profile .cal-cell:not(.ranked) { border-color: color-mix(in srgb, var(--text) 9%, transparent); }
 html:root .member-profile .seg-tabs > .segmented button:is([aria-selected="true"], [aria-pressed="true"], .on, .active) { background: var(--selected-bg, var(--accent)); color: var(--selected-ink, var(--accent-ink, #fff)); }
 /* Stars through glass (Dec 2026): with the star field on, frosted surfaces are thinner and
    blur less, so the stars still show through the header, bars, sheets and toasts. */
@@ -4222,7 +4220,6 @@ html:root .member-profile .seg-tabs > .segmented button:is([aria-selected="true"
   html:root[data-star-background][data-no-backgrounds] #session .session-top { background: color-mix(in srgb, var(--page-bg, var(--bg)) 22%, transparent) !important; -webkit-backdrop-filter: blur(5px) !important; backdrop-filter: blur(5px) !important; }
   html:root[data-star-background][data-no-backgrounds] #session .session-footer { background: color-mix(in srgb, var(--page-bg, var(--bg)) 20%, transparent) !important; -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
   html:root[data-star-background]:not([data-nav-solid]) .bottom-nav { -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
-  html:root[data-star-background][data-no-backgrounds] .sheet { background: color-mix(in srgb, var(--surface) 55%, transparent) !important; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
   html:root[data-star-background][data-no-backgrounds] .coach-card { background: color-mix(in srgb, var(--surface) 45%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 }
 /* Toast redesign: a compact rounded card, a small tinted icon, clear text, slim action. */
@@ -4315,9 +4312,8 @@ html:root[data-glass-surfaces][data-glass-surfaces] body :is(#session .session-t
 html:root[data-glass-surfaces][data-glass-surfaces] body #session .session-footer { background: transparent !important; background-image: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: none !important; }
 html:root[data-glass-surfaces][data-glass-surfaces] body #session #sessionMain { border-radius: 22px; color: var(--text); }
 html:root[data-glass-surfaces][data-glass-surfaces] body #session #sessionMain:disabled { opacity: 1; color: color-mix(in srgb, var(--text) 55%, transparent); }
-html:root[data-star-background][data-glass-surfaces][data-glass-surfaces] body :is(#session .session-top, #session #sessionMain) { position: relative; }
-html:root[data-star-background][data-glass-surfaces][data-glass-surfaces] body :is(#session .session-top, #session #sessionMain, .bottom-nav) { isolation: isolate; overflow: hidden; }
-html:root[data-star-background][data-glass-surfaces][data-glass-surfaces] body :is(#session .session-top, #session #sessionMain, .bottom-nav)::after {
+html:root[data-star-background][data-glass-surfaces][data-glass-surfaces] body .bottom-nav { isolation: isolate; overflow: hidden; }
+html:root[data-star-background][data-glass-surfaces][data-glass-surfaces] body .bottom-nav::after {
   content: ''; position: absolute; inset: -211px 0 0 0; z-index: -1; pointer-events: none; border-radius: inherit;
   background-image:
     radial-gradient(circle at 23px 41px, var(--star) 0 1px, transparent 1.6px),
@@ -4330,7 +4326,7 @@ html:root[data-star-background][data-glass-surfaces][data-glass-surfaces] body :
   background-size: 197px 211px; background-repeat: repeat; opacity: .6;
 }
 @media (prefers-reduced-motion: no-preference) {
-  html:root[data-star-background][data-glass-surfaces][data-glass-surfaces] body :is(#session .session-top, #session #sessionMain, .bottom-nav)::after { animation: star-fall-a 38s linear infinite, star-twinkle 6.5s ease-in-out infinite alternate; }
+  html:root[data-star-background][data-glass-surfaces][data-glass-surfaces] body .bottom-nav::after { animation: star-fall-a 38s linear infinite, star-twinkle 6.5s ease-in-out infinite alternate; }
 }
 /* The update banner stays tappable above the app tour (.coach is z-index 200). */
 html:root body .update-banner:not([hidden]) { z-index: 210; }
@@ -4377,7 +4373,7 @@ html:root[data-no-backgrounds] body :is(
 ) { background: transparent !important; }
 html:root[data-no-backgrounds][data-keep-outlines] body :is(
   .setup-sheet .setup-choices, .setup-sheet .toggle, .session-edit-plan, .ready-list, .check-list,
-  .ann-tabs, .gd-note, .gd-reply, .gd-pick, .post-stats li, .rest-next,
+  .gd-note, .gd-reply, .gd-pick, .post-stats li, .rest-next,
   .confirmation-sheet .sheet-actions .btn-ghost, .attach-needed-sheet [data-fix-routine],
   .member-profile .profile-stats > div, .equip-tag, .setup-sheet .setup-version small
 ) { outline: 1px solid var(--keep-outline) !important; outline-offset: -1px; }
@@ -4389,8 +4385,11 @@ html:root body #session .session-dock > :is(.session-footer, .rest-bar) { margin
 /* The running-workout bar and the bottom nav reach 6px past the page cards on each side,
    like the workout header, so their outlines never sit on the card edges. */
 html:root body :is(#activeBar, .bottom-nav) { inset-inline: max(calc(var(--float-gutter) - 6px), 2px); max-width: 472px; }
-/* Friend profile calendar: rows as tall as the day cells, no extra gap between weeks. */
-html:root body .member-profile .friend-month-grid { grid-auto-rows: 38px; grid-template-rows: none; row-gap: 6px; align-content: start; }
+html:root[data-star-background] body #session :is(.session-top,.rest-bar,.session-footer) {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background-color: color-mix(in srgb, var(--page-bg, var(--bg)) 92%, transparent) !important;
+}
 html:root body .cal-cell.empty { outline: 0 !important; border-color: transparent !important; background: transparent !important; box-shadow: none !important; }
 /* Rotation plans (5.3.1): Weekdays / Rotation switch, the cycle as numbered steps, and its editor. */
 html:root body .plan-week-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 18px 2px 8px; }
@@ -4452,6 +4451,12 @@ html:root body #page-plan .plan-week .week-slot .attn-pop + .chev { margin-left:
 /* Settings → About: Install APK row (its own classes, so the update box stays the only .update-row). */
 .install-apk-notice { padding: 16px; border-radius: var(--r-lg); border: 1px solid var(--line); background: var(--update-bg, var(--surface)); }
 .install-apk-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
+/* Dumbbell pairs: one short line saying the weight is per dumbbell. */
+#session .per-hand-hint { margin: 2px 2px 6px; font-size: 12px; color: var(--muted); }
+/* Schedule type switch: only the chosen option is filled; the others sit flat in the track. */
+html:root body .plan-week-heading .plan-mode { padding: 3px; gap: 3px; border-radius: 999px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+html:root body .plan-week-heading .plan-mode button { min-height: 34px; border: 0; border-radius: 999px; font-size: 13px; }
+html:root body .plan-week-heading .plan-mode button:not([aria-pressed="true"]) { background: transparent !important; color: var(--muted); }
 
 .session-dock > .set-keyboard-actions { display: none; }
 html[data-ios-web] .keyboard-open #session:has(.set-row :is(.w,.r):focus) .session-dock > :is(.rest-bar,.session-footer) { display: none; }
@@ -4472,27 +4477,16 @@ html[data-ios-web] .keyboard-open #session:has(.set-row :is(.w,.r):focus) .set-k
 html[data-no-backgrounds] .set-keyboard-actions { background: var(--page-bg, var(--bg)); }
 .set-keyboard-actions .btn { min-height: 44px; min-width: 0; }
 
-/* Match the workout dock's glass tint on save actions, including Clear mode. */
-@media not (prefers-reduced-transparency: reduce) {
-  html:root[data-glass-surfaces][data-glass-surfaces] body .sheet-backdrop .workout-save-sheet {
-    background: linear-gradient(145deg, color-mix(in srgb, var(--text) 9%, transparent), transparent 68%),
-      color-mix(in srgb, var(--surface) 78%, var(--page-bg, var(--bg))) !important;
-    border-color: var(--keep-outline, color-mix(in srgb, var(--text) 18%, transparent));
-  }
-
-  html:root[data-glass-surfaces][data-glass-surfaces] body #session #sessionMain[data-save-workout],
-  html:root[data-glass-surfaces][data-glass-surfaces] body .workout-save-sheet .sheet-actions .btn-primary {
-    background: linear-gradient(145deg, color-mix(in srgb, var(--text) 12%, transparent), transparent 68%),
-      color-mix(in srgb, var(--surface) 40%, transparent) !important;
-    color: var(--button-text, var(--text)) !important;
-    outline: 1px solid var(--keep-outline, color-mix(in srgb, var(--text) 18%, transparent)) !important;
-    outline-offset: -1px;
-  }
+/* Today and the workout save action share the selected button finish. */
+html:root:not([data-button-finish]) body :is(#page-today .ready-start, #session #sessionMain[data-save-workout]) {
+  background: var(--selected-bg, var(--accent)) !important;
+  color: var(--selected-ink, var(--accent-ink)) !important;
+  border-color: transparent !important;
+  outline: 0 !important;
 }
 
 :root[data-wallpaper-angle="vertical"] { --wallpaper-angle: 180deg; }
 :root[data-wallpaper-angle="horizontal"] { --wallpaper-angle: 90deg; }
-html:root:not([data-wallpaper]) body #session { background: var(--page-bg, var(--bg)) !important; }
 
 html[data-workout-docked] #session .session-dock { position: relative; inset: auto; flex: none; }
 html[data-workout-docked] #session .session-scroll { padding-bottom: 0; scroll-padding-bottom: 0; }
@@ -4522,3 +4516,113 @@ html:root[data-button-finish][data-button-finish] body :is(#session #sessionMain
 .coach:not(.ready), .coach.closing,
 .coach:not(.ready) .coach-hole, .coach.closing .coach-hole,
 #page-settings .preview-slot { pointer-events: none; }
+
+html:root body #page-plan .plan-week { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+html:root body #page-plan .plan-week .week-slot { min-height: 48px; }
+.schedule-change {
+  flex: none;
+  padding: 6px 11px;
+  border: 1px solid var(--keep-outline, color-mix(in srgb, var(--text) 20%, transparent));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--control-bg, var(--surface-2)) 70%, transparent);
+  color: var(--button-text, var(--text));
+  font-size: 13px;
+  font-weight: 700;
+}
+.schedule-setup { display: grid; gap: 8px; margin-bottom: 12px; }
+.schedule-setup h3 { font-size: 16px; }
+.schedule-setup-actions, .schedule-up-next { display: flex; align-items: center; gap: 8px; }
+.schedule-review { list-style: none; padding: 0; margin: 0 0 10px; }
+.schedule-review li { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.schedule-review li b { min-width: 0; text-align: right; overflow-wrap: anywhere; }
+.schedule-scope { display: grid; gap: 3px; border: 0; padding: 0; }
+.schedule-starter { margin-bottom: 10px; }
+.schedule-starter p { color: var(--muted); font-size: 13px; }
+
+.plan-pane[hidden] { display: none; }
+html:root body #page-plan .plan-section-tabs {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%; gap: 2px; padding: 3px; margin: 0 0 12px;
+}
+html:root body #page-plan .plan-section-tabs > button {
+  min-height: 46px; padding-inline: 3px; text-align: center; white-space: nowrap;
+  font-size: clamp(11px, 3.15vw, 14px); font-weight: 750;
+}
+html:root body #page-plan .plan-week-heading { margin: 0 0 8px; }
+html:root body #page-plan .plan-week-heading .plan-mode button {
+  min-height: 42px; text-align: center; font-size: clamp(12px, 3.4vw, 14px);
+}
+html:root body #page-plan #plan-pane-workouts .plan-routines-heading { margin: 0 0 8px; }
+html:root body #page-plan #plan-pane-workouts .plan-routines-heading [data-new] { min-height: 44px; }
+html:root body #page-plan .plan-week .week-slot { min-height: 46px; }
+#page-plan .plan-week .week-slot + .week-slot { border-block-start: 1px solid var(--line); }
+.shared-plan-heading { display: grid; gap: 6px; margin-bottom: 12px; }
+.shared-plan-list > .shared-profile-row + .shared-profile-row { border-block-start: 1px solid var(--line); }
+html:root[data-no-backgrounds] body :is(
+  #page-plan .schedule-setup, #page-plan .plan-week, #page-plan .plan-mode,
+  #page-plan .plan-section-tabs, #page-plan .shared-plan-heading, #page-plan .shared-plan-list,
+  #page-plan .shared-profile-avatar
+) {
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.shared-profile-row { width: 100%; min-height: 48px; }
+.shared-profile-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--control-bg, var(--surface-2));
+  color: var(--button-text, var(--control-ink, var(--text)));
+  font-size: 12px;
+  font-weight: 750;
+}
+.shared-profile-sheet .row-main { min-width: 0; overflow-wrap: anywhere; }
+.shared-profile-sheet .btn { flex: none; }
+
+.shared-workouts-section { margin-top: 20px; }
+.training-settings { display: grid; gap: 0; }
+.training-setting { display: grid; gap: 7px; padding-block: 10px; }
+.training-setting + .training-setting { border-block-start: 1px solid var(--line); }
+.training-setting > .toggle { min-height: 44px; margin: 0; }
+.training-setting small { display: block; color: var(--muted); }
+.training-choice { display: grid; grid-template-columns: 1fr minmax(0, 1.65fr); align-items: center; gap: 8px; padding-inline: 8px; color: var(--muted); font-size: 13px; }
+.training-choice select { width: 100%; min-width: 0; min-height: 44px; }
+.training-choice:has(select:disabled) { opacity: .6; }
+.plan-workout-list .routine { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, max-content) auto; align-items: center; gap: 8px; }
+.plan-workout-list .routine:has(.attn-pop) { grid-template-columns: auto minmax(0, 1fr) minmax(0, max-content) auto auto; }
+.plan-workout-list .row-main { min-width: 0; }
+.plan-workout-list .row-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-workout-list .routine-days { max-width: clamp(60px, 23vw, 128px); overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 11px; text-align: end; white-space: nowrap; }
+.shared-plan-list > .shared-profile-row { gap: 10px; }
+.shared-plan-list > .shared-profile-row .row-main { min-width: 0; overflow-wrap: anywhere; }
+.shared-plan-list > .shared-profile-row > .icon { flex: none; width: 16px; }
+.sets .set-adjust { min-width: 24px; min-height: 44px; padding: 0; border: 0; border-radius: 6px; background: transparent; text-decoration: underline dotted; text-underline-offset: 3px; }
+.sets .set-adjust:focus-visible { outline: 1px solid currentColor; }
+.set-slider { display: grid; gap: 7px; margin-block: 4px 14px; }
+.set-slider span { display: flex; justify-content: space-between; gap: 8px; }
+.set-slider output { font-weight: 750; font-variant-numeric: tabular-nums; }
+.set-slider input { width: 100%; min-height: 44px; accent-color: var(--selected-bg, var(--accent)); }
+#session .exercise-note { display: inline-flex; gap: 6px; align-items: center; max-width: 100%; min-height: 38px; padding: 0 4px; background: transparent; border: 0; color: var(--muted); text-align: start; }
+#session .exercise-note .icon { width: 14px; height: 14px; flex: none; }
+#session .exercise-note span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.exercise-note-sheet textarea { width: 100%; min-height: 106px; padding: 10px; resize: vertical; font-size: 16px; }
+.exercise-note-sheet .sheet-body p { margin-block: 5px 0; }
+.ex-load-hint { margin: 0 0 6px; font-size: 12px; color: var(--accent-text, var(--text)); }
+.sets .weight-pick { width: 100%; min-height: 50px; border: 0; border-radius: 12px; background: transparent; color: var(--text); font: 800 18px var(--display); cursor: pointer; }
+.weight-pick:focus-visible { outline: 1px solid var(--accent); }
+.weight-picker-sheet .weight-wheel {
+  box-sizing: border-box;
+  height: 210px; padding-block: 84px; overflow-y: auto; overscroll-behavior: contain;
+  scroll-snap-type: y mandatory; touch-action: pan-y; scrollbar-width: thin;
+}
+.weight-wheel [role=option] {
+  display: grid; place-items: center; height: 42px; scroll-snap-align: center;
+  border-radius: var(--r-md); color: var(--muted); font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.weight-wheel [aria-selected=true] { color: var(--text); font-weight: 800; border: 1px solid var(--line); }
+.weight-picker-exact { min-height: 44px; margin-inline: auto; display: block; }
+.weight-picker-exact[hidden], .weight-picker-sheet [data-weight-manual][hidden] { display: none; }

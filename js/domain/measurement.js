@@ -10,12 +10,14 @@ export const CARDIO_MACHINE_ALIASES = {
   'Ski Erg': ['skierg', 'ski machine'],
   'Air Bike': ['fan bike'],
   'Assault Bike': [],
-  'Curved Treadmill Run': ['curved treadmill', 'manual treadmill'],
+  'Recumbent Bike': ['recumbent exercise bike', 'recline bike'],
+  'Curved Treadmill Run': ['manual treadmill', 'non motorized treadmill', 'curved treadmill'],
   'Variable-Stride Elliptical': ['variable stride cross trainer', 'variable stride machine'],
-  'Upper Body Ergometer': ['arm bike', 'arm ergometer', 'ube'],
+  'Upper Body Ergometer': ['arm bike', 'upper body bike', 'arm crank ergometer'],
 };
+const otherTimedCardioIds = new Set(['Outdoor Run'].map(exerciseId));
 const cardioMachineIds = new Set(Object.keys(CARDIO_MACHINE_ALIASES).map(exerciseId));
-export const isTimedCardioExercise = name => cardioMachineIds.has(exerciseId(name));
+export const isTimedCardioExercise = name => cardioMachineIds.has(exerciseId(name)) || otherTimedCardioIds.has(exerciseId(name));
 
 // Units live in the existing target string, which old clients already preserve.
 // The set's numeric r value is seconds only when its logged target says so.
@@ -24,7 +26,7 @@ export const isSecondsTarget = target => /(?:^|[0-9\s])(?:s|sec|secs|seconds?)$/
 const explicitReps = target => /\sreps?$/i.test(String(target || '').trim());
 export function isHoldExercise(name) {
   const n = normalizedExerciseName(name).replace(/^deadhangs?$/, 'dead hang').replace(/dead hangs$/, 'dead hang').replace(/^one handed hang$/, 'single arm dead hang');
-  return /^(?:(?:weighted|single arm|one arm|single leg|one leg|side|front|reverse|forearm|high|low) )*(?:dead hang|hang|active hang|passive hang|flexed arm hang|plank|l sit|hollow body hold|wall sit|plate pinch|front lever hold|back lever hold)$/.test(n) || /\bholds?$/.test(n) || /^isometric .+ exercise/.test(n);
+  return /^(?:farmer carry|suitcase carry|single arm farmer carry)$/.test(n) || /^(?:(?:weighted|single arm|one arm|single leg|one leg|side|front|reverse|forearm|high|low) )*(?:dead hang|hang|active hang|passive hang|flexed arm hang|plank|l sit|hollow body hold|wall sit|plate pinch|front lever hold|back lever hold)$/.test(n) || /\bholds?$/.test(n) || /^isometric .+ exercise/.test(n);
 }
 export function measurement(exercise, infer = true) {
   if (isSecondsTarget(exercise.target)) return 'seconds';
