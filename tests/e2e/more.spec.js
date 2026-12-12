@@ -1286,15 +1286,22 @@ test('late Crew answers wait behind an Undo the user got meanwhile', async ({ br
   const { pa, errors } = await friendsPair(browser, 'lt');
   const c = await makeUser(uniqueName('ltc'));
   await createWorkout(pa, 'Upper', ['Pull-up', 'Dips', 'Plank']);
-  const slow = (method) => async (r) => { if (r.request().method() === method) await new Promise((res) => setTimeout(res, 2500)); return r.continue(); };
+  let release;
+  const hold = method => {
+    const waiting = new Promise(resolve => { release = resolve; });
+    return async route => {
+      if (route.request().method() === method) await waiting;
+      await route.continue();
+    };
+  };
   // The friend request's own message ("Request sent…").
-  await pa.route('**/rest/v1/friend_requests*', slow('POST'));
+  await pa.route('**/rest/v1/friend_requests*', hold('POST'));
   await tab(pa, 'crew');
   await pa.locator('[data-crew-tab="friends"]').click();
   let answer = pa.waitForResponse((r) => r.url().includes('/friend_requests') && r.request().method() === 'POST');
   await pa.locator('#friendName').fill(c.username);
   await pa.keyboard.press('Enter');
-  await removeDipsAndFocusUndo(pa);
+  try { await removeDipsAndFocusUndo(pa); } finally { release(); }
   await answer;
   await pa.waitForTimeout(300);
   await expect(pa.locator('#toast .toast-action')).toBeFocused();
@@ -1303,12 +1310,12 @@ test('late Crew answers wait behind an Undo the user got meanwhile', async ({ br
   await expect(pa.locator('#toast')).toContainText('Request sent', { timeout: 5000 });
   // An act() answer ("Request cancelled.").
   await pa.unroute('**/rest/v1/friend_requests*');
-  await pa.route('**/rest/v1/friend_requests*', slow('DELETE'));
+  await pa.route('**/rest/v1/friend_requests*', hold('DELETE'));
   await tab(pa, 'crew');
   await pa.locator('[data-crew-tab="friends"]').click();
   answer = pa.waitForResponse((r) => r.url().includes('/friend_requests') && r.request().method() === 'DELETE');
   await pa.locator('[data-cancel-request]').click();
-  await removeDipsAndFocusUndo(pa);
+  try { await removeDipsAndFocusUndo(pa); } finally { release(); }
   await answer;
   await pa.waitForTimeout(300);
   await expect(pa.locator('#toast .toast-action')).toBeFocused();

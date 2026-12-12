@@ -184,7 +184,7 @@ export async function scheduleDay(page, dow, name) {
   await page.getByRole('tab', { name: 'Schedule', exact: true }).click();
   const day = page.locator(`#page-plan [data-day="${dow}"]`);
   await day.click();
-  const sheet = page.locator('.schedule-day-sheet');
+  const sheet = page.locator('.sheet-backdrop.open:not(.closing) .schedule-day-sheet');
   await sheet.locator('[data-schedule-pick]').click();
   await page.getByRole('dialog', { name: 'Choose workout', exact: true })
     .getByRole('option', { name: new RegExp('^' + quoteRegex(name) + '(?: |$)') }).click();

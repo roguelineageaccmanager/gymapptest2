@@ -168,7 +168,7 @@ test('split-day and Train anyway use the themed workout picker with keyboard foc
   const day = page.locator(`#page-plan [data-day="${today}"]`);
   const sheet = page.locator('.sheet-backdrop.open .choice-sheet');
   await day.click();
-  const pick = page.locator('.schedule-day-sheet [data-schedule-pick]');
+  const pick = page.locator('.sheet-backdrop.open:not(.closing) .schedule-day-sheet [data-schedule-pick]');
   const legs = sheet.getByRole('option', { name: /^Legs(?: |$)/ });
   await expect(pick).toBeFocused();
   await page.keyboard.press('Enter');
@@ -289,7 +289,7 @@ test('glass surfaces can be enabled and disabled independently of the bottom bar
   await expect(dialog).toBeHidden();
   await plan.getByRole('tab', {name:'Schedule',exact:true}).click();
   await plan.locator('.schedule-day-row').first().click();
-  await page.locator('.schedule-day-sheet [data-schedule-pick]').click();
+  await page.locator('.sheet-backdrop.open:not(.closing) .schedule-day-sheet [data-schedule-pick]').click();
   await expect(page.locator('.choice-sheet')).toHaveCSS('backdrop-filter', 'none');
 });
 
