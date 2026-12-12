@@ -205,7 +205,7 @@ async function editScheduledDay(trigger, i) {
   const result = await openSheet({
     title:scheduleDayTitle(i,when), className:'schedule-day-sheet', settleHistory:true, navigation:'close',
     body:html`<span class="field-label">Workout</span>
-      <button type="button" class="input choice-trigger schedule-workout-trigger" data-schedule-pick
+      <button type="button" class="input choice-trigger schedule-workout-trigger" data-schedule-pick autofocus
         aria-haspopup="dialog" aria-expanded="false" aria-label="Workout: ${workoutLabel()}">
         <span><b data-schedule-workout>${workoutLabel()}</b>
           <small data-schedule-detail${selected ? '' : raw(' hidden')}>${workoutDetail()}</small></span>

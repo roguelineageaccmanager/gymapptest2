@@ -27,7 +27,6 @@ export function mountLibrary(sheet, select, valid, {saved, missing} = {}) {
       else status.textContent = 'Enter a complete EAN or UPC.';
       return;
     }
-    if (query.length < 2) return;
     searchTimer = setTimeout(()=>searchFoods(query,current),120);
   };
   async function searchFoods(query,current) {

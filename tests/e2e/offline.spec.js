@@ -153,12 +153,12 @@ test('rename and delete a workout keep the schedule consistent', async ({ page }
   await page.goBack();
   await page.getByRole('tab', {name:'Schedule',exact:true}).click();
   const dow = (new Date().getDay() + 6) % 7;
-  await expect(page.locator(`[data-day="${dow}"] b`)).toHaveText('Upper A');
+  await expect(page.locator(`[data-day="${dow}"] .schedule-day-copy strong`)).toHaveText('Upper A');
   await page.getByRole('tab', {name:'My workouts',exact:true}).click();
   await page.locator('[data-edit="Upper A"]').click();
   await page.locator('[data-delete]').click();
   await sheetAction(page, 'Delete');
   await page.getByRole('tab', {name:'Schedule',exact:true}).click();
   // A day whose workout was deleted is unplanned again ("None"), not silently Rest.
-  await expect(page.locator(`[data-day="${dow}"] b`)).toHaveText('No workout');
+  await expect(page.locator(`[data-day="${dow}"] .schedule-day-copy strong`)).toHaveText('Nothing planned');
 });

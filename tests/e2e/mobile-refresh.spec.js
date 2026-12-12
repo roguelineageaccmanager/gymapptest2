@@ -685,7 +685,6 @@ test('shared appearance colors cover icon buttons, selected controls, fields and
   await expect(page.locator('#weightInput')).toHaveCSS('background-color', 'rgb(34, 51, 68)');
   await createWorkout(page, 'Upper', ['Dips']);
   await expect(page.locator('[data-edit="Upper"] .routine-mark')).toHaveCSS('background-color', 'rgb(170, 102, 68)');
-  await page.evaluate(async () => { const { account } = await import('/js/cloud/sync.js'); account.user = { id: '00000000-0000-4000-8000-000000000001' }; });
   await page.locator('[data-edit="Upper"]').click();
   await expect(page.locator('#page-plan .editor-top .eyebrow')).toHaveCount(0);
   await expect(page.locator('#page-plan .editor-top h1')).toHaveText('Upper');

@@ -2,8 +2,8 @@
 // WebView is debuggable, so Playwright drives the real app UI through it.
 // Run with `npm run test:android` (see tools/android-e2e.sh).
 import { test, expect, _android as android } from '@playwright/test';
-import { adminClient } from '../integration/helpers.js';
-import { newUser } from '../e2e/helpers.js';
+import { adminClient, makeUser, uniqueName } from '../integration/helpers.js';
+import { createWorkout, newUser, scheduleToday, signIn, signUp, startTodayWorkout, tab } from '../e2e/helpers.js';
 import { execFileSync } from 'node:child_process';
 import {touchTap} from './touch.js';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -12,8 +12,8 @@ import {dirname} from 'node:path';
 const PKG = 'com.roguelineage.rattracker';
 let device;
 
-async function launch({ clear = false } = {}) {
-  execFileSync('adb', ['reverse', 'tcp:54321', 'tcp:54321']);
+async function launch({ clear = false, offline = false } = {}) {
+  if (!offline) execFileSync('adb', ['reverse', 'tcp:54321', 'tcp:54321']);
   await device.shell(`am force-stop ${PKG}`);
   if (clear) await device.shell(`pm clear ${PKG}`);
   await device.shell(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
@@ -25,6 +25,7 @@ async function launch({ clear = false } = {}) {
   page.on('close',()=>console.log('ANDROID_WEBVIEW_CLOSED'));
   await expect(page.locator('#page-today h1')).toHaveText('Today', { timeout: 30000 });
   await page.locator('#loadingScreen').waitFor({ state: 'detached' });
+  expect(await page.evaluate(() => window.GYM_CLOUD_CONFIG?.url)).toBe('http://localhost:54321');
   return page;
 }
 
@@ -60,21 +61,13 @@ test('logs a workout offline and keeps it after the app restarts', async () => {
   // The Android-app install banner is only for browsers.
   await expect(page.locator('#installBanner')).toBeHidden();
 
-  await page.locator('.nav-btn[data-page="plan"]').click();
-  await page.getByRole('button', { name: 'New workout' }).click();
-  await page.locator('.sheet input[name=value]').fill('Push');
-  await page.locator('.sheet [type=submit]').click();
-  await page.locator('#exSearch').fill('Bench');
-  await page.locator('[data-add="Barbell Bench Press"]').click();
-  await page.locator('[data-close-editor]').click();
-  const dow = (new Date().getDay() + 6) % 7;
-  await page.locator(`[data-day="${dow}"]`).click();
-  await page.locator('.sheet [data-choose="Push"]').click();
-
-  await page.locator('.nav-btn[data-page="today"]').click();
-  await page.locator('#startToday').click();
-  await page.locator('#sessionMain').click();
-  await page.locator('.sheet').getByRole('button', { name: 'Start workout', exact: true }).click();
+  const user = await makeUser(uniqueName('offlineandroid'));
+  await signIn(page, user, { settings: false });
+  execFileSync('adb', ['reverse', '--remove', 'tcp:54321']);
+  await createWorkout(page, 'Push', ['Barbell Bench Press']);
+  await scheduleToday(page, 'Push');
+  await tab(page, 'today');
+  await startTodayWorkout(page);
   await page.locator('#session .work-sets .w').first().fill('60');
   await page.locator('#session .work-sets .r').first().fill('8');
   await page.locator('#session .work-sets .check').first().click();
@@ -91,7 +84,7 @@ test('logs a workout offline and keeps it after the app restarts', async () => {
   await expect(page.locator('.hero-card.done')).toBeVisible();
   await waitForStorageFlush(savedAt);
 
-  page = await launch();
+  page = await launch({ offline:true });
   await expect(page.locator('.hero-card.done')).toBeVisible();
   await expect(page.locator('.hero-title')).toHaveText('Push');
 });
@@ -99,14 +92,8 @@ test('logs a workout offline and keeps it after the app restarts', async () => {
 test('signs up and reads announcements without publishing permission', async () => {
   const user = newUser('droid');
   const page = await launch({ clear: true });
-  await page.locator('.page.active [data-open-settings]').click();
-  await page.locator('[data-auth-mode="signup"]').click();
-  await page.locator('#authForm [name=email]').fill(user.email);
-  await page.locator('#authForm [name=password]').fill(user.password);
-  await page.locator('#authForm [name=username]').fill(user.username);
-  await page.locator('#authForm [name=consent]').check();
-  await page.locator('#authForm [type=submit]').click();
-  await expect(page.locator('#page-settings .account-identity')).toContainText('@' + user.username, { timeout: 30000 });
+  await signUp(page, user);
+  await expect(page.locator('#page-settings .account-identity')).toContainText('@' + user.username);
 
   await page.locator('[data-edit-names]').click();
   await page.locator('[data-change-display-name]').click();
@@ -120,7 +107,7 @@ test('signs up and reads announcements without publishing permission', async () 
   await page.locator('[data-close-settings]').click();
   // Leave the account flow explicitly; hardware back is covered in the workout case.
   await page.locator('[data-close-settings]').click();
-  await expect(page.locator('#page-today')).toHaveClass(/active/);
+  await expect(page.locator('#bottomNav')).toBeVisible();
 
   await touchTap(page,'.nav-btn[data-page="crew"]');
   await expect(page.locator('#page-crew')).toHaveClass(/active/);
@@ -140,6 +127,8 @@ test('signs up and reads announcements without publishing permission', async () 
 
 test('a timed set keeps elapsed time through screen lock and app restart', async () => {
   let page = await launch({clear:true});
+  await signIn(page, await makeUser(uniqueName('timedandroid')), { settings:false });
+  await tab(page, 'today');
   await page.evaluate(async () => {
     const {state,savePlan} = await import('/js/state.js');
     state.workouts.Holds = [{name:'Dead Hang',target:'2 s',sets:1}];

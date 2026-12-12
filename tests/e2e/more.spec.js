@@ -1727,6 +1727,7 @@ test('late answers to sign-in and a manual update check wait behind an Undo', as
   // Sign-in.
   const u = await makeUser(uniqueName('lsi'));
   let page = await (await newPhone(browser)).newPage();
+  await page.addInitScript(id => localStorage.setItem('gymSyncState', JSON.stringify({ accountId: id })), u.id);
   await open(page);
   await page.route('**/auth/v1/token*', async (r) => { await new Promise((res) => setTimeout(res, 1500)); return r.continue(); });
   const form = page.locator('#accountGate #authForm');
@@ -1932,6 +1933,8 @@ test('an open workout follows a sync that defuses its exercise names', async ({ 
     (await import('/js/core/store.js')).emit('gym:plan-updated');
   });
   await expect(page.locator('#ex-title-0')).toHaveText('Press ‹b>');
+  await expect(card.locator('.work-sets .r').first()).toHaveValue('5');
+  await card.locator('.work-sets .check').first().click();
   // Stored at once (the phone may close before Finish).
   const stored = await page.evaluate(() => ({ drafts: Object.values(JSON.parse(localStorage.getItem('gymDrafts') || '{}')).flatMap((d) => Object.keys(d.ex || {})), lastUsed: Object.keys(JSON.parse(localStorage.getItem('gymLastUsed') || '{}')) }));
   expect(stored.drafts).toEqual(['Press ‹b>']);

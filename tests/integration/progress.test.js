@@ -51,7 +51,11 @@ it('collaborator invitations stay private and accepted tags do not grant photo a
     expect((await tags(owner).update({ accepted: true }).eq('photo_id', photoId).select()).data).toEqual([]);
     expect(await tags(invited).update({ accepted: true }).eq('photo_id', photoId).select('accepted'))
       .toMatchObject({ error: null, data: [{ accepted: true }] });
+    expect(await readTags(viewer)).toMatchObject({ error: null, data: [] });
+    expect((await invited.client.from('profiles').update({ public_profile: true }).eq('id', invited.id)).error).toBeNull();
     expect(await readTags(viewer)).toMatchObject({ error: null, data: [{ photo_id: photoId, accepted: true }] });
+    expect((await invited.client.from('friend_blocks').insert({ blocker_id: invited.id, blocked_id: viewer.id })).error).toBeNull();
+    expect(await readTags(viewer)).toMatchObject({ error: null, data: [] });
     expect((await owner.client.from('friend_blocks').insert({ blocker_id: owner.id, blocked_id: invited.id })).error).toBeNull();
     expect(await readTags(invited)).toMatchObject({ error: null, data: [] });
   } finally {

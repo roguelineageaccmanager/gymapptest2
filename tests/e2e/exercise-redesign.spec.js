@@ -88,8 +88,13 @@ test('a version picker cannot save into a different account after an ownership c
  await openPlanExercise(page,'Plate-Loaded Pulldown');
  await page.locator('[data-choice=variant]').click();
  const before=await page.evaluate(()=>localStorage.getItem('gymCustomWorkouts'));
- await page.evaluate(async()=>{(await import('/js/cloud/sync.js')).account.user={id:'other-local-account'};});
- await page.getByRole('option',{name:/^One arm/}).evaluate(el => el.click());
+ const oneArm = page.getByRole('option',{name:/^One arm/});
+ await expect(oneArm).toBeVisible();
+ await oneArm.evaluate(async el => {
+   const {account} = await import('/js/cloud/sync.js');
+   account.user = {id:'other-local-account'};
+   el.click();
+ });
  expect(await page.evaluate(()=>localStorage.getItem('gymCustomWorkouts'))).toBe(before);
  await expect(page.locator('[data-ex="Plate-Loaded Pulldown"]')).toHaveCount(1);
 });

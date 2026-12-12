@@ -229,7 +229,7 @@ test('Progress preloads and incoming requests notify from Calendar', async ({ pa
   await expect(page.getByRole('tab', {name:'Calendar', exact:true})).toHaveAttribute('aria-selected','true');
   await tab(page, 'stats');
   await page.getByRole('tab', { name: 'Progress' }).click();
-  await expect(page.getByText('No progress pictures yet.')).toBeVisible();
+  await expect(page.getByText('No progress pictures yet', { exact: true })).toBeVisible();
   expect(progressReads).toBe(1);
 });
 
@@ -345,7 +345,7 @@ test('Coming up groups days by Monday, merges rest days and has no row dividers'
   // One week ahead: Sat–Sun rest, then Monday's Push and Tue–Fri rest.
   await expect(weeks.locator('h3')).toHaveText(['23 Nov – 29 Nov', '30 Nov – 6 Dec']);
   await expect(page.getByRole('heading', { name: 'Coming up' })).toHaveClass('sr-only');
-  await expect(weeks.nth(1)).toHaveCSS('border-top-width', '1px');
+  await expect(weeks.nth(1)).toHaveCSS('border-top-width', '0px');
   await expect(weeks.first().locator('.up-row')).toHaveText([/Sat–Sun\s*28–29 Nov\s*Rest\s*2 days/]);
   await expect(weeks.nth(1).locator('.up-row')).toHaveCount(2);
   await expect(weeks.nth(1).locator('.up-rest-group')).toContainText('Tue–Fri');

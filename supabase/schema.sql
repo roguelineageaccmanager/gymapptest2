@@ -3834,7 +3834,10 @@ grant insert (photo_id, owner_id, invited_id), update (accepted) on public.progr
 create policy "Viewable photos show accepted tags or your own invitations"
 on public.progress_collaborators for select to authenticated
 using (
-  (accepted or owner_id = (select auth.uid()) or invited_id = (select auth.uid()))
+  (
+    owner_id = (select auth.uid()) or invited_id = (select auth.uid())
+    or (accepted and private.can_view_profile(invited_id))
+  )
   and exists (select 1 from public.progress_photos p where p.id = photo_id)
 );
 
