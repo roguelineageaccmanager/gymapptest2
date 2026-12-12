@@ -3836,7 +3836,7 @@ on public.progress_collaborators for select to authenticated
 using (
   (
     owner_id = (select auth.uid()) or invited_id = (select auth.uid())
-    or (accepted and private.can_view_profile(invited_id))
+    or (accepted and private.is_friend(invited_id))
   )
   and exists (select 1 from public.progress_photos p where p.id = photo_id)
 );

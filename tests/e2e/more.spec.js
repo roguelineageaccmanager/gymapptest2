@@ -1933,6 +1933,7 @@ test('an open workout follows a sync that defuses its exercise names', async ({ 
     (await import('/js/core/store.js')).emit('gym:plan-updated');
   });
   await expect(page.locator('#ex-title-0')).toHaveText('Press ‹b>');
+  await expect(card.locator('.work-sets .w').first()).toHaveValue('100');
   await expect(card.locator('.work-sets .r').first()).toHaveValue('5');
   await card.locator('.work-sets .check').first().click();
   // Stored at once (the phone may close before Finish).

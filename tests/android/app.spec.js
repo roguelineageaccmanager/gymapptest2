@@ -104,9 +104,9 @@ test('signs up and reads announcements without publishing permission', async () 
   await expect(page.locator('[data-account-page]')).toBeVisible();
   await expect(page.locator('[data-account-email]')).toHaveText(user.email);
   await expect(page.getByLabel('Password hidden',{exact:true})).toBeVisible();
-  await page.locator('[data-close-settings]').click();
+  await page.locator('[data-settings-back]').click();
   // Leave the account flow explicitly; hardware back is covered in the workout case.
-  await page.locator('[data-close-settings]').click();
+  await page.locator('[data-settings-back]').click();
   await expect(page.locator('#bottomNav')).toBeVisible();
 
   await touchTap(page,'.nav-btn[data-page="crew"]');

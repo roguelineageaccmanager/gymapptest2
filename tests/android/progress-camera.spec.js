@@ -29,16 +29,20 @@ test('native camera returns a progress picture, posts to friends and removes onl
     await tab(page, 'stats');
     await page.locator('[data-stats-tab=progress]').click();
     await page.locator('[data-add-progress]').click(); await page.locator('[data-progress-camera]').click();
-    await expect.poll(() => {
-      const list = nodes();
-      if (list.some(node => node['resource-id']?.includes('permission_allow_foreground_only_button'))) {
-        tap(/permission_allow_foreground_only_button/);
-      }
-      if (list.some(node => /location/i.test(node.text || ''))) tap(/No thanks|Not now|Skip/i);
-      return list.some(node => /shutter|capture_button|Take photo/i.test([node['content-desc'], node['resource-id']].join(' ')));
-    }, { timeout: 30000 }).toBe(true);
-    if (!tap(/shutter_button|shutter button|Take photo/i)) adb(['input', 'keyevent', 'KEYCODE_CAMERA']);
-    await expect.poll(() => tap(/done_button|review_done|Done|Accept photo|Use photo/i), { timeout: 20000 }).toBe(true);
+    const shutter = /shutter|capture_button|Take (?:a )?(?:photo|picture)/i;
+    const permission = /permission_allow_(?:foreground_only_|one_time_)?button/i;
+    try {
+      await expect.poll(() => {
+        if (tap(permission) || tap(/No thanks|Not now|Skip/i)) return false;
+        return tap(shutter);
+      }, { timeout: 30000 }).toBe(true);
+      await expect.poll(() => tap(/done_button|review_done|Done|Accept photo|Use photo|btn_done|button_done/i), { timeout: 20000 }).toBe(true);
+    } catch (error) {
+      await test.info().attach('camera screen', { body:await device.screenshot(), contentType:'image/png' });
+      await test.info().attach('camera controls', { body:JSON.stringify(nodes().map(node =>
+        [node.package, node['content-desc'], node['resource-id'], node.text])), contentType:'application/json' });
+      throw error;
+    }
     await expect(page.locator('[data-progress-preview] img')).toBeVisible({ timeout: 30000 });
     const picture = await page.locator('[data-progress-preview] img').getAttribute('src'); expect(picture).toMatch(/^data:image\/jpeg;base64,/); expect(picture.length).toBeLessThanOrEqual(240000);
     await page.locator('.progress-editor [name=caption]').fill('Synthetic emulator camera');

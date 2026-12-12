@@ -77,7 +77,7 @@ async function chooseCollaborator(photoId, viewer) {
   const friends = result.data.friends;
   const friendId = await openSheet({
     title: 'Invite a collaborator',
-    body: friends.length ? html`<p class="muted small">Their profile is tagged after they accept.</p>`
+    body: friends.length ? html`<p class="muted small">After they accept, the tag is visible to friends who can see the picture.</p>`
       : html`<p class="muted">Add a friend before inviting a collaborator.</p>`,
     actions: [...friends.map(friend => ({label: '@' + friend.username, tone: 'secondary', value: friend.userId})), {label:'Cancel', tone:'ghost'}],
   });
