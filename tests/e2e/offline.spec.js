@@ -41,7 +41,7 @@ test('plan a workout, log it, and see it in calendar and stats', async ({ page }
   await tab(page, 'calendar');
   await expect(page.locator(`[data-day="${today}"]`)).toHaveClass(/logged/);
   await tab(page, 'stats'); await page.locator('[data-stats-tab=analytics]').click();
-  await expect(page.locator('.strength-lift-list [data-strength-lift] > span:nth-child(2) b').filter({hasText: /^Barbell Bench Press$/})).toBeVisible();
+  await expect(page.locator('.strength-lift-list [data-strength-lift="Barbell Bench Press"] > span:nth-child(2) b').filter({hasText: /^Bench Press$/})).toBeVisible();
   await expect(page.locator('.tiles .tile').first()).toContainText('1');
 
   await page.reload();
@@ -153,12 +153,12 @@ test('rename and delete a workout keep the schedule consistent', async ({ page }
   await page.goBack();
   await page.getByRole('tab', {name:'Schedule',exact:true}).click();
   const dow = (new Date().getDay() + 6) % 7;
-  await expect(page.locator(`[data-day="${dow}"] b`)).toHaveText('Upper A');
+  await expect(page.locator(`[data-day="${dow}"] .schedule-day-copy strong`)).toHaveText('Upper A');
   await page.getByRole('tab', {name:'My workouts',exact:true}).click();
   await page.locator('[data-edit="Upper A"]').click();
   await page.locator('[data-delete]').click();
   await sheetAction(page, 'Delete');
   await page.getByRole('tab', {name:'Schedule',exact:true}).click();
   // A day whose workout was deleted is unplanned again ("None"), not silently Rest.
-  await expect(page.locator(`[data-day="${dow}"] b`)).toHaveText('No workout');
+  await expect(page.locator(`[data-day="${dow}"] .schedule-day-copy strong`)).toHaveText('Nothing planned');
 });

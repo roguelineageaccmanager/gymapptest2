@@ -34,7 +34,7 @@ test('choose a movement, cable, one arm and cuff; switch equipment without touch
  await page.getByRole('button',{name:'Finish workout',exact:true}).click();await sheetAction(page,'Save workout');
  const logs=await page.evaluate(()=>localStorage.getItem('gymLogs'));
  expect(Object.values(JSON.parse(logs))[0][0].exercises[0]).toMatchObject({name:'Single-Arm Cable Lateral Raises',attachment:'cuff',unilateral:true});
- await tab(page,'plan');await page.locator('[data-edit="Equipment test"]').click();
+ await tab(page,'plan');await page.getByRole('tab', { name: 'My workouts', exact: true }).click();await page.locator('[data-edit="Equipment test"]').click();
  await openPlanExercise(page,'Single-Arm Cable Lateral Raises');
  await row.locator('[data-choice=exercise-equipment]').click();await option(page,'Dumbbell').click();await option(page,'Dumbbell Lateral Raise').click();await option(page,'Both arms').click();
  row=page.locator('[data-ex="Dumbbell Lateral Raise"]');

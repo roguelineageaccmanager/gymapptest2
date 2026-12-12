@@ -68,7 +68,7 @@ export function sharedRoutinesPanel() {
   return html`
     <div class="shared-plan-heading">
       <button type="button" class="btn ${enabled ? 'btn-soft' : 'btn-primary'} btn-block" data-live-workout-sharing
-        aria-pressed="${enabled}"${busyAttr(pending.has('live-workouts'))}>${enabled ? 'Stop sharing my plan' : 'Share my workout plan'}</button>
+        aria-pressed="${enabled ? 'true' : 'false'}"${busyAttr(pending.has('live-workouts'))}>${enabled ? 'Stop sharing my plan' : 'Share my workout plan'}</button>
       ${enabled ? html`<p class="muted small" role="status">Your synced workouts appear here automatically.</p>` : ''}
     </div>
     ${!shared ? html`<p class="muted" role="status">Loading shared workouts…</p>`

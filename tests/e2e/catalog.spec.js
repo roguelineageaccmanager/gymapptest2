@@ -71,8 +71,10 @@ test('new split setups are selectable with the correct working sets and rep targ
   const search = page.locator('#exSearch');
   await search.fill('Plate-Loaded Wide Row');
   await page.locator('[data-add="Plate-Loaded Wide Row"]').click();
-  await finishExercisePick(page, 'Plate-Loaded Wide Row');
-  await expect(page.locator('[data-ex="Plate-Loaded Wide Row"]')).toContainText('2 sets');
+  await finishExercisePick(page, 'Plate-Loaded Row');
+  const wideRow = page.locator('[data-ex="Plate-Loaded Row"]');
+  await expect(wideRow).toContainText('2 sets');
+  await expect(wideRow).toContainText('Wide');
   await search.fill('Stack Calf Raise');
   await page.locator('[data-add="Stack Calf Raise"]').click();
   await finishExercisePick(page, 'Stack Calf Raise');

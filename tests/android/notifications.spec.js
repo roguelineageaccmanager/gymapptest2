@@ -1,5 +1,7 @@
 import { test, expect, _android as android } from '@playwright/test';
 
+import { makeUser, uniqueName } from '../integration/helpers.js';
+import { signIn, tab } from '../e2e/helpers.js';
 import { execFileSync } from 'node:child_process';
 
 const PKG = 'com.roguelineage.rattracker';
@@ -7,6 +9,7 @@ test('ongoing workout notification survives backgrounding and stops on cancel', 
   const [device] = await android.devices();
   if (!device) throw new Error('No Android device connected');
   try {
+    execFileSync('adb', ['reverse', 'tcp:54321', 'tcp:54321']);
     await device.shell(`am force-stop ${PKG}`);
     await device.shell(`pm clear ${PKG}`);
     await device.shell(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
@@ -15,6 +18,9 @@ test('ongoing workout notification survives backgrounding and stops on cancel', 
     const page = await webview.page();
     await expect(page.locator('#page-today h1')).toHaveText('Today', { timeout: 30000 });
     await page.locator('#loadingScreen').waitFor({ state: 'detached' });
+    expect(await page.evaluate(() => window.GYM_CLOUD_CONFIG?.url)).toBe('http://localhost:54321');
+    await signIn(page, await makeUser(uniqueName('notifyandroid')), { settings:false });
+    await tab(page, 'today');
     await page.evaluate(async () => {
       const { state, savePlan } = await import('/js/state.js');
       state.workouts.Push = [{ name: 'Dips', cat: 'chest', sets: 3, target: '8', rest: 60 }];

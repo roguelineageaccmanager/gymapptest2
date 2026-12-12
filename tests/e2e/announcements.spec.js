@@ -44,6 +44,7 @@ test('regular members cannot compose despite forged metadata; rounded highlight 
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  const error=await page.evaluate(async()=>{try{await(await import('/js/cloud/announcements.js')).saveAnnouncement({title:'No',body:'No'},null,'00000000-0000-4000-8000-000000000001');}catch(e){return e.message;}});
  expect(error).toContain('permission');expect(f.writes()).toBe(0);
+ await page.getByRole('button', { name: 'Back to Friends', exact: true }).click();
  await page.locator('.page.active [data-open-settings]').click();await expect(page.locator('[data-chat-notifications],[data-web-notifications]')).toHaveCount(0);
 });
 test('switching accounts closes an unpublished announcement without posting',async({page})=>{

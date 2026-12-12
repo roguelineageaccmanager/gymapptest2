@@ -336,9 +336,8 @@ test('removing the data at sign-out works offline with an expired session', asyn
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('sb-')))).toEqual([]);
   await context.setOffline(false);
   await page.reload();
-  await expect(page.locator('#page-today h1')).toHaveText('Today');
-  await page.locator('.page.active [data-open-settings]').click();
-  await expect(page.locator('#authForm')).toBeVisible();
+  await expect(page.locator('#accountGate #authForm')).toBeVisible();
+  await expect(page.locator('#bottomNav')).toBeHidden();
 });
 
 test('restoring a backup brings back deleted workouts once, also after a day was cleared', async ({ page }) => {
@@ -939,8 +938,11 @@ test('a Crew retry reports only what it loaded, not another tab\'s old error', a
   await pa.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(pa.locator('[data-key="crew-error"]')).toBeVisible();
   await pa.locator('[data-crew-tab="announcements"]').click();
+  await expect(pa.getByRole('heading', { name: 'Announcements', exact: true })).toBeVisible();
+  await expect(pa.locator('[data-key="crew-error"]')).toHaveCount(0);
+  await pa.getByRole('button', { name: 'Back to Friends', exact: true }).click();
   failFriends = false;
-  await pa.locator('[data-retry]').first().click();
+  await pa.locator('[data-key="crew-error"] [data-retry]').click();
   await expect(pa.locator('#toast')).toContainText('Loaded');
   errors[0].length = 0;
   expect(errors.flat()).toEqual([]);
@@ -1284,15 +1286,22 @@ test('late Crew answers wait behind an Undo the user got meanwhile', async ({ br
   const { pa, errors } = await friendsPair(browser, 'lt');
   const c = await makeUser(uniqueName('ltc'));
   await createWorkout(pa, 'Upper', ['Pull-up', 'Dips', 'Plank']);
-  const slow = (method) => async (r) => { if (r.request().method() === method) await new Promise((res) => setTimeout(res, 2500)); return r.continue(); };
+  let release;
+  const hold = method => {
+    const waiting = new Promise(resolve => { release = resolve; });
+    return async route => {
+      if (route.request().method() === method) await waiting;
+      await route.continue();
+    };
+  };
   // The friend request's own message ("Request sent…").
-  await pa.route('**/rest/v1/friend_requests*', slow('POST'));
+  await pa.route('**/rest/v1/friend_requests*', hold('POST'));
   await tab(pa, 'crew');
   await pa.locator('[data-crew-tab="friends"]').click();
   let answer = pa.waitForResponse((r) => r.url().includes('/friend_requests') && r.request().method() === 'POST');
   await pa.locator('#friendName').fill(c.username);
   await pa.keyboard.press('Enter');
-  await removeDipsAndFocusUndo(pa);
+  try { await removeDipsAndFocusUndo(pa); } finally { release(); }
   await answer;
   await pa.waitForTimeout(300);
   await expect(pa.locator('#toast .toast-action')).toBeFocused();
@@ -1301,12 +1310,12 @@ test('late Crew answers wait behind an Undo the user got meanwhile', async ({ br
   await expect(pa.locator('#toast')).toContainText('Request sent', { timeout: 5000 });
   // An act() answer ("Request cancelled.").
   await pa.unroute('**/rest/v1/friend_requests*');
-  await pa.route('**/rest/v1/friend_requests*', slow('DELETE'));
+  await pa.route('**/rest/v1/friend_requests*', hold('DELETE'));
   await tab(pa, 'crew');
   await pa.locator('[data-crew-tab="friends"]').click();
   answer = pa.waitForResponse((r) => r.url().includes('/friend_requests') && r.request().method() === 'DELETE');
   await pa.locator('[data-cancel-request]').click();
-  await removeDipsAndFocusUndo(pa);
+  try { await removeDipsAndFocusUndo(pa); } finally { release(); }
   await answer;
   await pa.waitForTimeout(300);
   await expect(pa.locator('#toast .toast-action')).toBeFocused();
@@ -1725,6 +1734,7 @@ test('late answers to sign-in and a manual update check wait behind an Undo', as
   // Sign-in.
   const u = await makeUser(uniqueName('lsi'));
   let page = await (await newPhone(browser)).newPage();
+  await page.addInitScript(id => localStorage.setItem('gymSyncState', JSON.stringify({ accountId: id })), u.id);
   await open(page);
   await page.route('**/auth/v1/token*', async (r) => { await new Promise((res) => setTimeout(res, 1500)); return r.continue(); });
   const form = page.locator('#accountGate #authForm');
@@ -1836,7 +1846,7 @@ test('Crew "Try again" during a running load reports the new load', async ({ bro
   await tab(pa, 'crew');
   await expect(pa.locator('[data-retry]').first()).toBeVisible({ timeout: 10000 });
   await pa.locator('[data-crew-tab="friends"]').click();
-  await pa.locator('[data-crew-tab="announcements"]').click(); // starts a load that will fail
+  await pa.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); // starts a load that will fail
   await pa.waitForTimeout(200);
   fail = false;
   await pa.locator('[data-retry]').first().click();
@@ -1930,6 +1940,9 @@ test('an open workout follows a sync that defuses its exercise names', async ({ 
     (await import('/js/core/store.js')).emit('gym:plan-updated');
   });
   await expect(page.locator('#ex-title-0')).toHaveText('Press ‹b>');
+  await expect(card.locator('.work-sets .w').first()).toHaveValue('100');
+  await expect(card.locator('.work-sets .r').first()).toHaveValue('5');
+  await card.locator('.work-sets .check').first().click();
   // Stored at once (the phone may close before Finish).
   const stored = await page.evaluate(() => ({ drafts: Object.values(JSON.parse(localStorage.getItem('gymDrafts') || '{}')).flatMap((d) => Object.keys(d.ex || {})), lastUsed: Object.keys(JSON.parse(localStorage.getItem('gymLastUsed') || '{}')) }));
   expect(stored.drafts).toEqual(['Press ‹b>']);

@@ -1194,7 +1194,8 @@ export function initSession() {
     });
     if (changed) { saveDraft(); saveLastUsed(); }
     if (s.started && !s.existing && !s.quick && state.workouts[s.day]) {
-      const plan = sanitizeWorkout(state.workouts[s.day]);
+      const plan = sanitizeWorkout(state.workouts[s.day]).map(exercise =>
+        withLoggingSides({ ...exercise, unilateral: usesSideRows(exercise) }));
       const draft = saveDraft();
       const merged = applyRunningPlan(s.exercises, plan, draft);
       if (JSON.stringify(merged) !== JSON.stringify(s.exercises)) {
