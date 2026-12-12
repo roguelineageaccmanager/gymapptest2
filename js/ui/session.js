@@ -11,6 +11,7 @@ import { equipmentLabel, movementFor, movementVersions, changeMovement } from '.
 // touches the one that is running.
 import { $, html, render, replaceContent, appendContent, on, toast, haptic, reducedMotion, dismissUndo } from '../core/dom.js';
 import { KEYS, read, write, remove, emit, listen } from '../core/store.js';
+import { plannedOn } from '../domain/week-plan.js';
 import { ymd, parseYmd, fmtLong, fmtClock, fmtShort, relativeDay } from '../core/dates.js';
 import { pushLayer } from '../core/router.js';
 import { state, saveLogs, saveLastUsed, markSessionsDeleted, createWorkout, setWeight, savePlan, currentStrengthStats } from '../state.js';
@@ -81,7 +82,7 @@ function syncWorkoutStatus({ requestPermission = false } = {}) {
   if (state.settings.restTimers === false) { status = { ...status, restUntil: 0 }; delete a.rest; }
   let nextWorkout = '';
   const day = new Date(a.date + 'T12:00:00');
-  for (let i = 1; i <= 7; i++) { day.setDate(day.getDate() + 1); const name = state.schedule[(day.getDay() + 6) % 7]; if (name) { nextWorkout = name; break; } }
+  for (let i = 1; i <= 7; i++) { day.setDate(day.getDate() + 1); const name = plannedOn(day, state); if (name) { nextWorkout = name; break; } }
   const nextExercise = here ? s.progress.incomplete.find(name => name !== s.selected) || '' : a.status?.nextExercise || '';
   status = { ...status, exercise: workoutExerciseTitle(status.exercise), nextExercise: workoutExerciseTitle(nextExercise) };
   a.status = status;
@@ -1009,7 +1010,8 @@ async function finish() {
   state.logs[s.date] = [...list, record];
   if (!saveLogs()) {
     // Nothing was stored (phone storage full): keep the draft and the running timer.
-    state.logs[s.date] = previous;
+    if (previous) state.logs[s.date] = previous; else delete state.logs[s.date];
+    emit('gym:logs-updated', { saved: false });
     toast('This phone’s storage is full, so the workout was not saved. Your sets are kept: free up space or make a backup, then try again.', { tone: 'error', ms: 9000 });
     return;
   }

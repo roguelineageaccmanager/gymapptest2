@@ -68,6 +68,12 @@ export function weekSchedule(plan, workouts, now = new Date()) {
   }));
 }
 
+/** The workout planned on a day from today on. A week plan has its own picks for each week. */
+export function plannedOn(date, { schedule, settings, workouts }) {
+  const plan = settings?.weekPlan;
+  return (plan?.on ? weekSchedule(plan, workouts, date) : schedule)[mondayIndex(date.getDay())] || null;
+}
+
 /** True for a day from today on that has nothing (not even Rest) picked this week. */
 export function weekDayUnset(plan, i, workouts, now = new Date()) {
   if (i < mondayIndex(now.getDay())) return false;

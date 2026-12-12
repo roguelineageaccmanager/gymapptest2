@@ -32,7 +32,8 @@ export function saveRotation(rotation) {
 let day = ymd();
 export function initRotation() {
   applyRotation();
-  listen('gym:logs-updated', applyRotation);
+  // Only a stored workout moves the rotation, not one the phone could not save.
+  listen('gym:logs-updated', ({ detail }) => { if (detail?.saved !== false) applyRotation(); });
   // A rename or delete in Plan, or a plan synced from another phone.
   listen('gym:plan-updated', () => { if (rotationOn()) queueMicrotask(applyRotation); });
   listen('gym:settings-changed', () => queueMicrotask(applyRotation));

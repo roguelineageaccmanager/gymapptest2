@@ -222,7 +222,7 @@ export function addPlanRoutines(routines, schedule) {
 /** Saves history; returns false if the phone's storage is full (nothing was saved). */
 export function saveLogs({ silent = false } = {}) {
   const ok = write(KEYS.logs, state.logs);
-  emit('gym:logs-updated');
+  emit('gym:logs-updated', { saved: ok });
   if (ok && !silent) emit('gym:logs-changed');
   return ok;
 }
