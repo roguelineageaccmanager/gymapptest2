@@ -113,7 +113,8 @@ jobs:
           except subprocess.CalledProcessError:
               pass
           launch()
-          tap("Plan")
+          tap("Skip tour")
+          tap("Set up my plan", "Plan", "Plan, 7 choices to make")
           tap("New workout")
           tap(edit=True)
           shell("input","text",label)
