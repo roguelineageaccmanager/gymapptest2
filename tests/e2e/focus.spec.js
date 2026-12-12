@@ -63,7 +63,7 @@ test('adding exercises from search with the keyboard keeps focus in the results'
 
 test('closing a workout reopened from the running bar returns focus to the bar', async ({ page }) => {
   await openSignedIn(page);
-  await createWorkout(page, 'Pull', ['Lat Pulldown']);
+  await createWorkout(page, 'Pull', ['Dips']);
   await scheduleToday(page, 'Pull');
   await tab(page, 'today');
   await startTodayWorkout(page);

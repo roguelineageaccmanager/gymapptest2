@@ -21,7 +21,14 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('division and LP agree in overall, muscle, exercise, calculator and profile without changing saved data', async ({ page }) => {
-  await open(page); await tab(page,'stats');
+  await open(page);
+  await page.evaluate(async () => {
+    const { account } = await import('/js/cloud/sync.js');
+    account.user = { id: '00000000-0000-4000-8000-000000000001' };
+    account.ready = true;
+    window.dispatchEvent(new CustomEvent('gym:account'));
+  });
+  await tab(page,'stats');
   const hero = page.locator('.strength-hero');
   await expect(hero.locator('h2')).toHaveText('Platinum 4');
   await expect(hero.locator('.rank-hero-lp')).toHaveText('80 LP');

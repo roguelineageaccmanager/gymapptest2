@@ -10,7 +10,7 @@ import { exerciseDisplayName, sameExercise, workoutExerciseTitle } from '../doma
 // Plan: weekly schedule, routine library and the routine editor.
 import { sharedRoutinesPanel, loadSharing } from './sharing.js';
 import { $, html, raw, render, on, toast, busyAttr } from '../core/dom.js';
-import { DOW, fmtClock, mondayIndex, addDays, parseYmd, MONTHS_SHORT } from '../core/dates.js';
+import { DOW, fmtClock, mondayIndex, addDays, parseYmd, MONTHS_SHORT, ymd } from '../core/dates.js';
 import { animateViewArrival, go, pushLayer } from '../core/router.js';
 import { listen, read, write } from '../core/store.js';
 import { state, savePlan, saveSettings, createWorkout, deleteWorkout, planTombstones, setPlanTombstones, restImage } from '../state.js';
@@ -66,33 +66,26 @@ function muscleSetsCard() {
   </section>`;
 }
 
-// Rotation: the cycle as numbered steps, plus a note on how it moves.
+// Rotation: the order is editable in one place. The dates below are projected.
 function rotationCard() {
   const cycle = state.settings.rotation?.cycle || [];
-  return html`<section class="card plan-rotation" data-key="rotation" aria-label="Rotation">
-    <p class="schedule-up-next"><b>Up next</b> ${state.schedule[mondayIndex(new Date().getDay())] || 'Rest day'}</p><ol class="rotation-steps">${cycle.map((name, i) => html`<li class="${name && state.workouts[name] ? '' : 'rest'}"><span>${i + 1}</span>${name && state.workouts[name] ? name : 'Rest'}</li>`)}</ol>
-    <button type="button" class="btn btn-soft btn-block" data-edit-rotation>${icons.edit} Edit rotation</button></section>`;
+  return html`<section class="card plan-rotation schedule-rotation" data-key="rotation" aria-labelledby="scheduleRotationTitle">
+    <div><h3 id="scheduleRotationTitle">Workout order</h3><button type="button" class="btn btn-soft btn-sm" data-edit-rotation>${icons.edit} Edit order</button></div>
+    <ol class="rotation-steps">${cycle.map((name, i) => html`<li class="${name && state.workouts[name] ? '' : 'rest'}"><span>${i + 1}</span>${name && state.workouts[name] ? name : 'Rest'}</li>`)}</ol>
+    <p class="muted">Upcoming dates shift as you log workouts.</p></section>`;
 }
 
 const planMode = () => (weekPlanOn() && !state.settings.weekPlan.repeats ? 'this-week' : rotationOn() ? 'rotation' : 'week');
+const SCHEDULE_TYPES = [
+  {value:'week', label:'Repeat weekly', description:'Use the same days every week, with one-off changes when you need them.'},
+  {value:'this-week', label:'Plan by week', description:'Choose workouts separately for each week.'},
+  {value:'rotation', label:'Rotation', description:'Follow a workout order that advances as you log sessions.'},
+];
 // Which week the By week view shows: 0 = this week, 1 = next week, ...
 let weekOffset = 0;
 const viewDate = () => addDays(new Date(), 7 * weekOffset);
-const weekDate = i => addDays(parseYmd(weekKey(viewDate())), i);
 const weekTitle = () => (weekOffset === 0 ? 'This week' : weekOffset === 1 ? 'Next week' : `In ${weekOffset} weeks`);
 const shortDate = d => `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
-
-// By week: step between weeks, plus a one-tap copy of the week before.
-function thisWeekCard() {
-  const plan = state.settings.weekPlan, picks = weekPicks(plan, viewDate()), last = lastWeekPicks(plan, viewDate());
-  const canCopy = Object.keys(last).some(i => !Object.hasOwn(picks, i) && (last[i] === null || state.workouts[last[i]]));
-  return html`<section class="card plan-this-week" data-key="this-week" aria-label="Week">
-    <div class="plan-this-week-head"><button type="button" class="icon-btn" data-week-step="-1" aria-label="Previous week"${weekOffset <= 0 ? raw(' disabled') : ''}>${icons.back}</button>
-      <span class="plan-this-week-title" aria-live="polite"><b>${weekTitle()}</b><small>${shortDate(weekDate(0))} – ${shortDate(weekDate(6))}</small></span>
-      <button type="button" class="icon-btn" data-week-step="1" aria-label="Next week"${weekOffset >= MAX_WEEKS_AHEAD ? raw(' disabled') : ''}>${icons.chevron}</button></div>
-    ${canCopy ? html`<button type="button" class="btn btn-soft btn-sm btn-block" data-copy-last-week>${icons.copy} Copy the week before</button>` : ''}</section>`;
-}
-
 
 const setupKey = () => 'scheduleSetupLater:' + (account.user?.id || 'guest');
 const starterNames = ['Leg Press', 'Chest Press Machine', 'Machine Low Row'];
@@ -113,6 +106,53 @@ function scheduleSetupCard() {
     <button type="button" class="btn btn-ghost" data-schedule-later>Later</button></div>
   </section>`;
 }
+
+function scheduleWeek() {
+  const mode = planMode();
+  const dated = mode === 'this-week', rotating = mode === 'rotation';
+  const now = new Date(), when = dated ? viewDate() : now;
+  const start = rotating ? now : parseYmd(weekKey(when));
+  const plan = state.settings.weekPlan;
+  const picks = dated ? weekPicks(plan, when) : {};
+  const slots = dated ? weekSchedule(plan, state.workouts, when) : state.schedule;
+  const previous = dated ? lastWeekPicks(plan, when) : {};
+  const canCopy = Object.keys(previous).some(i => !Object.hasOwn(picks, i) && (previous[i] === null || state.workouts[previous[i]]));
+  const type = SCHEDULE_TYPES.find(item => item.value === mode);
+  return html`<section class="schedule-week" data-key="week" aria-labelledby="scheduleWeekTitle">
+    <header class="schedule-week-header">
+      <div class="schedule-week-date" aria-live="polite">
+        <h2 id="scheduleWeekTitle">${rotating ? 'Next 7 days' : dated ? weekTitle() : 'This week'}</h2>
+        <p>${shortDate(start)} – ${shortDate(addDays(start, 6))}</p>
+      </div>
+      <button type="button" class="btn btn-soft btn-sm schedule-type" data-schedule-type aria-haspopup="dialog" aria-label="Schedule type: ${type.label}">${type.label}${icons.chevron}</button>
+    </header>
+    ${dated ? html`<div class="schedule-week-tools" aria-label="Browse weeks">
+      <button type="button" class="icon-btn" data-week-step="-1" aria-label="Previous week"${weekOffset <= 0 ? raw(' disabled') : ''}>${icons.back}</button>
+      ${canCopy ? html`<button type="button" class="link-btn" data-copy-last-week>Copy previous week</button>` : ''}
+      <button type="button" class="icon-btn" data-week-step="1" aria-label="Next week"${weekOffset >= MAX_WEEKS_AHEAD ? raw(' disabled') : ''}>${icons.chevron}</button>
+    </div>` : ''}
+    ${rotating ? rotationCard() : ''}
+    <ol class="plan-week schedule-days">
+      ${DOW.map((_, offset) => {
+        const date = addDays(start, offset), i = mondayIndex(date.getDay()), day = DOW[i];
+        const name = Object.hasOwn(state.workouts, slots[i]) ? slots[i] : null;
+        const unset = dated ? !name && picks[i] !== null : !rotating && dayUnset(i);
+        const today = ymd(date) === ymd(now);
+        const label = name || (unset ? 'Nothing planned' : 'Rest day');
+        const body = html`<span class="schedule-day-date"><span>${today ? 'Today' : day.slice(0, 3)}</span><b>${date.getDate()}</b></span>
+          <span class="schedule-day-copy"><strong>${label}</strong>
+            ${name ? html`<small>${workoutSummary(state.workouts[name])}</small>` : ''}</span>`;
+        return html`<li data-key="wd-${i}" class="schedule-day${today ? ' is-today' : ''}${name ? '' : ' is-open'}">
+          ${rotating ? html`<div class="schedule-day-row" aria-current="${today ? 'date' : 'false'}">${body}</div>`
+            : html`<button type="button" class="schedule-day-row" data-day="${i}"
+                aria-haspopup="dialog" aria-current="${today ? 'date' : 'false'}" aria-label="${unset ? 'Plan' : 'Edit'} ${day} ${shortDate(date)}: ${label}">
+                ${body}<span class="schedule-day-arrow" aria-hidden="true">${unset ? icons.plus : icons.chevron}</span></button>`}
+        </li>`;
+      })}
+    </ol>
+  </section>`;
+}
+
 
 function scheduleSnapshot() {
   return {
@@ -143,6 +183,9 @@ function scheduleUpdate(changes, when, recurring) {
 
 const scheduleDayName = name => name || 'Rest day';
 const scheduleDayTitle = (i, when) => DOW[i] + ' ' + shortDate(addDays(parseYmd(weekKey(when)),i));
+const scheduleScope = () => html`<fieldset class="schedule-scope"><legend>Apply to</legend>
+  <label class="check-row"><input type="radio" name="scope" value="once" checked> This week only</label>
+  <label class="check-row"><input type="radio" name="scope" value="repeat"> Every week</label></fieldset>`;
 
 async function editScheduledDay(trigger, i) {
   const mode = planMode(), owner = account.user?.id, when = mode === 'this-week' ? viewDate() : new Date();
@@ -153,32 +196,79 @@ async function editScheduledDay(trigger, i) {
   const days = skip => DOW.flatMap((_, n) => n === skip ? [] : [{
     value:n, label:scheduleDayTitle(n,when), description:scheduleDayName(slots[n]),
   }]);
-  const action = await chooseOption({
-    trigger, title:scheduleDayTitle(i,when), subtitle:scheduleDayName(slots[i]),
-    options:[Object.keys(state.workouts).length ? {value:'pick',label:'Pick a workout'} : {value:'create',label:'Create a workout'},{value:'swap',label:'Swap with another day'},{value:'rest',label:'Make it a rest day'}],
+  const names = Object.keys(state.workouts);
+  const canRepeat = mode === 'week';
+  const isRest = mode === 'this-week' ? weekPicks(before.plan,when)[i] === null : !dayUnset(i) && !slots[i];
+  let selected = slots[i] || (isRest ? '' : null);
+  const workoutLabel = () => selected === null ? 'Choose a workout or rest' : scheduleDayName(selected);
+  const workoutDetail = () => selected ? workoutSummary(state.workouts[selected]) : '';
+  const result = await openSheet({
+    title:scheduleDayTitle(i,when), className:'schedule-day-sheet', settleHistory:true, navigation:'close',
+    body:html`<span class="field-label">Workout</span>
+      <button type="button" class="input choice-trigger schedule-workout-trigger" data-schedule-pick
+        aria-haspopup="dialog" aria-expanded="false" aria-label="Workout: ${workoutLabel()}">
+        <span><b data-schedule-workout>${workoutLabel()}</b>
+          <small data-schedule-detail${selected ? '' : raw(' hidden')}>${workoutDetail()}</small></span>
+        <span class="choice-chevron" aria-hidden="true">${icons.chevron}</span>
+      </button>
+      ${canRepeat ? html`<label class="toggle schedule-repeat">
+        <span><b>Repeat weekly</b><small data-schedule-repeat-label>This week only</small></span>
+        <input type="checkbox" role="switch" name="repeat" aria-label="Repeat every ${DOW[i]}">
+      </label>` : ''}
+      <div class="schedule-extra">
+        <button type="button" class="link-btn" data-schedule-swap>Swap with another day</button>
+        ${names.length ? '' : html`<button type="button" class="link-btn" data-schedule-new>Create a workout</button>`}
+      </div>`,
+    actions:[{label:'Save schedule',tone:'primary',submit:true,onClick:(close,sheet)=>{
+      const form = new FormData(sheet);
+      if (selected === null) {
+        sheet.querySelector('.form-status').textContent = 'Choose a workout or rest day.';
+        sheet.querySelector('[data-schedule-pick]').focus();
+        return;
+      }
+      close({name:selected || null, scope:form.has('repeat') ? 'repeat' : 'once'});
+    }}],
+    onMount(sheet,close) {
+      const pick = sheet.querySelector('[data-schedule-pick]');
+      pick.onclick = async () => {
+        const choice = await chooseOption({trigger:pick,title:'Choose workout',layout:'cards',selected,
+          options:[...names.map(name=>({value:name,label:name,badge:workoutBadge(name,state.settings),
+            description:workoutSummary(state.workouts[name])})),{value:'',label:'Rest day',badge:icons.minus}]});
+        if (choice === null || !pick.isConnected) return;
+        selected = choice;
+        pick.setAttribute('aria-label', 'Workout: ' + workoutLabel());
+        pick.querySelector('[data-schedule-workout]').textContent = workoutLabel();
+        const detail = pick.querySelector('[data-schedule-detail]');
+        detail.textContent = workoutDetail();
+        detail.hidden = !selected;
+        sheet.querySelector('.form-status').textContent = '';
+      };
+      const repeat = sheet.elements.namedItem('repeat');
+      if (repeat) repeat.onchange = () => {
+        sheet.querySelector('[data-schedule-repeat-label]').textContent = repeat.checked ? 'Every ' + DOW[i] : 'This week only';
+      };
+      sheet.querySelector('[data-schedule-swap]').onclick = () => close('swap');
+      const create = sheet.querySelector('[data-schedule-new]');
+      if (create) create.onclick = () => close('create');
+    },
   });
-  if (!action || !stillCurrent()) return;
-  if (action === 'create') { $('page-plan').querySelector('[data-new]')?.click(); return; }
-  let j = null, changes;
-  if (action === 'swap') {
+  if (!result || !stillCurrent()) return;
+  if (result === 'create') { $('page-plan').querySelector('[data-new]')?.click(); return; }
+  let j = null, changes, scope;
+  if (result === 'swap') {
     j = await chooseOption({trigger,title:'Swap with another day',subtitle:scheduleDayTitle(i,when)+' · '+scheduleDayName(slots[i]),options:days(i)});
     if (j === null || !stillCurrent()) return;
     changes = {[i]:slots[j] ?? null,[j]:slots[i] ?? null};
-  } else if (action === 'pick') {
-    const name = await chooseOption({trigger,title:'Pick a workout',selected:slots[i],options:Object.keys(state.workouts).map(value=>({value,label:value,badge:workoutBadge(value,state.settings)}))});
-    if (name === null || !stillCurrent()) return;
-    changes = {[i]:name};
-  } else changes = {[i]:null};
-  const canRepeat = mode === 'week';
-  const saveLabel = j === null ? 'Save change' : 'Swap ' + DOW[i].slice(0,3) + ' and ' + DOW[j].slice(0,3);
-  const scope = await openSheet({
-    title:j === null ? 'Review change' : 'Review swap', className:'schedule-review-sheet', settleHistory:true,
-    body:html`<ul class="schedule-review">${(j === null ? [i] : [i,j]).map(day=>html`<li><span>${scheduleDayTitle(day,when)}</span><b>${scheduleDayName(changes[day])}</b></li>`)}</ul>
-      ${canRepeat ? html`<fieldset class="schedule-scope"><legend>Apply to</legend>
-        <label class="check-row"><input type="radio" name="scope" value="once" checked> This week only</label>
-        <label class="check-row"><input type="radio" name="scope" value="repeat"> Every week</label></fieldset>` : ''}`,
-    actions:[{label:'Cancel'},{label:saveLabel,tone:'primary',submit:true,onClick:(close,sheet)=>close(new FormData(sheet).get('scope') || 'once')}],
-  });
+    scope = await openSheet({
+      title:'Review swap', className:'schedule-review-sheet', settleHistory:true,
+      body:html`<ul class="schedule-review">${[i,j].map(day=>html`<li><span>${scheduleDayTitle(day,when)}</span><b>${scheduleDayName(changes[day])}</b></li>`)}</ul>
+        ${canRepeat ? scheduleScope() : ''}`,
+      actions:[{label:'Swap ' + DOW[i].slice(0,3) + ' and ' + DOW[j].slice(0,3),tone:'primary',submit:true,onClick:(close,sheet)=>close(new FormData(sheet).get('scope') || 'once')}],
+    });
+  } else {
+    changes = {[i]:result.name};
+    scope = result.scope;
+  }
   if (!scope) return;
   if (!stillCurrent() || Object.values(changes).some(name=>name && !Object.hasOwn(state.workouts,name))) {
     toast('Schedule changed. Try again.');
@@ -280,7 +370,6 @@ async function editRotation() {
 
 function weekView() {
   const names = Object.keys(state.workouts);
-  const today = mondayIndex(new Date().getDay());
   return html`
     <header class="top" data-view="week"><h1>Plan</h1>
       <div class="top-actions">${streakBadge()}<button type="button" class="icon-btn" data-open-settings aria-label="Settings">${icons.settings}</button></div></header>
@@ -290,13 +379,7 @@ function weekView() {
     </div>
     <section class="plan-pane" id="plan-pane-schedule" role="tabpanel" aria-labelledby="plan-tab-schedule" data-key="schedule-pane"${planPane === 'schedule' ? '' : raw(' hidden')}>
     ${scheduleSetupCard()}
-    <div class="plan-week-heading" data-key="week-title">
-      <div class="segmented plan-mode" role="group" aria-label="Schedule type">${[['week','Repeating'],['this-week','By week'],['rotation','Rotation']].map(([id,label])=>html`<button type="button" data-plan-mode="${id}" aria-pressed="${id===planMode()?'true':'false'}">${label}</button>`)}</div></div>
-    ${planMode() === 'rotation' ? rotationCard() : planMode() === 'this-week' ? thisWeekCard() : ''}
-    <section class="card list plan-week${planMode() === 'rotation' ? ' follows-rotation' : ''}${planMode() === 'this-week' ? ' this-week' : ''}" data-key="week" aria-label="${planMode() === 'this-week' ? weekTitle() : 'Weekly schedule'}">
-      ${DOW.map((day,i)=>{ const dated = planMode() === 'this-week', ahead = dated && weekOffset > 0, picks = dated ? weekPicks(state.settings.weekPlan, viewDate()) : {}, name = ahead ? (picks[i] && state.workouts[picks[i]] ? picks[i] : null) : state.schedule[i], unset = ahead ? !Object.hasOwn(picks, i) : dayUnset(i), open = dated && !name && !Object.hasOwn(picks, i), label = name || (unset || open ? 'No workout' : 'Rest'), isToday = i === today && !ahead; return html`<button type="button" class="row row-btn week-slot${isToday?' is-today':''}${unset && !ahead?' unset':''}" aria-haspopup="dialog" data-day="${i}" data-key="wd-${i}" aria-label="${planMode() === 'rotation' ? 'Edit order for' : 'Change'} ${day}: ${unset ? 'nothing planned yet' : label}" aria-current="${isToday?'date':'false'}">
-        <span class="row-day"><span>${day.slice(0,3)}</span>${dated ? html`<small>${weekDate(i).getDate()}</small>` : ''}</span><span class="row-main"><b class="${name?'':'muted'}">${label}</b></span><span class="schedule-change">${planMode() === 'rotation' ? 'Edit order' : 'Change'}</span></button>`; })}
-    </section>
+    ${scheduleWeek()}
     ${account.statusTone === 'error' && account.status ? html`<p class="hint" role="status" data-key="schedule-sync-error">${account.status}</p>` : ''}
     </section>
     <section class="plan-pane" id="plan-pane-workouts" role="tabpanel" aria-labelledby="plan-tab-workouts" data-key="workouts-pane"${planPane === 'workouts' ? '' : raw(' hidden')}>
@@ -479,6 +562,7 @@ function trainingSettings() {
     ? state.settings.progressIncreaseKg > 0
     : Object.values(state.workouts).some(list => list.some(exercise => exercise.progressKg > 0)));
   return html`<section class="card training-settings" aria-label="Training defaults">
+    <h2 class="section-title">Workout setup</h2>
     <div class="training-setting" data-key="warmups">
       <label class="toggle"><input type="checkbox" role="switch" data-warmup-enabled ${warmupsOn?raw('checked'):''}><span><b>Automatic warm-ups</b></span></label>
       <label class="training-choice"><span>Apply to</span><select class="input" data-plan-warmup ${warmupsOn?'':raw('disabled')}>${[['first','First lift'],['all','Each lift']].map(([value,label])=>html`<option value="${value}" ${warmup===value?raw('selected'):''}>${label}</option>`)}</select></label>
@@ -489,6 +573,13 @@ function trainingSettings() {
     </div>
     <div class="training-setting" data-key="deload">
       <label class="toggle"><input type="checkbox" role="switch" data-deload ${state.settings.deloadWeek?raw('checked'):''}><span><b>Deload week</b><small>Start workouts with about 60% of their usual working sets.</small></span></label>
+    </div>
+  </section>
+  <section class="card training-settings" aria-label="Training session controls">
+    <h2 class="section-title">During a workout</h2>
+    <div class="training-setting" data-key="rest-timers">
+      <label class="toggle"><input type="checkbox" role="switch" data-plan-rest-timers ${state.settings.restTimers!==false?raw('checked'):''}><span><b>Rest timers</b><small>Start a countdown when you finish a set.</small></span></label>
+      <button type="button" class="btn btn-soft btn-sm" data-edit-rest-sound>Rest alert · ${restSound(state.settings.restSound).name}</button>
     </div>
     <div class="training-setting" data-key="weight-picker">
       <label class="toggle"><input type="checkbox" role="switch" data-plan-weight-picker ${state.settings.weightPicker?raw('checked'):''}><span><b>Tap to pick weight</b><small>Scroll to a weight when you tap the kg field.</small></span></label>
@@ -850,15 +941,16 @@ export function initPlan() {
     renderPlan();
     if (planPane === 'workouts') loadSharing('workouts');
   });
-  on(page, 'click', '[data-day]', (e, b) => planMode() === 'rotation' ? editRotation() : editScheduledDay(b,+b.dataset.day));
+  on(page, 'click', '[data-day]', (e, b) => editScheduledDay(b,+b.dataset.day));
   on(page, 'click', '[data-schedule-setup]', quickScheduleSetup);
   on(page, 'click', '[data-schedule-later]', deferScheduleSetup);
   on(page, 'click', '[data-copy-last-week]', () => { saveWeekPlan(copyLastWeek(state.settings.weekPlan, viewDate())); renderPlan(); paintPlanDot(); toast('Copied.'); });
   on(page, 'click', '[data-week-step]', (e, b) => { weekOffset = Math.min(MAX_WEEKS_AHEAD, Math.max(0, weekOffset + Number(b.dataset.weekStep))); renderPlan(); });
   on(page, 'click', '[data-edit-rotation]', () => editRotation());
-  on(page, 'click', '[data-plan-mode]', async (e, b) => {
-    const mode = b.dataset.planMode, was = planMode();
-    if (mode === was) return;
+  on(page, 'click', '[data-schedule-type]', async (e, b) => {
+    const was = planMode(), owner = account.user?.id;
+    const mode = await chooseOption({trigger:b,title:'Schedule type',selected:was,options:SCHEDULE_TYPES});
+    if (!mode || mode === was || was !== planMode() || owner !== account.user?.id) return;
     const weekPlan = state.settings.weekPlan;
     if (mode === 'this-week') {
       // Remember the weekday plan so switching back restores it.
@@ -890,6 +982,10 @@ export function initPlan() {
   on(page, 'click', '[data-edit]', (e, b) => openEditor(b.dataset.edit));
   on(page, 'change', '[data-plan-weight-picker]', (_, input) => {
     state.settings.weightPicker = input.checked;
+    saveSettings();
+  });
+  on(page, 'change', '[data-plan-rest-timers]', (_, input) => {
+    state.settings.restTimers = input.checked;
     saveSettings();
   });
   on(page, 'change', '[data-warmup-enabled]', (_, input) => {

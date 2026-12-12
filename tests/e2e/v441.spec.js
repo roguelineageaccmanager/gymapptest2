@@ -168,20 +168,21 @@ test('split-day and Train anyway use the themed workout picker with keyboard foc
   const day = page.locator(`#page-plan [data-day="${today}"]`);
   const sheet = page.locator('.sheet-backdrop.open .choice-sheet');
   await day.click();
-  const pick = sheet.getByRole('option', { name: 'Pick a workout', exact: true });
-  const legs = sheet.getByRole('option', { name: 'Legs', exact: true });
+  const pick = page.locator('.schedule-day-sheet [data-schedule-pick]');
+  const legs = sheet.getByRole('option', { name: /^Legs(?: |$)/ });
   await expect(pick).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(legs).toBeFocused();
   await page.keyboard.press('Enter');
-  await sheetAction(page, 'Save change');
+  await sheetAction(page, 'Save schedule');
   await expect(day).toHaveAccessibleName(/: Legs$/);
   await expect(day).toBeFocused();
 
   await day.click();
-  await sheet.getByRole('option', { name: 'Make it a rest day', exact: true }).click();
-  await sheetAction(page, 'Save change');
-  await expect(day).toHaveAccessibleName(/: Rest$/);
+  await pick.click();
+  await sheet.getByRole('option', { name: 'Rest day', exact: true }).click();
+  await sheetAction(page, 'Save schedule');
+  await expect(day).toHaveAccessibleName(/: Rest day$/);
   await tab(page, 'today');
   await expect(page.locator('.tab-slide-stage')).toHaveCount(0);
   await page.getByRole('button', { name: 'Train anyway' }).click();
@@ -272,7 +273,7 @@ test('glass surfaces can be enabled and disabled independently of the bottom bar
     await expect(shortcut).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(shortcut).toHaveCSS('background-image', 'none');
   }
-  for (const row of [plan.locator('.plan-week'), plan.locator('.week-slot').first(), plan.locator('.rest-alert-option')]) {
+  for (const row of [plan.locator('.plan-week'), plan.locator('.schedule-day-row').first(), plan.locator('.rest-alert-option')]) {
     await expect(row).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(row).toHaveCSS('background-image', 'none');
   }
@@ -287,7 +288,8 @@ test('glass surfaces can be enabled and disabled independently of the bottom bar
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await plan.getByRole('tab', {name:'Schedule',exact:true}).click();
-  await plan.locator('.week-slot').first().click();
+  await plan.locator('.schedule-day-row').first().click();
+  await page.locator('.schedule-day-sheet [data-schedule-pick]').click();
   await expect(page.locator('.choice-sheet')).toHaveCSS('backdrop-filter', 'none');
 });
 

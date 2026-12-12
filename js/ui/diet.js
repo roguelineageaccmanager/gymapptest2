@@ -1,7 +1,7 @@
 import {packageCanvas,scanPackage} from './package-scan.js';
 import {labelColumns,parseLabel} from '../domain/food-label.js';
 import { libraryFields, mountLibrary } from './food-library.js';
-import { validateDiary, diaryCSV, readDiaryCSV, recipeFood, goalsOn, recordGoalChange, favoriteKey } from '../domain/food-diary.js';
+import { validateDiary, diaryCSV, readDiaryCSV, recipeFood, goalsOn, recordGoalChange, favoriteKey, productAmount } from '../domain/food-diary.js';
 import { streakBadge } from './streak.js';
 import { icons } from './icons.js';
 import { switchSectionTab, animateViewArrival } from '../core/router.js';
@@ -313,7 +313,7 @@ function foodFields(row={}, removable=false, compact=false) {
   return html`<fieldset class="diet-food-fields${compact ? ' diet-food-card' : ''}" data-grams="${row.gramsPerServing || ''}" data-ml="${row.mlPerServing || ''}"><legend>Food</legend>
     ${field('food','Name',row.name || '',html`required maxlength="100" placeholder="e.g. oats"`)}
     ${field('portions',row.gramsPerServing ? 'Amount (g)' : row.mlPerServing ? 'Amount (ml)' : 'Servings',row.portions === '' ? '' : (row.portions ?? 1)*(row.gramsPerServing || row.mlPerServing || 1),html`type="number" step="any" min="0.01" max="100000" required`)}
-    ${[['Serving',row.servingAmount],['Pack',row.packAmount],['Drained pack',row.drainedAmount]].filter(([,n])=>Number.isFinite(n)&&n>0).map(([label,n])=>html`<button type="button" class="link-btn" data-food-amount="${n}">${label} · ${n} ${row.mlPerServing?'ml':'g'}</button>`)}
+    ${[['One item',row.itemAmount],['Serving',row.servingAmount],['Pack',row.packAmount],['Drained pack',row.drainedAmount]].filter(([,n])=>Number.isFinite(n)&&n>0).map(([label,n])=>html`<button type="button" class="link-btn" data-food-amount="${n}">${label} · ${n} ${row.mlPerServing?'ml':'g'}</button>`)}
     ${compact ? html`<p class="diet-row-total" data-row-total aria-live="polite"></p>` : ''}
     ${compact ? html`<details class="diet-values"><summary>Values ${row.gramsPerServing?'per 100 g':row.mlPerServing?'per 100 ml':'per serving'}${icons.chevron}</summary>` : ''}
     <div class="diet-nutrients"><p class="diet-nutrients-basis" aria-hidden="true">${row.gramsPerServing?'Per 100 g':row.mlPerServing?'Per 100 ml':'Per serving'}</p>${nutrients.map(([key,label,unit])=>{
@@ -644,7 +644,7 @@ async function editFood(meal, existing, mode='manual') {
       const savedForCode=code=>[...favorites()].reverse().find(r=>r.gtin===code)||diary().slice().reverse().find(r=>r.gtin===code);
       mountLibrary(sheet,selectFood,()=>key()===accountKey && sheet.isConnected && !sheet.closest('.sheet-backdrop')?.inert,{
         saved:code=>{const row=savedForCode(code);return row&&{...row,id:undefined,date:undefined,meal:undefined};},
-        missing(code,name){
+        missing(code,name,partial){
           // New product: the barcode goes with the food, and saving it makes the next scan instant.
           const product = {gtin:code,sourceId:'own:'+code,source:'Own entry'};
           const group = list.querySelector('fieldset');
@@ -652,7 +652,7 @@ async function editFood(meal, existing, mode='manual') {
             group.foodSnapshot = {...group.foodSnapshot,...product};
             const input = group.querySelector('[name=food]');
             if (!input.value.trim() && name) input.value = name;
-          } else selectFood({name,...product,gramsPerServing:100,portions:1});
+          } else selectFood({name,...product,...productAmount(partial || {})});
           const favorite = sheet.querySelector('[data-save-favorite]');
           if (favorite) favorite.checked = true;
           list.querySelector('.diet-missing-actions')?.remove();

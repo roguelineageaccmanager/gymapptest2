@@ -184,15 +184,14 @@ export async function scheduleDay(page, dow, name) {
   await page.getByRole('tab', { name: 'Schedule', exact: true }).click();
   const day = page.locator(`#page-plan [data-day="${dow}"]`);
   await day.click();
-  const sheet = page.locator('.sheet-backdrop.open:not(.closing)').last();
-  await sheet.getByRole('option', { name: 'Pick a workout', exact: true }).click();
-  await sheet.getByRole('option', { name, exact: true }).click();
-  const save = sheet.getByRole('button', { name: 'Save change', exact: true });
-  await save.waitFor();
-  const repeat = sheet.getByRole('radio', { name: 'Every week', exact: true });
+  const sheet = page.locator('.schedule-day-sheet');
+  await sheet.locator('[data-schedule-pick]').click();
+  await page.getByRole('dialog', { name: 'Choose workout', exact: true })
+    .getByRole('option', { name: new RegExp('^' + quoteRegex(name) + '(?: |$)') }).click();
+  const repeat = sheet.getByRole('switch', { name: /^Repeat every/ });
   if (await repeat.isVisible()) await repeat.check();
-  await save.click();
-  await expect(day.locator('.row-main b')).toHaveText(name);
+  await sheet.getByRole('button', { name: 'Save schedule', exact: true }).click();
+  await expect(day.locator('.schedule-day-copy strong')).toHaveText(name);
 }
 
 export async function scheduleToday(page, name) {

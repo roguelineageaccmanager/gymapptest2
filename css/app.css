@@ -2002,7 +2002,7 @@ html[data-wallpaper], html[data-wallpaper] :is(#loadingScreen,.session), html[da
 .workout-progress { width: 100%; grid-column: 1 / -1; }
 
 .workout-progress .progress { width: 100%; border-radius: 999px; overflow: hidden; }
-:root[data-no-backgrounds] :is(.card,.toast,.notice,.input,.stepper,.rest-bar,.section-tabs,.segmented,.muscle-rank-card,.muscle-rank-body,.strength-hero,.leaderboard-row,.ex-edit,.ex-card,.progress-post,.appearance-preview,.preview-card,.theme-tile,.routine,.session-warmups,.list,.active-btn,button:not(.nav-btn,[aria-checked=true],[aria-pressed=true],[aria-selected=true],.active,.logged,.trained),.btn,.cal-cell:not(.logged),.streak) {
+:root[data-no-backgrounds] :is(.card,.toast,.notice,.stepper,.rest-bar,.section-tabs,.segmented,.muscle-rank-card,.muscle-rank-body,.strength-hero,.leaderboard-row,.ex-edit,.ex-card,.progress-post,.appearance-preview,.preview-card,.theme-tile,.routine,.session-warmups,.list,.active-btn,button:not(.nav-btn,.input,.weight-pick,[aria-checked=true],[aria-pressed=true],[aria-selected=true],.active,.logged,.trained),.btn,.cal-cell:not(.logged),.streak) {
   background-color: transparent !important;
   background-image: none !important;
   box-shadow: none !important;
@@ -2061,14 +2061,17 @@ html[data-clear-fill] .preview-card { background: transparent; }
 .week-boxes .week-day.today { border-color: var(--calendar-edge); box-shadow: none; }
 
 /* Use surface contrast for grouping and a diffuse glow for actions. */
+:root {
+  --action-glow: 0 2px 14px -3px color-mix(in srgb, var(--glow-color, var(--accent)) var(--glow-opacity, 0%), transparent);
+}
 :root :is(.card, .settings-destinations .row, .strength-hero, .muscle-rank-card,
-  .input, .board-picker, .board-option, .theme-tile, .sheet, .section-tabs,
+  .board-picker, .board-option, .theme-tile, .sheet, .section-tabs,
   .app-section-tabs, .bottom-nav, .btn, .chip, .streak, .icon-btn, .choice-option) {
   border-color: transparent;
 }
 :root :is(.strength-hero,.muscle-rank-card summary) { box-shadow: none; }
 :root :is(.settings-destinations button, .btn-primary, .theme-tile[aria-pressed=true]) {
-  box-shadow: 0 2px 14px -3px color-mix(in srgb, var(--glow-color,var(--accent)) var(--glow-opacity,0%), transparent);
+  box-shadow: var(--action-glow);
 }
 #page-settings .settings-destinations button { background: transparent; box-shadow: none; border: 0; padding-inline: 0; color: var(--text); }
 .settings-destinations h2 { margin: 0; font-size: 1.1rem; }
@@ -2749,9 +2752,9 @@ input[type=range] { --track: color-mix(in srgb, var(--fill-color) 22%, transpare
 .workout-ready .ready-head { min-width: 0; }
 .workout-ready .hero-title { font-size: clamp(26px, 7.5vw, 34px); margin: 4px 0 2px; }
 .workout-ready .ready-facts { margin: 0; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.ready-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; border-radius: var(--r-md); background: color-mix(in srgb, var(--text) 4%, transparent); padding: 4px 12px; }
+.ready-list { list-style: none; margin: 0; display: grid; gap: 4px; border-radius: var(--r-md); background: color-mix(in srgb, var(--text) 4%, transparent); padding: 4px 12px; }
 .ready-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 8px 0; font-size: 14px; font-weight: 600; }
-.ready-list li + li { border-top: 1px solid color-mix(in srgb, var(--text) 6%, transparent); }
+:root:not([data-no-backgrounds]) .ready-list li + li { border-top: 1px solid color-mix(in srgb, var(--text) 6%, transparent); }
 .ready-list li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ready-list li small { flex: none; color: var(--muted); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .ready-list .ready-more { color: var(--muted); font-size: 12px; justify-content: flex-start; }
@@ -2761,17 +2764,16 @@ input[type=range] { --track: color-mix(in srgb, var(--fill-color) 22%, transpare
 .up-row.rest { min-height: 40px; padding-block: 6px; opacity: .7; }
 .up-row.rest .up-name { font-size: 14px; }
 .up-row.rest .up-day b { font-size: 13px; }
-.fuel-card { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: -4px 0 16px; }
-.fuel-item { display: grid; gap: 4px; padding: 10px 12px; border: 0; border-radius: var(--r-md); background: var(--surface); color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+.fuel-card { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: -4px 0 16px; }
+.fuel-item { display: grid; gap: 4px; min-width: 0; padding: 10px 12px; border: 0; border-radius: var(--r-md); background: var(--surface); color: var(--text); text-align: left; font: inherit; cursor: pointer; }
 .fuel-label { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
-.fuel-value { font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fuel-value { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .fuel-value b { font-size: 17px; }
 .fuel-value small { font-size: 11px; color: var(--muted); }
 .fuel-item progress { appearance: none; -webkit-appearance: none; width: 100%; height: 4px; border: 0; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .fuel-item progress::-webkit-progress-bar { background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .fuel-item progress::-webkit-progress-value { background: var(--accent); border-radius: 99px; }
 .fuel-item progress::-moz-progress-bar { background: var(--accent); border-radius: 99px; }
-.fuel-item:active { scale: .98; }
 /* Plan: rest days in the weekly schedule are quieter than workout days. */
 .plan-week .row-main b.muted { color: var(--dim, var(--muted)); font-weight: 600; }
 
@@ -2809,7 +2811,7 @@ input[type=range] { --track: color-mix(in srgb, var(--fill-color) 22%, transpare
 /* Today: the week row and the Coming up list sit on cards like the rest of the screen. */
 #page-today .week:not(.week-boxes) { padding: 10px 6px; margin: 0 0 14px; border: 0; border-radius: var(--r-lg); background: var(--surface); }
 #page-today .up-weeks { margin-top: 4px; padding: 4px 12px; border-radius: var(--r-lg); background: var(--surface); }
-#page-today .up-weeks > section + section { border-top-color: color-mix(in srgb, var(--text) 8%, transparent); }
+#page-today .up-weeks > section + section { border-top: 0; }
 #page-today > [data-more] { margin-top: 8px; }
 :root[data-no-backgrounds] #page-today :is(.week:not(.week-boxes), .up-weeks) { background: transparent; }
 
@@ -3570,7 +3572,7 @@ html:root .food-sheet .diet-nutrients-basis { grid-column: 1 / -1; margin: 3px 0
 .ready-list li { align-items: center; }
 .ready-list .ready-name { display: grid; min-width: 0; }
 .ready-list .ready-top { display: block; font-style: normal; font-size: 11px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ready-list.scrolls { max-height: calc(3 * 46px + 8px); }
+.ready-list.scrolls { max-height: calc(3 * 46px + 16px); }
 .ready-list.scrolls li { min-height: 46px; }
 .workout-ready .ready-actions { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; margin-top: 2px; }
 .workout-ready .ready-actions .btn { min-height: 48px; padding: 0 14px; white-space: nowrap; }
@@ -3578,8 +3580,12 @@ html:root #page-today .ready-start { background: var(--selected-bg, var(--accent
 .ready-start .icon { width: 16px; height: 16px; fill: currentColor; }
 /* Saved workout: summary tiles under the name, button beside the first two lines. */
 #page-today .hero-card.done .btn-row { grid-row: 1 / span 2; }
-#page-today .hero-card.done .post-stats { grid-column: 1 / -1; list-style: none; padding: 0; margin: 6px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.post-stats li { min-width: 0; padding: 8px 10px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--text) 5%, transparent); }
+#page-today .hero-card.done .post-stats {
+  grid-column: 1 / -1; list-style: none; padding: 0; margin: 6px 0 0;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
+}
+.post-stats li { min-width: 0; padding: 8px 10px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--text) 6%, transparent); }
+.post-stats small { display: block; line-height: 1.3; }
 .post-stats b { display: block; font-size: 17px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .post-stats small { font-size: 12px; color: var(--muted); }
 .post-stats .post-pr b, .post-stats .post-up b { color: var(--accent-text); }
@@ -3592,7 +3598,8 @@ html:root #page-today .ready-start { background: var(--selected-bg, var(--accent
 .rest-next { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: var(--r-md); background: color-mix(in srgb, var(--text) 5%, transparent); }
 .rest-next b { flex: none; color: var(--text); }
 .rest-next span { min-width: 0; text-align: right; overflow-wrap: anywhere; }
-/* Coming up: tighter rows; a run of rest days is one quiet row. */
+/* Coming up: a run of rest days shares one row. */
+#page-today .up-list { display: grid; gap: 4px; }
 #page-today .up-row { min-height: 44px; padding: 6px 2px; gap: 12px; }
 #page-today .up-day { display: flex; align-items: baseline; gap: 6px; width: auto; min-width: 92px; white-space: nowrap; }
 #page-today .up-day b { display: inline; font-size: 14px; }
@@ -3847,26 +3854,22 @@ html:root [data-key="appearance"] .theme-tile { min-width: 0; overflow: hidden; 
     radial-gradient(circle at 52px 188px, var(--star) 0 .8px, transparent 1.4px);
   background-size: 197px 211px; background-repeat: repeat; opacity: .5;
 }
-@media (prefers-reduced-motion: no-preference) {
-  :root[data-star-background] .sheet::before { animation: star-fall-a 38s linear infinite, star-twinkle 7.3s ease-in-out -2s infinite alternate; }
-}
 /* The appearance preview shows the clear look: no solid screen behind it, so the
    stars and wallpaper show through like on the real pages. Pinned, it blurs what scrolls under it. */
 :root[data-no-backgrounds]:not([data-wallpaper]):is([data-keep-outlines], [data-star-background]) .appearance-preview .preview-screen { background: transparent; }
 :root:is([data-keep-outlines], [data-star-background]) .appearance-preview { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 :root[data-keep-outlines] .appearance-preview:not(:focus-visible) { outline: 1px solid var(--keep-outline); outline-offset: -1px; }
 
-/* Plan with clear backgrounds: deload is a card like the others (clear + outline), with
-   the same gap; Rest day and Rest alert share one card instead of two framed rows. */
+/* Rest controls share one frame and use spacing between the two actions. */
 html:root #page-plan .plan-deload { margin: 12px 0; }
 :root[data-no-backgrounds] #page-plan .plan-deload { background: transparent !important; }
 :root[data-keep-outlines] #page-plan .plan-deload:not(:focus-visible) { outline: 1px solid var(--keep-outline); outline-offset: -1px; }
-html:root #page-plan .plan-muscles { margin-bottom: 0; }
-html:root #page-plan .plan-rest { display: grid; gap: 0; padding: 4px 14px; border: 1px solid var(--line); border-radius: 18px; }
+html:root #page-plan .plan-rest { display: grid; gap: 4px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 18px; }
+html:root[data-no-backgrounds] #page-plan .plan-rest { background: transparent; }
 html:root:not([data-no-backgrounds]) #page-plan .plan-rest { background: var(--surface); }
 :root[data-keep-outlines] #page-plan .plan-rest:not(:focus-visible) { outline: 1px solid var(--keep-outline); outline-offset: -1px; }
-html:root #page-plan .plan-rest > .routine { background: transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 0; padding-inline: 0; outline: 0; }
-html:root #page-plan .plan-rest > .routine + .routine { border-top: 1px solid var(--keep-outline, var(--line)) !important; }
+html:root #page-plan .plan-rest > .routine { background: transparent !important; border: 0; box-shadow: none !important; padding-inline: 0; }
+html:root #page-plan .plan-rest > .routine:not(:focus-visible) { outline: 0; }
 
 /* Stats > Rank: summary row as tiles in one box (like the analytics tiles); the strength
    score card shows the latest score and its 30-day change in the header like Body weight. */
@@ -4491,8 +4494,8 @@ html:root:not([data-button-finish]) body :is(#page-today .ready-start, #session 
 html[data-workout-docked] #session .session-dock { position: relative; inset: auto; flex: none; }
 html[data-workout-docked] #session .session-scroll { padding-bottom: 0; scroll-padding-bottom: 0; }
 
-:root[data-button-finish] {
-  --finish-fill: var(--control-bg, var(--surface-2));
+:root {
+  --finish-fill: var(--control-bg, var(--surface));
   --finish-ink: var(--button-text, var(--control-ink, var(--text)));
 }
 :root:is([data-button-finish="tinted"],[data-button-finish="glass"]) {
@@ -4506,10 +4509,17 @@ html[data-workout-docked] #session .session-scroll { padding-bottom: 0; scroll-p
 @media not (prefers-reduced-transparency: reduce) {
   :root[data-button-finish="glass"] { --finish-sheen: linear-gradient(145deg, color-mix(in srgb, var(--text) 14%, transparent), transparent 68%); }
 }
-html:root[data-button-finish][data-button-finish] body :is(#session #sessionMain,.btn,.catalog-pick .pick):not(.btn-danger,.danger,:disabled,[aria-disabled="true"]) {
-  background: var(--finish-sheen, none), var(--finish-fill) !important;
-  color: var(--finish-ink) !important;
-  box-shadow: inset 0 0 0 1px var(--keep-outline, color-mix(in srgb, var(--text) 24%, transparent)) !important;
+/* Outlines belong to filled control variants, not to links, tabs or rows. */
+:root[data-button-finish="outline"] :is(.btn-secondary, .btn-soft, .icon-btn, .chip):not(:focus-visible, .on, [aria-pressed="true"], [aria-checked="true"]) {
+  box-shadow: inset 0 0 0 1px var(--keep-outline, color-mix(in srgb, var(--text) 24%, transparent));
+}
+:is(.food-library-link, .session-edit-plan) {
+  background: var(--finish-fill);
+  color: var(--finish-ink);
+}
+:root[data-no-backgrounds] .exercise-library-action {
+  background: transparent;
+  color: var(--text);
 }
 
 /* Hidden tour layers and the decorative sample must not intercept taps. */
@@ -4518,28 +4528,95 @@ html:root[data-button-finish][data-button-finish] body :is(#session #sessionMain
 #page-settings .preview-slot { pointer-events: none; }
 
 html:root body #page-plan .plan-week { grid-template-columns: minmax(0, 1fr); gap: 2px; }
-html:root body #page-plan .plan-week .week-slot { min-height: 48px; }
-.schedule-change {
-  flex: none;
-  padding: 6px 11px;
-  border: 1px solid var(--keep-outline, color-mix(in srgb, var(--text) 20%, transparent));
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--control-bg, var(--surface-2)) 70%, transparent);
-  color: var(--button-text, var(--text));
-  font-size: 13px;
-  font-weight: 700;
-}
-.schedule-setup { display: grid; gap: 8px; margin-bottom: 12px; }
-.schedule-setup h3 { font-size: 16px; }
-.schedule-setup-actions, .schedule-up-next { display: flex; align-items: center; gap: 8px; }
 .schedule-review { list-style: none; padding: 0; margin: 0 0 10px; }
 .schedule-review li { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
 .schedule-review li b { min-width: 0; text-align: right; overflow-wrap: anywhere; }
+.schedule-extra { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.schedule-extra .link-btn { min-height: 44px; }
 .schedule-scope { display: grid; gap: 3px; border: 0; padding: 0; }
-.schedule-starter { margin-bottom: 10px; }
-.schedule-starter p { color: var(--muted); font-size: 13px; }
+.schedule-week {
+  display: grid;
+  gap: 10px;
+}
+.schedule-week-header, .schedule-rotation > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.schedule-week-date h2 { font-size: clamp(20px, 6vw, 25px); line-height: 1.15; letter-spacing: -.025em; }
+.schedule-week-date p, .schedule-rotation p { margin: 3px 0 0; color: var(--muted); font-size: 13px; }
+.schedule-type.btn, .schedule-rotation .btn { flex: none; gap: 6px; min-height: 44px; padding-inline: 10px; font-size: 12px; }
+.schedule-type .icon { width: 15px; height: 15px; }
+.schedule-week-tools { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+.schedule-week-tools .link-btn { min-height: 44px; margin-inline: auto; }
+.schedule-rotation h3 { font-size: 15px; }
+html:root body #page-plan .schedule-days {
+  list-style: none;
+  gap: 2px;
+  margin: 0;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 20px;
+}
+.schedule-day { min-width: 0; }
+.schedule-day-row {
+  display: grid;
+  grid-template-columns: 49px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 54px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+.schedule-day:first-child .schedule-day-row { border-radius: 18px 18px 0 0; }
+.schedule-day:last-child .schedule-day-row { border-radius: 0 0 18px 18px; }
+.schedule-day-date { display: grid; align-content: center; justify-items: center; line-height: 1.2; min-height: 46px; border-radius: 13px; }
+.schedule-day-date span { font-size: 11px; color: var(--muted); }
+.schedule-day-date b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.schedule-day.is-today .schedule-day-row { background: color-mix(in srgb, var(--selected-bg, var(--accent)) 14%, transparent); }
+.schedule-day.is-today .schedule-day-date { background: var(--selected-bg, var(--accent)); color: var(--selected-ink, var(--accent-ink)); }
+.schedule-day.is-today .schedule-day-date span { color: inherit; }
+.schedule-day-copy { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.schedule-day-copy strong { line-height: 1.24; font-size: 15px; }
+.schedule-day-copy small { color: var(--muted); font-size: 12px; }
+.schedule-day.is-open .schedule-day-copy { color: var(--muted); }
+.schedule-day-arrow { display: grid; place-items: center; width: 22px; color: var(--accent-text); }
+.schedule-day-arrow .icon { width: 17px; height: 17px; }
+button.schedule-day-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (hover: hover) {
+  button.schedule-day-row:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
+}
+.schedule-day-sheet .sheet-body { padding-block: 4px; }
+.schedule-day-sheet .field-label { margin-bottom: 5px; }
+.schedule-workout-trigger { padding-block: 10px; min-height: 52px; }
+.schedule-workout-trigger > span:first-child { white-space: normal; overflow-wrap: anywhere; }
+.schedule-workout-trigger small, .schedule-repeat small { color: var(--muted); font-size: 12px; }
+.schedule-workout-trigger small:not([hidden]), .schedule-repeat :is(b, small) { display: block; }
+.schedule-repeat {
+  justify-content: space-between; min-height: 48px; margin-top: 8px; padding-block: 6px;
+}
+.schedule-scope input { accent-color: var(--accent); }
+.choice-cards { gap: 7px; }
+html:root .choice-cards .choice-option {
+  min-height: 54px; padding: 8px 12px; border: 0; border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--text) 7%, var(--surface)) !important; color: var(--text);
+}
+.choice-cards .choice-option small { margin-top: 2px; color: var(--muted); }
+.choice-cards .choice-badge { border: 0; font-size: 15px; color: var(--accent-text); }
+.choice-cards .choice-badge .icon { width: 16px; height: 16px; }
+html:root .choice-cards .choice-option[aria-selected="true"] { background: color-mix(in srgb, var(--selected-bg, var(--accent)) 23%, var(--surface)) !important; }
+.choice-cards .choice-check, .choice-cards .choice-option[aria-selected="true"] .choice-check { border: 0; background: transparent; color: var(--accent-text); }
+.choice-cards .choice-option:focus-visible { outline-offset: -2px; }
 
 .plan-pane[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .plan-pane:not([hidden]) { animation: plan-pane-enter .22s var(--ease, ease-out) both; }
+  @keyframes plan-pane-enter {
+    from { opacity: .7; transform: translateY(5px); }
+    to { opacity: 1; transform: none; }
+  }
+}
 html:root body #page-plan .plan-section-tabs {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
   width: 100%; gap: 2px; padding: 3px; margin: 0 0 12px;
@@ -4585,6 +4662,8 @@ html:root[data-no-backgrounds] body :is(
 
 .shared-workouts-section { margin-top: 20px; }
 .training-settings { display: grid; gap: 0; }
+.training-settings > .section-title { margin: 0 0 4px; }
+.training-setting > .btn { justify-self: start; }
 .training-setting { display: grid; gap: 7px; padding-block: 10px; }
 .training-setting + .training-setting { border-block-start: 1px solid var(--line); }
 .training-setting > .toggle { min-height: 44px; margin: 0; }
@@ -4626,3 +4705,18 @@ html:root[data-no-backgrounds] body :is(
 .weight-wheel [aria-selected=true] { color: var(--text); font-weight: 800; border: 1px solid var(--line); }
 .weight-picker-exact { min-height: 44px; margin-inline: auto; display: block; }
 .weight-picker-exact[hidden], .weight-picker-sheet [data-weight-manual][hidden] { display: none; }
+
+.progress-intro { display: grid; gap: 12px; }
+.progress-intro .progress-heading { margin: 0; }
+.progress-intro .progress-heading h2 { font-size: clamp(17px, 5vw, 22px); }
+.progress-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.progress-filters > .link-btn { margin-inline-start: auto; }
+.progress-empty { display: grid; justify-items: center; gap: 8px; }
+.progress-empty > .icon { width: 30px; height: 30px; color: var(--accent-text); }
+.progress-post > footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; padding: 0 10px 8px; }
+.progress-post > footer .photo-reactions { padding: 6px 0; }
+.progress-post > footer .photo-comments-link { margin: 0; }
+.progress-collaborator, .progress-collaboration { margin: 0 14px; }
+.progress-collaborator { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--accent-text); text-align: start; }
+.progress-collaborator .icon { width: 16px; height: 16px; flex: none; }
+.progress-collaboration .btn-row { margin: 6px 0; }

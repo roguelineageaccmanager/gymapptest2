@@ -55,16 +55,16 @@ const ALL_STEPS = [
 let STEPS = ALL_STEPS;
 
 const WHATS_NEW = [
-  { page: 'plan', before: clickTab('#plan-tab-workouts'), target: '#page-plan .plan-section-tabs', title: 'What’s new in ' + APP_VERSION, text: 'Plan now has My workouts, Schedule and Training. Shared workouts sits below your own routines.' },
-  { page: 'plan', before: clickTab('#plan-tab-schedule'), target: '#page-plan .plan-week', title: 'Build your schedule', text: 'Choose Repeating, By week or Rotation. To change or swap a day, tap Change next to it.' },
-  { page: 'plan', before: clickTab('#plan-tab-training'), target: '#plan-pane-training', title: 'Set your training defaults', text: 'Turn on automatic warm-ups or weight increase suggestions once for your account. Deload week reduces working sets.' },
-  { page: 'plan', before: clickTab('#plan-tab-training'), target: '[data-key="weight-picker"]', title: 'Pick weight without typing', text: 'Turn on Tap to pick weight. In a workout, tap the kg field, scroll to the weight and apply it.' },
-  pairedDemo,
-  { page: 'stats', target: '.nav-btn[data-page="stats"]', title: 'See your strength progress', text: 'Ranks follow the full rotation or scheduled split. Your past workouts stay in your history.' },
-  { page: 'diet', before: showOverview, target: '#page-diet [data-meal="Breakfast"] .meal-add',
-    title: 'Talk with Gemini', text: 'Talk with Gemini is the first action in Add food. Send a message, a photo, or both. Review the portions before you log the meal.' },
-  { page: 'diet', before: showOverview, target: '#page-diet [data-meal="Breakfast"] .meal-add',
-    title: 'Find favorite foods', text: 'Tick Save as favorite when you log a food. Open Favorite foods in Add food to use it again, adjust its portion, or remove it from favorites.' },
+  { page: 'plan', before: clickTab('#plan-tab-workouts'), target: '.plan-section-tabs',
+    title: 'What’s new in 5.6', text: 'Plan now has three tabs. Build workouts in My workouts, decide when to train in Schedule, and set your logging defaults in Training.' },
+  { page: 'plan', before: clickTab('#plan-tab-workouts'), target: '#page-plan [data-new]',
+    title: 'Build your workouts', text: 'Tap New workout to make a routine. Tap a saved workout to edit its exercises, sets and rest times. You can use the same workout on several days.' },
+  { page: 'plan', before: clickTab('#plan-tab-schedule'), target: '#page-plan [data-schedule-type]',
+    title: 'Choose your schedule', text: 'Repeat weekly keeps the same weekdays. Plan by week lets you set each week separately. Rotation follows your workout order and advances when you log a session.' },
+  { page: 'plan', before: clickTab('#plan-tab-schedule'), target: ['#plan-pane-schedule [data-day]', '#plan-pane-schedule [data-edit-rotation]'],
+    title: 'Change a day', text: 'In a weekly schedule, tap a date to change or swap its workout. Turn on Repeat weekly to change that weekday going forward. In Rotation, use Edit order.' },
+  { page: 'plan', before: clickTab('#plan-tab-training'), target: '#plan-tab-training',
+    title: 'Set your training defaults', text: 'Training is where you adjust automatic warm-ups, weight increase suggestions, the weight picker and Deload week.' },
 ];
 
 const flag = (key, memory) => ({

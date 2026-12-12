@@ -278,6 +278,7 @@ test('saved themes share with everyone and gallery themes preserve training sett
     supabase.auth.getSession = async () => ({ data: { session: { user: { id: uid }, access_token: 'theme-test-token' } } });
     supabase.channel = () => ({ on() { return this; }, subscribe() { return this; }, unsubscribe() {} });
     const { state } = await import('/js/state.js'); state.settings.weightStep = 2.5;
+    window.dispatchEvent(new CustomEvent('gym:account'));
   }, me);
   await page.locator('.page.active [data-open-settings]').click();
   await page.locator('[data-customize="appearance"]').click();
@@ -575,6 +576,7 @@ test('leaderboard rank emblems and borders follow strength rank across board cat
     account.user = { id: '00000000-0000-4000-8000-000000000001', email: 'local@example.test' };
     account.profile = { username: 'avery' };
     account.ready = true;
+    window.dispatchEvent(new CustomEvent('gym:account'));
   });
   await tab(page, 'crew');
   await page.locator('#crew-tab-ranking').click();
@@ -687,7 +689,7 @@ test('shared appearance colors cover icon buttons, selected controls, fields and
   await page.locator('[data-edit="Upper"]').click();
   await expect(page.locator('#page-plan .editor-top .eyebrow')).toHaveCount(0);
   await expect(page.locator('#page-plan .editor-top h1')).toHaveText('Upper');
-  for (const selector of ['[data-rename]', '[data-share]']) await expect(page.locator(selector)).toHaveCSS('background-color', 'rgb(52, 52, 86)');
+  await expect(page.locator('[data-rename]')).toHaveCSS('background-color', 'rgb(52, 52, 86)');
   await openPlanExercise(page,'Dips');
   for (const selector of ['[data-field="target"]', '[data-field="note"]', '[data-field="rest"]', '.stepper']) await expect(page.locator('[data-ex="Dips"] ' + selector)).toHaveCSS('background-color', 'rgb(34, 51, 68)');
   await page.reload();
@@ -1055,10 +1057,10 @@ test('Stats Progress posts resized friend-only pictures, keeps failed uploads an
     account.user = { id: uid }; account.profile = { username: 'avery' }; account.ready = true;
     supabase.auth.getSession = async () => ({ data: { session: { user: { id: uid }, access_token: 'progress-token' } } });
     supabase.channel = () => ({ on() { return this; }, subscribe() { return this; }, unsubscribe() {} });
-    window.dispatchEvent(new CustomEvent('gym:account'));
     const canvas = document.createElement('canvas'); canvas.width = 8; canvas.height = 12; return canvas.toDataURL('image/jpeg');
   }, id);
   photos.push({ id: '00000000-0000-4000-8000-000000000003', user_id: friend, image_data: image, photo_date: '2026-10-20', caption: 'Week one', created_at: '2026-10-20T12:00:00Z', owner: { username: 'blake' } });
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('gym:account')));
   await tab(page, 'stats'); await page.locator('[data-stats-tab=analytics]').click(); await expect(page.locator('[data-stats-tab]')).toHaveText(['Your rank', 'Calendar', 'Analytics', 'Progress']);
   await page.locator('[data-stats-tab=progress]').click();
   await expect(page.locator('[data-stats-tab=progress]')).toHaveAttribute('aria-selected', 'true');
