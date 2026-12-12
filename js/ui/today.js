@@ -10,6 +10,7 @@ import { exerciseDisplayName, sameExercise } from '../domain/exercises.js';
 import { isSecondsTarget, measurement } from '../domain/measurement.js';
 import { openSession, getActive } from './session.js';
 import { pickWorkout, openDay, rankOn } from './calendar.js';
+import { plannedOn } from '../domain/week-plan.js';
 import { rankBadge } from './strength.js';
 import { icons } from './icons.js';
 import { gymDatesTeaser } from './gym-dates.js';
@@ -158,7 +159,7 @@ const REST_TIPS = [
 /** The next planned workout after today, within a week: { date, name } or null. */
 function nextWorkout() {
   for (let i = 1; i <= 7; i++) {
-    const d = addDays(new Date(), i), name = state.schedule[mondayIndex(d.getDay())];
+    const d = addDays(new Date(), i), name = plannedOn(d, state);
     if (name) return { date: ymd(d), d, name };
   }
   return null;
@@ -211,7 +212,8 @@ function hero() {
       return html`<li><span class="ready-name"><span>${exerciseDisplayName(e.name)}</span><em class="ready-top">${top ? 'Last best ' + top : measurement(e) === 'seconds' ? 'Timed' : 'No sets yet'}</em></span><small>${displaySets(e)} × ${e.target || '—'}</small></li>`;
     })}</ol>` : ''}
     <div class="btn-row ready-actions"><button type="button" class="btn btn-primary ready-start" data-start-now="${name}" data-key="hero-start"${busyAttr(!list.length)}>${icons.play} Start workout</button>
-      <button type="button" class="btn btn-soft" data-start="${name}" data-key="hero-action" id="startToday"${busyAttr(!list.length)}>View workout</button></div></section>`;
+      <button type="button" class="btn btn-soft" data-start="${name}" data-key="hero-action" id="startToday"${busyAttr(!list.length)}>View workout</button>
+      <button type="button" class="btn btn-ghost ready-other" aria-haspopup="dialog" data-log-any>Other workout</button></div></section>`;
 }
 
 /** After the reminder time (8 PM by default), a nudge for water and checklist items still open today. */
@@ -250,7 +252,7 @@ function lastDone(name, today) {
 function upcoming() {
   const weeks = new Map(), now = new Date();
   for (let i = 1; i <= upcomingDays; i++) {
-    const d = addDays(now, i), ds = ymd(d), idx = mondayIndex(d.getDay()), w = state.schedule[idx];
+    const d = addDays(now, i), ds = ymd(d), idx = mondayIndex(d.getDay()), w = plannedOn(d, state);
     const monday = ymd(startOfWeek(d));
     if (!weeks.has(monday)) weeks.set(monday, []);
     const items = weeks.get(monday), previous = items.at(-1);
@@ -309,7 +311,7 @@ export function initToday() {
   // Upcoming days can be previewed (and marked as bypass) but not logged in advance.
   on(page, 'click', '[data-preview]', (e, b) => {
     const date = b.dataset.preview;
-    const name = state.schedule[mondayIndex(new Date(date + 'T12:00:00').getDay())];
+    const name = plannedOn(new Date(date + 'T12:00:00'), state);
     if (name) openSession(name, date);
   });
   on(page, 'click', '[data-week-day]', (e, b) => {

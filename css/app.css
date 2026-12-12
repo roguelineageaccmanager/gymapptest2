@@ -3576,6 +3576,8 @@ html:root .food-sheet .diet-nutrients-basis { grid-column: 1 / -1; margin: 3px 0
 .ready-list.scrolls li { min-height: 46px; }
 .workout-ready .ready-actions { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; margin-top: 2px; }
 .workout-ready .ready-actions .btn { min-height: 48px; padding: 0 14px; white-space: nowrap; }
+.workout-ready .ready-actions .ready-other { grid-column: 1 / -1; min-height: 44px; }
+@media (max-width: 350px) { .workout-ready .ready-actions .btn { padding: 0 8px; gap: 6px; font-size: 14px; } }
 html:root #page-today .ready-start { background: var(--selected-bg, var(--accent)); color: var(--selected-ink, var(--accent-ink)); border-color: transparent; }
 .ready-start .icon { width: 16px; height: 16px; fill: currentColor; }
 /* Saved workout: summary tiles under the name, button beside the first two lines. */
