@@ -28,6 +28,7 @@ test('native camera returns a progress picture, posts to friends and removes onl
     await device.shell(`am force-stop ${PKG}`);
     await device.shell(`pm clear ${PKG}`);
     await device.shell(`pm grant ${PKG} android.permission.CAMERA`);
+    await device.shell(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
     await device.shell(`am start -W -n ${PKG}/.MainActivity`);
     const page = await (await device.webView({ pkg: PKG }, { timeout: 60000 })).page();
     await expect(page.locator('#page-today h1')).toHaveText('Today', { timeout: 30000 }); await page.locator('#loadingScreen').waitFor({ state: 'detached' });
