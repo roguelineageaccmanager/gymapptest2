@@ -75,6 +75,7 @@ jobs:
                   except (subprocess.CalledProcessError, ElementTree.ParseError):
                       pass
                   time.sleep(1)
+              print(shell("cat", "/sdcard/gym-review.xml"), flush=True)
               raise RuntimeError(f"Could not find {names or 'an input field'}")
 
           def tap(*names, edit=False):
@@ -88,7 +89,7 @@ jobs:
           def workout_in_storage():
               paths=f"/data/user/0/{app}/app_webview/Default/Local Storage/leveldb"
               try:
-                  return bool(adb("exec-out","sh","-c",f"grep -aFl {label} '{paths}'/* 2>/dev/null"))
+                  return bool(shell(f"grep -aFl {label} '{paths}'/* 2>/dev/null"))
               except subprocess.CalledProcessError:
                   return False
 
