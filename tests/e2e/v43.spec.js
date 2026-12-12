@@ -1,8 +1,8 @@
-import { test, expect, open, tab, sheetAction, startTodayWorkout, openPlanExercise } from './helpers.js';
+import { test, expect, open, tab, sheetAction, startTodayWorkout, openPlanExercise, prepareOfflineAccount } from './helpers.js';
 
 test('optional warm-ups persist separately, resume as drafts and never enter working-set totals',async({page})=>{
   await page.clock.setFixedTime(new Date('2026-12-05T12:00:00Z'));
-  await page.route('**/cloud-config.js',r=>r.fulfill({contentType:'text/javascript',body:'window.GYM_CLOUD_CONFIG={url:"",anonKey:""};'}));
+  await prepareOfflineAccount(page);
   await page.addInitScript(()=>{
     if(localStorage.getItem('v43-seeded'))return;localStorage.setItem('v43-seeded','1');
     localStorage.setItem('gymCustomWorkouts',JSON.stringify({Push:[{name:'Barbell Bench Press',cat:'chest',sets:2,target:'8',rest:90}]}));
@@ -58,6 +58,7 @@ test('progress reactions show counts and toggle only the signed-in member’s re
     supabase.auth.getSession=async()=>({data:{session:{user:{id},access_token:'progress-test'}}});
     const c=document.createElement('canvas');c.width=4;c.height=4;return c.toDataURL('image/jpeg');
   },uid);
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('gym:account')));
   await tab(page,'stats');await page.locator('[data-stats-tab=progress]').click();
   const reaction=page.locator('[data-photo-reaction]');await expect(reaction).toContainText('1');await expect(reaction).toHaveAttribute('aria-pressed','false');
   await page.locator('[data-add-reaction]').click();await page.locator('[data-reaction-choice="🔥"]').click();

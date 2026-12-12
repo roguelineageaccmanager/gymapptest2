@@ -51,7 +51,7 @@ mkdir -p .android-e2e
 adb logcat -v brief '*:E' > >(sed -u -n '/FATAL EXCEPTION\|Fatal signal\|AndroidRuntime\|crash_dump\|tombstoned\|RenderProcessGone/p' > .android-e2e/native-crashes.txt) &
 crash_logger=$!
 result=0
-npx playwright test --project=android "$@" || result=$?
+npx playwright test --project=android --workers=1 "$@" || result=$?
 kill "$crash_logger" 2>/dev/null || true
 wait "$crash_logger" 2>/dev/null || true
 mkdir -p test-results

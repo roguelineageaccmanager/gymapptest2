@@ -3743,3 +3743,123 @@ $function$;
 revoke all on function public.friend_summaries() from public, anon;
 grant execute on function public.friend_summaries() to authenticated;
 notify pgrst, 'reload schema';
+
+-- ===== 20261209180000_private_food_diary.sql =====
+-- The account's full diary is private. Sharing continues to use shared_meals.
+create table public.private_food_diaries (
+  user_id uuid primary key default auth.uid() references auth.users(id) on delete cascade,
+  revision bigint not null default 1,
+  diary jsonb not null check (jsonb_typeof(diary) = 'object' and octet_length(diary::text) <= 10000000)
+);
+
+alter table public.private_food_diaries enable row level security;
+revoke all on public.private_food_diaries from public, anon, authenticated;
+grant select, insert, update on public.private_food_diaries to authenticated;
+create policy "owner can access private food diary" on public.private_food_diaries for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
+create function public.save_private_food_diary(expected_user uuid, expected_revision bigint, next_diary jsonb)
+returns boolean language plpgsql security invoker set search_path = '' as $$
+begin
+  if expected_user is null or expected_user is distinct from auth.uid() then
+    raise exception 'The signed-in account changed' using errcode = '42501';
+  end if;
+  if expected_revision is null then
+    insert into public.private_food_diaries (user_id, diary) values (expected_user, next_diary)
+      on conflict (user_id) do nothing;
+  else
+    update public.private_food_diaries set diary = next_diary, revision = revision + 1
+      where user_id = expected_user and revision = expected_revision;
+  end if;
+  return found;
+end;
+$$;
+revoke all on function public.save_private_food_diary(uuid, bigint, jsonb) from public, anon;
+grant execute on function public.save_private_food_diary(uuid, bigint, jsonb) to authenticated;
+
+-- ===== 20261210183000_live_shared_workout_plans.sql =====
+-- Listing a live workout plan is opt-in. The directory uses the existing
+-- profile audience, including private profiles, accepted friends and blocks.
+alter table public.profiles
+  add column if not exists share_workout_plan boolean not null default false;
+grant update (share_workout_plan) on public.profiles to authenticated;
+
+create function public.shared_workout_profiles()
+returns table(user_id uuid, username text, display_name text)
+language sql stable security definer set search_path = '' as $$
+  select p.id, p.username::text, p.display_name::text
+  from public.profiles p
+  join public.workout_plans w on w.user_id = p.id
+  where p.id <> (select auth.uid())
+    and p.share_workout_plan
+    and private.can_view_profile(p.id)
+    and jsonb_typeof(w.plan->'workouts') = 'object'
+    and w.plan->'workouts' <> '{}'::jsonb
+  order by coalesce(nullif(p.display_name, ''), p.username), p.id;
+$$;
+
+create function public.shared_workout_plan(member uuid)
+returns table(workout_name text, weekdays int[], exercises jsonb)
+language sql stable security definer set search_path = '' as $$
+  select split.* from public.member_workout_split(member) split
+  where exists (
+    select 1 from public.profiles p
+    where p.id = member and p.share_workout_plan and private.can_view_profile(p.id)
+  );
+$$;
+
+revoke all on function public.shared_workout_profiles() from public, anon;
+revoke all on function public.shared_workout_plan(uuid) from public, anon;
+grant execute on function public.shared_workout_profiles() to authenticated;
+grant execute on function public.shared_workout_plan(uuid) to authenticated;
+notify pgrst, 'reload schema';
+
+-- ===== 20261211202033_progress_collaborators.sql =====
+create table public.progress_collaborators (
+  photo_id uuid primary key references public.progress_photos(id) on delete cascade,
+  owner_id uuid not null references public.profiles(id) on delete cascade,
+  invited_id uuid not null references public.profiles(id) on delete cascade,
+  accepted boolean not null default false,
+  check (owner_id <> invited_id)
+);
+
+create index progress_collaborators_owner on public.progress_collaborators(owner_id);
+create index progress_collaborators_invited on public.progress_collaborators(invited_id);
+
+alter table public.progress_collaborators enable row level security;
+revoke all on public.progress_collaborators from public, anon, authenticated;
+grant select, delete on public.progress_collaborators to authenticated;
+grant insert (photo_id, owner_id, invited_id), update (accepted) on public.progress_collaborators to authenticated;
+
+create policy "Viewable photos show accepted tags or your own invitations"
+on public.progress_collaborators for select to authenticated
+using (
+  (
+    owner_id = (select auth.uid()) or invited_id = (select auth.uid())
+    or (accepted and private.is_friend(invited_id))
+  )
+  and exists (select 1 from public.progress_photos p where p.id = photo_id)
+);
+
+create policy "Photo owners invite accepted friends"
+on public.progress_collaborators for insert to authenticated
+with check (
+  owner_id = (select auth.uid()) and not accepted and private.is_friend(invited_id)
+  and exists (select 1 from public.progress_photos p where p.id = photo_id and p.user_id = (select auth.uid()))
+);
+
+create policy "Only the invited friend accepts a pending tag"
+on public.progress_collaborators for update to authenticated
+using (invited_id = (select auth.uid()) and not accepted and private.is_friend(owner_id))
+with check (invited_id = (select auth.uid()) and accepted and private.is_friend(owner_id));
+
+create policy "Photo owners and invited friends can remove tags"
+on public.progress_collaborators for delete to authenticated
+using (owner_id = (select auth.uid()) or invited_id = (select auth.uid()));
+
+notify pgrst, 'reload schema';
+
+-- ===== 20261212080744_index_progress_reactions_emoji.sql =====
+-- Cover the emoji catalog foreign key without scanning every progress reaction.
+create index if not exists progress_photo_reactions_emoji_idx
+  on public.progress_photo_reactions (emoji);

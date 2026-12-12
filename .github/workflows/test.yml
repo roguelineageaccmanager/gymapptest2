@@ -161,7 +161,7 @@ jobs:
           target: google_apis
           arch: x86_64
           # Match the SwANGLE software renderer used by tools/android-e2e.sh.
-          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim -feature -Vulkan
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim -feature -Vulkan -camera-back emulated
           script: bash tools/android-ci.sh
         env:
           ANDROID_TEST_SCOPE: ${{ inputs.android_scope }}

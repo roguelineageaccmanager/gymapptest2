@@ -3,6 +3,20 @@
 
 const cfg = window.GYM_CLOUD_CONFIG || {};
 
+export async function requestProgressCollaborators(session, method, filter, body) {
+  const query = new URLSearchParams(filter);
+  if (method === 'GET') query.set('select', 'photo_id,owner_id,invited_id,accepted,collaborator:profiles!progress_collaborators_invited_id_fkey(username)');
+  const response = await boundedFetch(cfg.url.replace(/\/$/, '') + '/rest/v1/progress_collaborators?' + query, {
+    method,
+    headers: {apikey: cfg.anonKey, Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json', Prefer: 'return=representation'},
+    ...(body ? {body: JSON.stringify(body)} : {}),
+  });
+  if (response.status === 404 && method === 'GET') return null;
+  if (response.status === 409) throw new Error('This picture already has a collaborator or an invitation.');
+  if (!response.ok) throw new Error('Could not update collaborators. Try again.');
+  return response.json();
+}
+
 export async function requestChatPush(session, action, body) {
   const route = action === 'register' ? 'rpc/register_chat_push' : action === 'settings' ? 'chat_push_settings?on_conflict=user_id' : 'chat_push_devices?id=eq.' + body.device_id + '&user_id=eq.' + session.user.id;
   const response = await boundedFetch(cfg.url.replace(/\/$/, '') + '/rest/v1/' + route, {

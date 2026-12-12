@@ -1,8 +1,8 @@
-import {test, expect, open, sheetAction} from './helpers.js';
+import {test, expect, open, sheetAction, prepareOfflineAccount } from './helpers.js';
 
 for (const glass of [false, true]) {
   test('round set controls in preview and active workouts with glass ' + glass, async ({page}) => {
-    await page.route('**/cloud-config.js', route => route.fulfill({contentType:'text/javascript', body:'window.GYM_CLOUD_CONFIG={};'}));
+    await prepareOfflineAccount(page);
     await page.addInitScript(glass => {
       localStorage.setItem('gymSettings', JSON.stringify({glassSurfaces:glass, clearBackgrounds:glass, surfaceAlpha:glass ? 0 : 100}));
       localStorage.setItem('gymCustomWorkouts', JSON.stringify({Pull:[{name:'Preacher Curl', sets:2, warmupSets:1}]}));

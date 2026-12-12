@@ -1,16 +1,15 @@
 // Flows added after the second review: password reset by code, unblocking,
 // declining and cancelling, the plan editor, undo, focus during background
 // updates, editing old sessions, drafts and full storage.
-import { openAccountSettings, test, expect, newPhone, open, tab, createWorkout, scheduleToday, sheetAction, fillPrompt, friendsPair, signInAs, trackErrors, newUser, startTodayWorkout, revealAccent, openPlanExercise, closePlanExercise } from './helpers.js';
+import { openAccountSettings, test, expect, newPhone, open, tab, createWorkout, scheduleToday, sheetAction, fillPrompt, friendsPair, signInAs, trackErrors, newUser, startTodayWorkout, revealAccent, openPlanExercise, closePlanExercise, prepareOfflineAccount } from './helpers.js';
 
-const offline = (page) => page.route('**/cloud-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
+const offline = (page) => prepareOfflineAccount(page);
 
 test('resets a forgotten password with the code from the email', async ({ page }) => {
   const { makeUser, uniqueName, adminClient, anonClient } = await import('../integration/helpers.js');
   const u = await makeUser(uniqueName('reset'));
   await open(page);
-  await page.locator('.page.active [data-open-settings]').click();
-  await page.locator('[data-forgot]').click();
+  await page.locator('#accountGate [data-forgot]').click();
   await page.locator('.sheet-backdrop.open input[name=value]').fill(u.email);
   await sheetAction(page, 'Send email');
   // Once the email is sent (a code made earlier would be replaced by it), read the code it would contain.
@@ -190,8 +189,7 @@ test('a taken username at sign-up asks for another one', async ({ page }) => {
   const owner = await makeUser(uniqueName('taken'));
   const me = { ...newUser('tk'), username: owner.username };
   await open(page);
-  await page.locator('.page.active [data-open-settings]').click();
-  await page.locator('[data-auth-mode="signup"]').click();
+  await page.locator('#accountGate [data-auth-mode="signup"]').click();
   const form = page.locator('#authForm');
   await form.locator('[name=email]').fill(me.email);
   await form.locator('[name=password]').fill(me.password);
@@ -257,7 +255,7 @@ test('a sync still running when the data is removed at sign-out does not bring i
 
 test('a workout open in one tab does not overwrite what another tab saved', async ({ browser }) => {
   const ctx = await newPhone(browser);
-  await ctx.route('**/cloud-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
+  await prepareOfflineAccount(ctx);
   const a = await ctx.newPage();
   await open(a);
   await createWorkout(a, 'Push', ['Dips']);
@@ -338,9 +336,8 @@ test('removing the data at sign-out works offline with an expired session', asyn
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('sb-')))).toEqual([]);
   await context.setOffline(false);
   await page.reload();
-  await expect(page.locator('#page-today h1')).toHaveText('Today');
-  await page.locator('.page.active [data-open-settings]').click();
-  await expect(page.locator('#authForm')).toBeVisible();
+  await expect(page.locator('#accountGate #authForm')).toBeVisible();
+  await expect(page.locator('#bottomNav')).toBeHidden();
 });
 
 test('restoring a backup brings back deleted workouts once, also after a day was cleared', async ({ page }) => {
@@ -403,8 +400,13 @@ test('signing in on one tab does not ask the question in the others', async ({ b
   const u = await makeUser(uniqueName('tabs'));
   const ctx = await newPhone(browser);
   const one = await ctx.newPage();
+  await one.addInitScript(() => {
+    if (!localStorage.getItem('gymCustomWorkouts')) {
+      localStorage.setItem('gymCustomWorkouts', JSON.stringify({ Push: [{ name: 'Dips', sets: 2, target: '8' }] }));
+    }
+  });
   await open(one);
-  await createWorkout(one, 'Push', ['Dips']);
+  await expect(one.locator('#authForm')).toBeVisible();
   const two = await ctx.newPage();
   await open(two);
   await signInAs(two, u);
@@ -418,8 +420,7 @@ test('a taken username is asked about once, not at every start', async ({ page }
   const taken = await makeUser(uniqueName('tk'));
   const user = newUser('tk2');
   await open(page);
-  await page.locator('.page.active [data-open-settings]').first().click();
-  await page.locator('[data-auth-mode="signup"]').click();
+  await page.locator('#accountGate [data-auth-mode="signup"]').click();
   const form = page.locator('#authForm');
   await form.locator('[name=email]').fill(user.email);
   await form.locator('[name=password]').fill(user.password);
@@ -456,7 +457,7 @@ test('after an error, the result of the next action is shown, and Ctrl+Z undoes'
 
 test('a routine deleted in another tab while it is open is announced and can be kept', async ({ browser }) => {
   const ctx = await newPhone(browser);
-  await ctx.route('**/cloud-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
+  await prepareOfflineAccount(ctx);
   const a = await ctx.newPage();
   await open(a);
   await createWorkout(a, 'Legs', ['Plank']);
@@ -583,8 +584,7 @@ test('the "someone else used this phone" question is asked only in the tab that 
   await expect(one.locator('#authForm')).toBeVisible({ timeout: 15000 });
   const two = await ctx.newPage();
   await open(two);
-  await tab(two, 'stats'); await two.locator('[data-stats-tab=analytics]').click();
-  await two.locator('#weightInput').focus();
+  await expect(two.locator('#accountGate #authForm')).toBeVisible();
   await one.locator('#authForm [name=email]').fill(y.email);
   await one.locator('#authForm [name=password]').fill(y.password);
   await one.locator('#authForm [type=submit]').click();
@@ -592,7 +592,8 @@ test('the "someone else used this phone" question is asked only in the tab that 
   // Positive signal: tab two knows another window handles the sign-in.
   await expect.poll(() => two.evaluate(async () => (await import('/js/cloud/sync.js')).account.status)).toBe('Finish signing in in the other window.');
   await expect(two.locator('.sheet-backdrop.open')).toHaveCount(0);
-  await expect(two.locator('#weightInput')).toBeFocused();
+  await expect(two.locator('#accountGate [role=status]')).toHaveText('Finish signing in in the other window.');
+  await expect(two.locator('.nav-btn[data-page=stats]')).toBeHidden();
   await sheetAction(one, 'Add them to my account');
   await expect.poll(() => one.evaluate(async () => (await import('/js/cloud/sync.js')).account.status), { timeout: 15000 }).toMatch(/Synced/);
 });
@@ -620,7 +621,7 @@ test('the Undo goes when the workout closes, and is out of reach under a dialog'
 
 test('calendar: the chosen day keeps its keyboard tab stop without a Jump to today button', async ({ browser }) => {
   const ctx = await newPhone(browser);
-  await ctx.route('**/cloud-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
+  await prepareOfflineAccount(ctx);
   const page = await ctx.newPage();
   await open(page);
   await tab(page, 'calendar');
@@ -643,21 +644,20 @@ test('calendar: the chosen day keeps its keyboard tab stop without a Jump to tod
   expect(ring).not.toBe(bg);
 });
 
-test('signing out elsewhere removes Share without putting focus on Delete', async ({ browser }) => {
+test('signing out elsewhere closes plan sharing and focuses the account gate', async ({ browser }) => {
   const { makeUser, uniqueName } = await import('../integration/helpers.js');
   const u = await makeUser(uniqueName('shr'));
   const ctx = await newPhone(browser);
   const page = await ctx.newPage();
   await open(page); await signInAs(page, u);
   await createWorkout(page, 'Upper', ['Dips']);
-  await page.locator('[data-edit="Upper"]').click();
-  await page.locator('[data-share]').focus();
+  await page.locator('[data-live-workout-sharing]').focus();
   const other = await ctx.newPage();
   await open(other);
   await other.evaluate(async () => (await import('/js/cloud/client.js')).supabase.auth.signOut());
-  await expect(page.locator('[data-share]')).toHaveCount(0, { timeout: 15000 });
-  expect(await page.evaluate(() => document.activeElement.matches('.danger'))).toBe(false);
-  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
+  await expect(page.locator('#authForm')).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('[data-live-workout-sharing]')).toBeHidden();
+  await expect(page.locator('#accountGateTitle')).toBeFocused();
 });
 
 test('workouts that belong to no account are defused when they join one', async ({ page }) => {
@@ -710,7 +710,7 @@ test('an Undo shown while a dialog is open waits behind it', async ({ page }) =>
 
 test('an available update banner sits above every tab and installs when tapped', async ({ page }) => {
   await offline(page);
-  await page.route('**/Version*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ version: '9.9.9' }) }));
+  await page.route('**/Version*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ version: '9.9.0' }) }));
   await open(page);
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('gym:check-update', { detail: { manual: false } })));
   await expect(page.locator('#updateBanner')).toContainText('New update available');
@@ -728,7 +728,7 @@ test('an available update banner sits above every tab and installs when tapped',
 
 test('an update found while Settings is open appears there, and a second check says so', async ({ page }) => {
   await offline(page);
-  await page.route('**/Version*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ version: '9.9.9' }) }));
+  await page.route('**/Version*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ version: '9.9.0' }) }));
   await open(page);
   await page.locator('.page.active [data-open-settings]').click();
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('gym:check-update', { detail: { manual: false } })));
@@ -862,8 +862,7 @@ test('a wrong password in one window does not make it ask when another window si
   // ...then the sign-in happens in another window, which asks.
   const two = await ctx.newPage();
   await open(two);
-  await two.locator('.page.active [data-open-settings]').click();
-  await two.locator('#authForm [name=email]').fill(y.email);
+  await two.locator('#accountGate #authForm [name=email]').fill(y.email);
   await two.locator('#authForm [name=password]').fill(y.password);
   await two.locator('#authForm [type=submit]').click();
   await expect(two.getByText('Someone else used this phone')).toBeVisible({ timeout: 15000 });
@@ -895,7 +894,7 @@ test('the signing window keeps saying it is asking for as long as its question i
 
 test('the calendar keeps the visited day as tab stop when a refresh lands while focus is elsewhere', async ({ browser }) => {
   const ctx = await newPhone(browser);
-  await ctx.route('**/cloud-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
+  await prepareOfflineAccount(ctx);
   const page = await ctx.newPage();
   await open(page);
   await tab(page, 'calendar');
@@ -939,8 +938,11 @@ test('a Crew retry reports only what it loaded, not another tab\'s old error', a
   await pa.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(pa.locator('[data-key="crew-error"]')).toBeVisible();
   await pa.locator('[data-crew-tab="announcements"]').click();
+  await expect(pa.getByRole('heading', { name: 'Announcements', exact: true })).toBeVisible();
+  await expect(pa.locator('[data-key="crew-error"]')).toHaveCount(0);
+  await pa.getByRole('button', { name: 'Back to Friends', exact: true }).click();
   failFriends = false;
-  await pa.locator('[data-retry]').first().click();
+  await pa.locator('[data-key="crew-error"] [data-retry]').click();
   await expect(pa.locator('#toast')).toContainText('Loaded');
   errors[0].length = 0;
   expect(errors.flat()).toEqual([]);
@@ -1078,7 +1080,7 @@ test('a slow friend request does not erase the next name being typed', async ({ 
 
 test('the update button is busy while it works, and a later check reports the waiting update', async ({ page }) => {
   await offline(page);
-  let version = '9.9.9';
+  let version = '9.9.0';
   await page.route('**/Version*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ version }) }));
   await open(page);
   await page.locator('.page.active [data-open-settings]').click();
@@ -1102,7 +1104,7 @@ test('the update button is busy while it works, and a later check reports the wa
 
 test('the calendar remembers a visited day in each month', async ({ browser }) => {
   const ctx = await newPhone(browser);
-  await ctx.route('**/cloud-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
+  await prepareOfflineAccount(ctx);
   const page = await ctx.newPage();
   await open(page);
   await tab(page, 'calendar');
@@ -1122,7 +1124,7 @@ test('the calendar remembers a visited day in each month', async ({ browser }) =
 
 test('an update found in the background does not replace an Undo', async ({ page }) => {
   await offline(page);
-  await page.route('**/Version*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ version: '9.9.9' }) }));
+  await page.route('**/Version*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ version: '9.9.0' }) }));
   await open(page);
   await createWorkout(page, 'Upper', ['Pull-up', 'Dips']);
   await page.locator('[data-edit="Upper"]').click();
@@ -1284,15 +1286,22 @@ test('late Crew answers wait behind an Undo the user got meanwhile', async ({ br
   const { pa, errors } = await friendsPair(browser, 'lt');
   const c = await makeUser(uniqueName('ltc'));
   await createWorkout(pa, 'Upper', ['Pull-up', 'Dips', 'Plank']);
-  const slow = (method) => async (r) => { if (r.request().method() === method) await new Promise((res) => setTimeout(res, 2500)); return r.continue(); };
+  let release;
+  const hold = method => {
+    const waiting = new Promise(resolve => { release = resolve; });
+    return async route => {
+      if (route.request().method() === method) await waiting;
+      await route.continue();
+    };
+  };
   // The friend request's own message ("Request sent…").
-  await pa.route('**/rest/v1/friend_requests*', slow('POST'));
+  await pa.route('**/rest/v1/friend_requests*', hold('POST'));
   await tab(pa, 'crew');
   await pa.locator('[data-crew-tab="friends"]').click();
   let answer = pa.waitForResponse((r) => r.url().includes('/friend_requests') && r.request().method() === 'POST');
   await pa.locator('#friendName').fill(c.username);
   await pa.keyboard.press('Enter');
-  await removeDipsAndFocusUndo(pa);
+  try { await removeDipsAndFocusUndo(pa); } finally { release(); }
   await answer;
   await pa.waitForTimeout(300);
   await expect(pa.locator('#toast .toast-action')).toBeFocused();
@@ -1301,12 +1310,12 @@ test('late Crew answers wait behind an Undo the user got meanwhile', async ({ br
   await expect(pa.locator('#toast')).toContainText('Request sent', { timeout: 5000 });
   // An act() answer ("Request cancelled.").
   await pa.unroute('**/rest/v1/friend_requests*');
-  await pa.route('**/rest/v1/friend_requests*', slow('DELETE'));
+  await pa.route('**/rest/v1/friend_requests*', hold('DELETE'));
   await tab(pa, 'crew');
   await pa.locator('[data-crew-tab="friends"]').click();
   answer = pa.waitForResponse((r) => r.url().includes('/friend_requests') && r.request().method() === 'DELETE');
   await pa.locator('[data-cancel-request]').click();
-  await removeDipsAndFocusUndo(pa);
+  try { await removeDipsAndFocusUndo(pa); } finally { release(); }
   await answer;
   await pa.waitForTimeout(300);
   await expect(pa.locator('#toast .toast-action')).toBeFocused();
@@ -1448,25 +1457,26 @@ test('an Undo toast is hidden under a dialog and comes back after it, and a tap 
   await expect(page.locator('[data-edit="Upper"]')).toHaveCount(0);
 });
 
-test('Share and the username wait inside their prompts and say what they do', async ({ page }) => {
+test('workout plan sharing reports progress and account changes work from their prompts', async ({ page }) => {
   const { makeUser, uniqueName } = await import('../integration/helpers.js');
   const u = await makeUser(uniqueName('sh'));
   await open(page); await signInAs(page, u);
   await createWorkout(page, 'Upper', ['Pull-up', 'Dips']);
-  await page.locator('[data-edit="Upper"]').click();
-  await page.route('**/rest/v1/shared_workouts*', async (r) => { if (r.request().method() === 'POST') await new Promise((res) => setTimeout(res, 1500)); return r.continue(); });
-  await page.locator('[data-share]').click();
-  await expect(page.locator('.sheet-backdrop.open input[name=value]')).not.toBeFocused();
-  await sheetAction(page, 'Share');
-  const sheet = page.locator('.sheet-backdrop.open .sheet');
-  await expect(sheet.locator('.form-status')).toHaveText('Sharing…');
-  await expect(sheet.locator('[type=submit]')).toHaveText('Sharing…');
-  await expect(sheet.locator('[data-sheet-close]')).toBeHidden();
-  await expect(sheet.locator('.form-status')).toHaveCSS('color', 'rgb(160, 168, 177)');
-  await expect(sheet.locator('.form-status')).toHaveAttribute('aria-live', 'polite');
-  await expect(page.locator('.sheet-backdrop.open')).toHaveCount(0, { timeout: 10000 });
-  await expect(page.locator('#toast')).toContainText('Shared with your friends');
-  await page.goBack();
+  let unblock;
+  const waiting = new Promise(resolve => { unblock = resolve; });
+  await page.route('**/rest/v1/profiles*', async route => {
+    const request = route.request();
+    if (request.method() === 'PATCH' && request.postDataJSON()?.share_workout_plan === true) await waiting;
+    await route.continue();
+  });
+  const toggle = page.getByRole('button', { name: 'Share my workout plan' });
+  await toggle.click();
+  try {
+    await expect(toggle).toHaveAttribute('aria-disabled', 'true');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  } finally { unblock(); }
+  await expect(page.getByRole('button', { name: 'Stop sharing my plan' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#toast')).toContainText('Your workout plan is shared');
   await page.locator('.page.active [data-open-settings]').click();
   await openAccountSettings(page);
   await page.locator('[data-edit-names]').click();
@@ -1496,8 +1506,7 @@ test('reset password: each step waits in its prompt, refusals stay there, and th
   const { makeUser, uniqueName, adminClient, anonClient } = await import('../integration/helpers.js');
   const u = await makeUser(uniqueName('rp'));
   await open(page);
-  await page.locator('.page.active [data-open-settings]').click();
-  await page.locator('[data-forgot]').click();
+  await page.locator('#accountGate [data-forgot]').click();
   // A refused email step.
   let refuse = true;
   await page.route('**/auth/v1/recover*', async (r) => {
@@ -1649,7 +1658,7 @@ test('an open workout follows a rename of its routine and is saved under the new
 });
 
 test('a drag drops the exercise that was dragged, also when the routine changed meanwhile', async ({ page }) => {
-  await page.context().route('**/cloud-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
+  await prepareOfflineAccount(page.context());
   await open(page);
   await createWorkout(page, 'Arms', ['Pull-up', 'Dips', 'Plank', 'Push-up']);
   await page.locator('[data-edit="Arms"]').click();
@@ -1725,10 +1734,10 @@ test('late answers to sign-in and a manual update check wait behind an Undo', as
   // Sign-in.
   const u = await makeUser(uniqueName('lsi'));
   let page = await (await newPhone(browser)).newPage();
+  await page.addInitScript(id => localStorage.setItem('gymSyncState', JSON.stringify({ accountId: id })), u.id);
   await open(page);
   await page.route('**/auth/v1/token*', async (r) => { await new Promise((res) => setTimeout(res, 1500)); return r.continue(); });
-  await page.locator('.page.active [data-open-settings]').click();
-  const form = page.locator('#authForm');
+  const form = page.locator('#accountGate #authForm');
   await form.locator('[name=email]').fill(u.email);
   await form.locator('[name=password]').fill(u.password);
   await form.locator('[type=submit]').click();
@@ -1737,9 +1746,9 @@ test('late answers to sign-in and a manual update check wait behind an Undo', as
   await expect(page.locator('#toast .toast-action')).toBeFocused();
   // Manual web update check.
   page = await (await newPhone(browser)).newPage();
-  await page.route('**/cloud-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
+  await prepareOfflineAccount(page);
   let asked = false;
-  await page.route('**/Version*', async (r) => { if (asked) await new Promise((res) => setTimeout(res, 1500)); return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ version: asked ? '9.9.9' : '0.0.1' }) }); });
+  await page.route('**/Version*', async (r) => { if (asked) await new Promise((res) => setTimeout(res, 1500)); return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ version: asked ? '9.9.0' : '0.0.1' }) }); });
   await open(page);
   await page.locator('.page.active [data-open-settings]').click();
   asked = true;
@@ -1837,7 +1846,7 @@ test('Crew "Try again" during a running load reports the new load', async ({ bro
   await tab(pa, 'crew');
   await expect(pa.locator('[data-retry]').first()).toBeVisible({ timeout: 10000 });
   await pa.locator('[data-crew-tab="friends"]').click();
-  await pa.locator('[data-crew-tab="announcements"]').click(); // starts a load that will fail
+  await pa.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); // starts a load that will fail
   await pa.waitForTimeout(200);
   fail = false;
   await pa.locator('[data-retry]').first().click();
@@ -1931,6 +1940,9 @@ test('an open workout follows a sync that defuses its exercise names', async ({ 
     (await import('/js/core/store.js')).emit('gym:plan-updated');
   });
   await expect(page.locator('#ex-title-0')).toHaveText('Press ‹b>');
+  await expect(card.locator('.work-sets .w').first()).toHaveValue('100');
+  await expect(card.locator('.work-sets .r').first()).toHaveValue('5');
+  await card.locator('.work-sets .check').first().click();
   // Stored at once (the phone may close before Finish).
   const stored = await page.evaluate(() => ({ drafts: Object.values(JSON.parse(localStorage.getItem('gymDrafts') || '{}')).flatMap((d) => Object.keys(d.ex || {})), lastUsed: Object.keys(JSON.parse(localStorage.getItem('gymLastUsed') || '{}')) }));
   expect(stored.drafts).toEqual(['Press ‹b>']);

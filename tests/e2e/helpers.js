@@ -1,7 +1,5 @@
 import { ATTACHMENTS, attachmentOptions, needsAttachment } from '../../js/domain/attachments.js';
-import {exerciseId} from '../../js/domain/exercises.js';
-import { CATALOG } from '../../js/domain/catalog.js';
-import { equipmentLabel, movementFor, movementVersions, hasExplicitEquipment } from '../../js/domain/movement-groups.js';
+import { exerciseDisplayName } from '../../js/domain/exercises.js';
 import { exerciseFamily, sideLabel } from '../../js/domain/exercise-families.js';
 import { test as base, expect, devices } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
@@ -47,8 +45,54 @@ export async function open(page, path = '/') {
   // Never run against a real project: the config must be empty (offline tests) or local.
   const url = await page.evaluate(() => window.GYM_CLOUD_CONFIG && window.GYM_CLOUD_CONFIG.url);
   if (url) expect(url).toMatch(/^http:\/\/(127\.0\.0\.1|localhost):/);
+  if (await page.evaluate(() => localStorage.getItem('offlineTestAccount') && window.GYM_CLOUD_CONFIG?.url !== location.origin)) {
+    await expect(page.locator('.nav-btn[data-page=today]')).toBeVisible({ timeout: 15000 });
+  }
   const close = page.locator('#installClose');
   if (await close.isVisible()) await close.click();
+}
+
+/**
+ * Model an already signed-in phone that has lost contact with Supabase.
+ * The session comes from the test stack and stays on the loopback test site.
+ */
+export async function prepareOfflineAccount(browserSurface) {
+  const { localEnv, makeUser, uniqueName } = await import('../integration/helpers.js');
+  const endpoint = new URL(localEnv().API_URL);
+  if (!['127.0.0.1', 'localhost'].includes(endpoint.hostname)) throw new Error('Tests require local Supabase');
+  const user = await makeUser(uniqueName('offline'));
+  const { data: { session }, error } = await user.client.auth.getSession();
+  if (error || !session) throw error || new Error('Local test account has no session');
+
+  await browserSurface.addInitScript(({ session, storageKey, endpoint }) => {
+    if (!/^http:\/\/127\.0\.0\.1:(4174|4175)$/.test(location.origin)) return;
+    if (localStorage.getItem('offlineTestAccount')) return;
+    Object.defineProperty(window, 'GYM_CLOUD_CONFIG', {
+      configurable: true,
+      set(config) {
+        // A test can substitute its own API and account. Keep the fixture out
+        // of that test even when the SDK derives the same key from both URLs.
+        Object.defineProperty(window, 'GYM_CLOUD_CONFIG', { value: config, configurable: true, writable: true });
+        if (config?.url?.replace(/\/$/, '') !== endpoint) return;
+        localStorage.setItem(storageKey, JSON.stringify(session));
+        const sync = JSON.parse(localStorage.getItem('gymSyncState') || '{}');
+        localStorage.setItem('gymSyncState', JSON.stringify({ ...sync, accountId: session.user.id }));
+        localStorage.setItem('offlineTestAccount', session.user.id);
+      },
+    });
+  }, { session, storageKey: user.client.auth.storageKey, endpoint: endpoint.origin });
+  await browserSurface.route(url => url.origin === endpoint.origin, route => route.abort('internetdisconnected'));
+  return user;
+}
+
+/** Enter through the account gate with an isolated, confirmed test account. */
+export async function openSignedIn(page, path = '/') {
+  const { makeUser, uniqueName } = await import('../integration/helpers.js');
+  const user = await makeUser(uniqueName('fixture'));
+  await open(page, path);
+  await signIn(page, user, { settings: false });
+  await tab(page, 'today');
+  return user;
 }
 
 export async function tab(page, name) {
@@ -86,29 +130,41 @@ export async function startTodayWorkout(page) {
   }
 }
 
-// Follow equipment/version sheets when selecting from a grouped movement.
-export async function finishExercisePick(page,name){
- const family=exerciseFamily(name),entry=CATALOG.find(e=>e.name===name);
- const sheet=()=>page.locator('.sheet-backdrop.open').last();
- const query=await page.locator('#exSearch').inputValue(),group=movementFor(name);
- const chooseEquipment=!group.variants.some(e=>exerciseId(e.name)===exerciseId(query))&&!hasExplicitEquipment(query,entry);
- if(chooseEquipment)await sheet().getByRole('option',{name:equipmentLabel(entry.equipment),exact:true}).click();
- if(chooseEquipment&&movementVersions(group,entry.equipment).length>1)await sheet().getByRole('option',{name:family?.name||name,exact:true}).click();
- if(family?.variants.length>1)await sheet().getByRole('option',{name:new RegExp('^'+sideLabel(family.variants.find(v=>v.name===name)||family.variants[0],family))}).click();
+// Follow the same version and side choices the library presents to the user.
+export async function finishExercisePick(page, name) {
+  const family = exerciseFamily(name);
+  const added = page.locator(`#page-plan .ex-edit[data-ex=${JSON.stringify(name)}]:visible`);
+  const options = page.locator('.sheet-backdrop.open .choice-sheet [role=option]:visible');
+  const label = exerciseDisplayName(name);
+  const version = options.filter({ has: page.locator('.choice-copy b').filter({ hasText: new RegExp('^' + quoteRegex(label) + '$') }) });
+  const side = family?.variants.find(item => item.name === name);
+  const sideOption = side ? options.getByText(sideLabel(side, family), { exact: true }) : null;
+  if (sideOption) {
+    await expect(added.or(version).or(sideOption).first()).toBeVisible();
+  } else {
+    await expect(added.or(version).first()).toBeVisible();
+  }
+  if (await version.isVisible()) await version.click();
+  if (sideOption) {
+    await expect(added.or(sideOption).first()).toBeVisible();
+    if (await sideOption.isVisible()) await sideOption.click();
+  }
+  await expect(added).toBeVisible();
+}
+
+function quoteRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 export async function createWorkout(page, name, exercises) {
   await tab(page, 'plan');
+  await page.getByRole('tab', { name: 'My workouts', exact: true }).click();
   await page.getByRole('button', { name: 'New workout' }).click();
   await fillPrompt(page, name);
   for (const [index, ex] of exercises.entries()) {
     await page.locator('#exSearch').fill(ex);
     await page.locator(`[data-add="${ex}"]`).click();
-    const family = exerciseFamily(ex);
-    if (family?.variants.length > 1) {
-      const variant = family.variants.find(v => v.name === ex) || family.variants[1];
-      await page.locator('.sheet-backdrop.open').getByRole('option', {name:new RegExp('^' + sideLabel(variant, family))}).click();
-    }
+    await finishExercisePick(page, ex);
     await expect(page.locator('#page-plan .ex-edit[data-ex]')).toHaveCount(index + 1);
     if (needsAttachment({name:ex})) {
       const row = await openPlanExercise(page, ex);
@@ -123,13 +179,24 @@ export async function createWorkout(page, name, exercises) {
   await expect(page.locator('#exSearch')).toBeHidden();
 }
 
-export async function scheduleToday(page, name) {
+export async function scheduleDay(page, dow, name) {
   await tab(page, 'plan');
-  const dow = await page.evaluate(() => (new Date().getDay() + 6) % 7);
+  await page.getByRole('tab', { name: 'Schedule', exact: true }).click();
   const day = page.locator(`#page-plan [data-day="${dow}"]`);
   await day.click();
-  await page.locator('.sheet-backdrop.open').getByRole('option', { name, exact: true }).click();
-  await expect.poll(async () => (await day.getAttribute('aria-label'))?.split(': ').slice(1).join(': ')).toBe(name);
+  const sheet = page.locator('.sheet-backdrop.open:not(.closing) .schedule-day-sheet');
+  await sheet.locator('[data-schedule-pick]').click();
+  await page.getByRole('dialog', { name: 'Choose workout', exact: true })
+    .getByRole('option', { name: new RegExp('^' + quoteRegex(name) + '(?: |$)') }).click();
+  const repeat = sheet.getByRole('switch', { name: /^Repeat every/ });
+  if (await repeat.isVisible()) await repeat.check();
+  await sheet.getByRole('button', { name: 'Save schedule', exact: true }).click();
+  await expect(day.locator('.schedule-day-copy strong')).toHaveText(name);
+}
+
+export async function scheduleToday(page, name) {
+  const dow = await page.evaluate(() => (new Date().getDay() + 6) % 7);
+  await scheduleDay(page, dow, name);
 }
 
 export function newUser(prefix = 'u') {
@@ -138,27 +205,39 @@ export function newUser(prefix = 'u') {
 }
 
 export async function signUp(page, user) {
-  await page.locator('.page.active [data-open-settings]').first().click();
-  await page.locator('[data-auth-mode="signup"]').click();
-  const form = page.locator('#authForm');
+  const form = page.locator('#accountGate #authForm');
+  await form.locator('[data-auth-mode="signup"]').click();
   await form.locator('[name=email]').fill(user.email);
   await form.locator('[name=password]').fill(user.password);
   await form.locator('[name=username]').fill(user.username);
   await form.locator('[name=consent]').check();
   await form.locator('[type=submit]').click();
+  await openSettingsAfterAuth(page);
   await expect(page.locator('#page-settings h2').first()).toHaveText(user.username, { timeout: 15000 });
   await expect(page.locator('#page-settings [data-account-settings]')).toBeVisible({ timeout: 15000 });
-  await expect.poll(() => page.evaluate(async () => (await import('/js/cloud/sync.js')).account.status), { timeout: 15000 }).toMatch(/Synced/);
 }
 
-export async function signIn(page, user) {
-  const form = page.locator('#authForm');
-  if(!await form.isVisible())await page.locator('.page.active [data-open-settings]').first().click();
-  await expect(form).toBeVisible();
+async function openSettingsAfterAuth(page, { settings = true, mergeGuest = false } = {}) {
+  const nav = page.locator('.nav-btn[data-page="today"]:visible');
+  if (mergeGuest) {
+    const decision = page.getByRole('button', { name: 'Add to my account', exact: true });
+    await expect(decision.or(nav).first()).toBeVisible({ timeout: 15000 });
+    if (await decision.isVisible()) await decision.click();
+  }
+  await expect(nav).toBeVisible({ timeout: 15000 });
+  await expect.poll(() => page.evaluate(async () => (await import(new URL('js/cloud/sync.js', document.baseURI).href)).account.status), { timeout: 15000 }).toMatch(/Synced/);
+  if (settings && !await page.locator('#page-settings.active').isVisible()) {
+    await page.locator('.page.active [data-open-settings]').first().click();
+  }
+}
+
+export async function signIn(page, user, { settings = true } = {}) {
+  const form = page.locator('#accountGate #authForm');
+  await expect(form).toBeVisible({ timeout: 15000 });
   await form.locator('[name=email]').fill(user.email);
   await form.locator('[name=password]').fill(user.password);
   await form.locator('[type=submit]').click();
-  await expect.poll(() => page.evaluate(async () => (await import('/js/cloud/sync.js')).account.status), { timeout: 15000 }).toMatch(/Synced/);
+  await openSettingsAfterAuth(page, { settings, mergeGuest: true });
 }
 
 export async function closeSettings(page) {
@@ -167,8 +246,7 @@ export async function closeSettings(page) {
 
 /** Signs in through the UI as a user created with tests/integration/helpers.js makeUser. */
 export async function signInAs(page, u) {
-  await signIn(page, { email: u.email, password: u.password });
-  await closeSettings(page);
+  await signIn(page, u, { settings: false });
 }
 
 /** Two signed-in browser pages for users who are already friends. */

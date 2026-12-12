@@ -1,7 +1,7 @@
-import { test,expect,open,tab,createWorkout,scheduleToday,startTodayWorkout,sheetAction, openPlanExercise, closePlanExercise } from './helpers.js';
+import { test,expect,open,tab,createWorkout,scheduleToday,startTodayWorkout,sheetAction, openPlanExercise, closePlanExercise, prepareOfflineAccount } from './helpers.js';
 
 test.beforeEach(async({page})=>{
-  await page.route('**/cloud-config.js',route=>route.fulfill({contentType:'text/javascript',body:'window.GYM_CLOUD_CONFIG={url:"",anonKey:""};'}));
+  await prepareOfflineAccount(page);
 });
 
 test('dead hangs use seconds in plan, warm-ups, draft resume, saved history and duration analytics',async({page})=>{

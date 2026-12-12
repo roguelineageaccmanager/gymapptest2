@@ -1,9 +1,7 @@
-import { test, expect, open, tab, fillPrompt, sheetAction, finishExercisePick, createWorkout, scheduleToday, startTodayWorkout, openPlanExercise, closePlanExercise } from './helpers.js';
+import { test, expect, open, tab, fillPrompt, sheetAction, finishExercisePick, createWorkout, scheduleToday, startTodayWorkout, openPlanExercise, closePlanExercise, prepareOfflineAccount } from './helpers.js';
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/cloud-config.js', r => r.fulfill({
-    contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG={};',
-  }));
+  await prepareOfflineAccount(page);
 });
 
 test('Today offers planned workouts and preserves a running quick workout after an update', async ({ page }) => {
@@ -94,8 +92,8 @@ test('picker hides Smith leg press and saved strength sets explain rank progress
   await page.locator('#exSearch').fill('Smith Machine Leg Press');
   await expect(page.locator('#exResults')).toContainText('No matching exercises');
   await page.locator('#exSearch').fill('leg press');
-  await expect(page.locator('#exResults [data-movement="leg press"]')).toContainText('Machine');
-  await expect(page.locator('#exResults [data-movement="leg press"]')).not.toContainText('Smith');
+  await expect(page.locator('#exResults [data-library-key="leg press"]')).toContainText('Machine');
+  await expect(page.locator('#exResults [data-library-key="leg press"]')).not.toContainText('Smith');
   await page.goBack();
   await scheduleToday(page, 'Push');
   await page.evaluate(async () => {
@@ -171,7 +169,7 @@ test('add an exercise to a running routine and resume its original sets and time
   await finishExercisePick(page, 'Leg Extension');
   await expect(page.locator('[data-ex="Leg Extension"]')).toBeVisible();
   await page.locator('#activeBar button').click();
-  await expect(session.locator('.ex-card h3')).toHaveText(['Barbell Bench Press', 'Leg Extension']);
+  await expect(session.locator('.ex-card h3')).toHaveText(['Bench Press', 'Leg Extension']);
   await expect(session.locator('.ex-meta').first()).toContainText('10–12');
   await expect(first.locator('.w')).toHaveValue('60');
   await expect(first.locator('.r')).toHaveValue('8');

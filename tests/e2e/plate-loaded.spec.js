@@ -1,8 +1,8 @@
 import { exerciseFamily } from '../../js/domain/exercise-families.js';
-import { test, expect, open, tab, fillPrompt, startTodayWorkout, sheetAction } from './helpers.js';
+import { test, expect, open, tab, fillPrompt, startTodayWorkout, sheetAction, prepareOfflineAccount } from './helpers.js';
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/cloud-config.js', route => route.fulfill({contentType:'text/javascript',body:'window.GYM_CLOUD_CONFIG={url:"",anonKey:""};'}));
+  await prepareOfflineAccount(page);
 });
 
 test('plate-loaded equipment is discoverable, saves separately and has working calculator ranks', async ({ page }) => {
@@ -11,10 +11,13 @@ test('plate-loaded equipment is discoverable, saves separately and has working c
   await fillPrompt(page,'Plate machines');
   await page.locator('#exEquipment').click();
   await page.getByRole('option', { name: 'Plate-loaded machine', exact: true }).click();
-  await expect(page.locator('#exResults [data-add]')).toHaveCount(30);
+  await expect(page.locator('#exResults [data-add]').first()).toBeVisible();
+  await expect(page.locator('[data-library-more]')).toBeVisible();
   for (const name of ['Plate-Loaded Rear Kick', 'Plate-Loaded Standing Abductor', 'Plate-Loaded Standing Leg Curl']) {
+    await page.locator('#exSearch').fill(name);
     await expect(page.locator('#exResults [data-add="' + name + '"]')).toBeVisible();
   }
+  await page.locator('#exSearch').fill('Wide Row Machine Kelso Shrug');
   await expect(page.locator('#exResults [data-add="Wide Row Machine Kelso Shrug"]')).toBeVisible();
   for (const name of ['Plate-Loaded Leg Press','Plate-Loaded Seated Leg Curl','Plate-Loaded Triceps Dip','Iso-Lateral Row Machine']) {
     await page.locator('#exSearch').fill(name);
@@ -38,15 +41,15 @@ test('plate-loaded equipment is discoverable, saves separately and has working c
   await page.getByRole('option',{name:'Both arms',exact:true}).click();
   await page.locator('#rankCalculator [name=weight]').fill('80');
   await page.locator('#rankCalculator [name=reps]').fill('1');
-  await page.getByRole('button',{name:'Calculate rank',exact:true}).click();
+  await page.getByRole('button',{name:'Calculate',exact:true}).click();
   await expect(page.locator('#rankCalculatorResult')).toContainText('Gold 4');
   await page.locator('[data-pick-rank-exercise]').click();
   await page.locator('.sheet-backdrop.open #rankExerciseSearch').fill('Plate-Loaded Triceps Dip');
   await page.locator('.sheet-backdrop.open [data-rank-choice="Plate-Loaded Triceps Dip"]').click();
   await page.locator('#rankCalculator [name=weight]').fill('90');
   await page.locator('#rankCalculator [name=reps]').fill('10');
-  await page.getByRole('button',{name:'Calculate rank',exact:true}).click();
-  await expect(page.locator('#rankCalculatorResult')).toContainText('120 kg equivalent 1RM');
+  await page.getByRole('button',{name:'Calculate',exact:true}).click();
+  await expect(page.locator('#rankCalculatorResult')).toContainText('120 kg estimated 1RM');
   await expect(page.locator('#rankCalculatorResult')).toContainText('Gold 2');
 });
 

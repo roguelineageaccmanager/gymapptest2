@@ -1,5 +1,5 @@
 // Gym dates, friends, ranking and shared routines, end to end with two users.
-import { test, expect, tab, friendsPair, createWorkout, fillPrompt } from './helpers.js';
+import { test, expect, tab, friendsPair, createWorkout, sheetAction } from './helpers.js';
 
 test('automatically shares scores with friends',async({browser})=>{
   const {a,b,pa,pb,errors}=await friendsPair(browser,'r');
@@ -15,18 +15,29 @@ test('automatically shares scores with friends',async({browser})=>{
 });
 
 test('a shared routine can be copied by a friend', async ({ browser }) => {
-  const { pa, pb, errors } = await friendsPair(browser, 's');
+  const { a, pa, pb, errors } = await friendsPair(browser, 's');
   await createWorkout(pa, 'Arms day', ['Hammer Curl']);
-  await pa.locator('[data-edit="Arms day"]').click();
-  await pa.locator('[data-share]').click();
-  await fillPrompt(pa, 'Arms by A');
-  await expect(pa.locator('#toast')).toContainText('Shared');
-  await tab(pb, 'crew');
+  const toggle = pa.getByRole('button', { name: 'Share my workout plan' });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await toggle.click();
+  await expect(pa.getByRole('button', { name: 'Stop sharing my plan' })).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(async () => {
+    const { data } = await a.client.from('workout_plans').select('plan').eq('user_id', a.id).maybeSingle();
+    return Object.keys(data?.plan?.workouts || {});
+  }).toContain('Arms day');
   await tab(pb, 'plan');
-  await pb.locator('[data-copy-shared]').click();
-  await fillPrompt(pb, 'Arms copy');
+  await pb.locator(`[data-shared-profile="${a.id}"]`).click();
+  await pb.getByRole('button', { name: /Arms day/ }).click();
+  await expect(pb.getByRole('dialog', { name: 'Arms day' })).toContainText('Hammer Curl');
+  await sheetAction(pb, 'Copy workout');
+  await expect(pb.locator('[data-edit="Arms day"]')).toContainText('Arms day');
+  await pa.getByRole('button', { name: 'Stop sharing my plan' }).click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await pb.getByRole('dialog', { name: a.username }).getByRole('button', { name: 'Close', exact: true }).click();
+  await tab(pb, 'today');
   await tab(pb, 'plan');
-  await expect(pb.locator('[data-edit="Arms copy"]')).toContainText('Arms copy');
+  await expect(pb.locator(`[data-shared-profile="${a.id}"]`)).toHaveCount(0);
+  await expect(pb.locator('[data-edit="Arms day"]')).toBeVisible();
   expect(errors.flat()).toEqual([]);
 });
 

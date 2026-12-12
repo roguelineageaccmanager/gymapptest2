@@ -4,8 +4,8 @@ export const ARM_SIDE_BASES = [
   'Plate-Loaded Row', 'Plate-Loaded Low Row', 'Plate-Loaded Pulldown',
   'Machine High Row', 'Iso-Lateral Row Machine', 'Plate-Loaded Chest Press',
   'Plate-Loaded Incline Chest Press', 'Plate-Loaded Decline Chest Press',
-  'Plate-Loaded Shoulder Press',
   'Machine Low Row', 'Machine Lat Pulldown', 'Vertical Traction Machine',
+  'Plate-Loaded Shoulder Press',
 ];
 // Stable-footplate/support machine versions reviewed for one-leg execution.
 export const LEG_SIDE_BASES = [

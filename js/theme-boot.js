@@ -1,15 +1,20 @@
-// Restore the saved wallpaper before the stylesheet paints.
+// Restore the saved appearance before the stylesheet paints.
 (function () {
   var root = document.documentElement;
   var ios = /iP(?:hone|ad|od)/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   root.toggleAttribute('data-ios-web', ios);
+  if (!ios && root.hasAttribute('data-preview-frame') && window.top === window &&
+      matchMedia('(min-width: 441px) and (hover: hover) and (pointer: fine)').matches) {
+    location.replace('phone.html' + location.search + location.hash);
+  }
   try {
     var settings = JSON.parse(localStorage.getItem('gymSettings') || '{}') || {};
     var t = settings.theme || {};
     var light = t.base === 'light' || (t.base === 'system' && window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches);
-    var clear = settings.clearBackgrounds === true;
     var glass = typeof settings.glassSurfaces === 'boolean' ? settings.glassSurfaces : settings.wallpaperGlass === true;
+    var clear = settings.clearBackgrounds === true;
+    root.toggleAttribute('data-glass-surfaces', glass);
     root.toggleAttribute('data-no-backgrounds', clear);
     if (['solid','tinted','glass','outline'].includes(settings.buttonFinish)) root.dataset.buttonFinish = settings.buttonFinish;
     root.dataset.wallpaperAngle = settings.wallpaperAngle || 'diagonal';
@@ -17,13 +22,16 @@
     root.style.setProperty('--button-alpha', (Number.isInteger(alpha) && alpha >= 0 && alpha <= 100 ? alpha : 55) + '%');
     root.toggleAttribute('data-workout-docked', settings.workoutDock === 'docked' ||
       (!settings.workoutDock || settings.workoutDock === 'auto') && clear && !glass);
-    root.toggleAttribute('data-glass-surfaces', glass);
     root.toggleAttribute('data-keep-outlines', settings.keepOutlines === true);
     root.toggleAttribute('data-star-background', clear && settings.starBackground === true);
+    try {
+      root.toggleAttribute('data-full-visual-effects', JSON.parse(localStorage.getItem('gymFullVisualEffects') || 'true') === true);
+    } catch { root.setAttribute('data-full-visual-effects', ''); }
     var isColor = function (value) { return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value); };
     if (isColor(t.color)) root.style.setProperty('--accent', t.color);
     if (light) root.setAttribute('data-theme', 'light');
     var background = isColor(settings.backgroundColor) ? settings.backgroundColor : '';
+    root.style.setProperty('--boot-bg', background || (light ? '#f5f6f8' : '#0d0e10'));
     if (background) root.style.setProperty('--page-bg', background);
     if (settings.wallpaperGlass === true || (typeof settings.wallpaperGlass !== 'boolean' && glass)) {
       root.setAttribute('data-wallpaper', '');

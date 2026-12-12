@@ -1,9 +1,9 @@
-// Core tracking works without an account: plan, log, calendar, stats, backup.
-import { test, expect, trackErrors, open, tab, createWorkout, scheduleToday, fillPrompt, sheetAction, startTodayWorkout } from './helpers.js';
+// Core tracking works when a signed-in device loses its connection.
+import { test, expect, trackErrors, open, tab, createWorkout, scheduleToday, fillPrompt, sheetAction, startTodayWorkout, prepareOfflineAccount } from './helpers.js';
 
 test.beforeEach(async ({ page }) => {
-  // No cloud: these flows must work fully offline.
-  await page.route('**/cloud-config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
+  // Keep a real local test session and disconnect its backend.
+  await prepareOfflineAccount(page);
 });
 
 test('plan a workout, log it, and see it in calendar and stats', async ({ page }) => {
@@ -41,7 +41,7 @@ test('plan a workout, log it, and see it in calendar and stats', async ({ page }
   await tab(page, 'calendar');
   await expect(page.locator(`[data-day="${today}"]`)).toHaveClass(/logged/);
   await tab(page, 'stats'); await page.locator('[data-stats-tab=analytics]').click();
-  await expect(page.locator('.strength-lift-list [data-strength-lift] > span:nth-child(2) b').filter({hasText: /^Barbell Bench Press$/})).toBeVisible();
+  await expect(page.locator('.strength-lift-list [data-strength-lift="Barbell Bench Press"] > span:nth-child(2) b').filter({hasText: /^Bench Press$/})).toBeVisible();
   await expect(page.locator('.tiles .tile').first()).toContainText('1');
 
   await page.reload();
@@ -145,16 +145,20 @@ test('rename and delete a workout keep the schedule consistent', async ({ page }
   await open(page);
   await createWorkout(page, 'Upper', ['Pull-up']);
   await scheduleToday(page, 'Upper');
+  await page.getByRole('tab', {name:'My workouts',exact:true}).click();
   await page.locator('[data-edit="Upper"]').click();
   await page.locator('[data-rename]').click();
   await fillPrompt(page, 'Upper A');
   await expect(page.locator('#page-plan h1')).toHaveText('Upper A');
   await page.goBack();
+  await page.getByRole('tab', {name:'Schedule',exact:true}).click();
   const dow = (new Date().getDay() + 6) % 7;
-  await expect(page.locator(`[data-day="${dow}"] b`)).toHaveText('Upper A');
+  await expect(page.locator(`[data-day="${dow}"] .schedule-day-copy strong`)).toHaveText('Upper A');
+  await page.getByRole('tab', {name:'My workouts',exact:true}).click();
   await page.locator('[data-edit="Upper A"]').click();
   await page.locator('[data-delete]').click();
   await sheetAction(page, 'Delete');
+  await page.getByRole('tab', {name:'Schedule',exact:true}).click();
   // A day whose workout was deleted is unplanned again ("None"), not silently Rest.
-  await expect(page.locator(`[data-day="${dow}"] b`)).toHaveText('None');
+  await expect(page.locator(`[data-day="${dow}"] .schedule-day-copy strong`)).toHaveText('Nothing planned');
 });

@@ -4,11 +4,13 @@
 import { addDays, parseYmd, startOfWeek, ymd } from '../core/dates.js';
 import { isSecondsTarget } from './measurement.js';
 import { exerciseId, exerciseName } from './exercises.js';
-import { eachSession, usesSideRows, workingSetProgress } from './logs.js';
+import { eachSession, usesSideRows, workingSetProgress, workoutVolume } from './logs.js';
 import { rankFromScore } from './ranks.js';
+import { hasComparableWeight } from './exercise-logging.js';
+import { setupRuns } from './set-setup.js';
 
 const num = value => parseFloat(value) || 0;
-const loadExercises = session => (session.exercises || []).filter(exercise => exercise && !isSecondsTarget(exercise.target));
+const loadExercises = session => (session.exercises || []).filter(exercise => exercise && !isSecondsTarget(exercise.target) && hasComparableWeight(exercise.name));
 const doneSets = exercise => (exercise.sets || []).filter(set => set?.done && num(set.r) > 0);
 
 /** Epley estimate; a single rep is the lift itself. */
@@ -21,12 +23,8 @@ const round1 = value => Math.round(value * 10) / 10;
 
 /** Working sets and tonnage (kg × reps) of one session. */
 function sessionLoad(session) {
-  let sets = 0, volume = 0;
-  for (const exercise of loadExercises(session)) {
-    sets += workingSetProgress(exercise).done;
-    for (const set of doneSets(exercise)) volume += num(set.w) * num(set.r);
-  }
-  return { sets, volume };
+  const sets = (session.exercises || []).reduce((total, exercise) => total + workingSetProgress(exercise).done, 0);
+  return { sets, volume: workoutVolume(session) };
 }
 
 /** Last `weeks` Monday-based weeks, oldest first: [{ start, sets, volume, workouts }]. */
@@ -69,17 +67,20 @@ export function personalRecords(logs, hidden = []) {
     for (const exercise of loadExercises(session)) {
       const id = exerciseId(exercise.name);
       if (skip.has(id)) continue;
-      for (const set of doneSets(exercise)) {
-        const e1rm = epley(set.w, set.r);
-        if (!e1rm) continue;
+      for (const run of setupRuns(exercise)) {
         const entry = best.get(id) || { id, name: exerciseName(exercise.name), sets: 0, e1rm: 0 };
-        entry.sets++;
-        if (e1rm > entry.e1rm || (e1rm === entry.e1rm && num(set.w) > entry.w)) Object.assign(entry, { w: num(set.w), r: Math.floor(num(set.r)), e1rm, date, perSide: usesSideRows(exercise) });
+        entry.sets += workingSetProgress(run).done;
+        for (const set of doneSets(run)) {
+          const e1rm = epley(set.w, set.r);
+          if (e1rm > entry.e1rm || (e1rm > 0 && e1rm === entry.e1rm && num(set.w) > entry.w)) {
+            Object.assign(entry, { w: num(set.w), r: Math.floor(num(set.r)), e1rm, date, perSide: usesSideRows(run) });
+          }
+        }
         best.set(id, entry);
       }
     }
   });
-  return [...best.values()].map(entry => ({ ...entry, e1rm: round1(entry.e1rm) })).sort((a, b) => b.e1rm - a.e1rm || a.name.localeCompare(b.name));
+  return [...best.values()].filter(entry => entry.e1rm > 0).map(entry => ({ ...entry, e1rm: round1(entry.e1rm) })).sort((a, b) => b.e1rm - a.e1rm || a.name.localeCompare(b.name));
 }
 
 /** Best Epley estimate per day for one exercise, oldest first: [{ date, w }]. */

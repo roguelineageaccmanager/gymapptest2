@@ -21,7 +21,14 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('division and LP agree in overall, muscle, exercise, calculator and profile without changing saved data', async ({ page }) => {
-  await open(page); await tab(page,'stats');
+  await open(page);
+  await page.evaluate(async () => {
+    const { account } = await import('/js/cloud/sync.js');
+    account.user = { id: '00000000-0000-4000-8000-000000000001' };
+    account.ready = true;
+    window.dispatchEvent(new CustomEvent('gym:account'));
+  });
+  await tab(page,'stats');
   const hero = page.locator('.strength-hero');
   await expect(hero.locator('h2')).toHaveText('Platinum 4');
   await expect(hero.locator('.rank-hero-lp')).toHaveText('80 LP');
@@ -70,7 +77,7 @@ test('division and LP agree in overall, muscle, exercise, calculator and profile
   await page.locator('[data-stats-tab=rank]').click(); await page.locator('[data-open-calculator]').click();
   await page.locator('#rankCalculator [name=weight]').fill('128');
   await page.locator('#rankCalculator [name=reps]').fill('1');
-  await page.getByRole('button',{name:'Calculate rank',exact:true}).click();
+  await page.getByRole('button',{name:'Calculate',exact:true}).click();
   await expect(page.locator('#rankCalculatorResult')).toContainText('Platinum 1');
   await expect(page.locator('#rankCalculatorResult')).toContainText('20 LP');
   await page.goBack();

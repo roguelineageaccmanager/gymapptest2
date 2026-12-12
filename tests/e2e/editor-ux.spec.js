@@ -1,9 +1,9 @@
-import { test, expect, open, tab, finishExercisePick, sheetAction, openPlanExercise, closePlanExercise } from './helpers.js';
+import { test, expect, open, tab, finishExercisePick, sheetAction, openPlanExercise, closePlanExercise, prepareOfflineAccount } from './helpers.js';
 
 test.use({ isMobile: true, hasTouch: true, viewport: { width: 393, height: 851 } });
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/cloud-config.js', route => route.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG={};' }));
+  await prepareOfflineAccount(page);
   await page.addInitScript(() => {
     if (localStorage.getItem('editorUxSeeded')) return;
     localStorage.setItem('editorUxSeeded', '1');
@@ -64,7 +64,7 @@ test('the first exercise keeps an empty routine picker and its scrolled results 
   // not first have to reveal a row covered by the fixed bottom navigation.
   await pick.evaluate(el => el.scrollIntoView({ block: 'center' })); await settle(page);
   const name = await pick.getAttribute('data-add');
-  const before = await pick.evaluate(el => ({ top: el.getBoundingClientRect().top, inner: el.closest('.picks').scrollTop }));
+  const before = await pick.evaluate(el => ({ top: el.getBoundingClientRect().top, inner: el.closest('.exercise-library-list').scrollTop }));
   // Tap the measured row directly. Locator.tap may scroll both containers
   // again before dispatching the touch, invalidating the saved coordinates.
   const box = await pick.boundingBox();
@@ -73,7 +73,7 @@ test('the first exercise keeps an empty routine picker and its scrolled results 
   await page.touchscreen.tap(x, y);
   await finishExercisePick(page,name);
   await expect(page.locator(`[data-ex="${name}"]`)).toHaveCount(1); await settle(page);
-  const after = await page.locator(`[data-add="${name}"]`).evaluate(el => ({ top: el.getBoundingClientRect().top, inner: el.closest('.picks').scrollTop }));
+  const after = await page.locator(`[data-add="${name}"]`).evaluate(el => ({ top: el.getBoundingClientRect().top, inner: el.closest('.exercise-library-list').scrollTop }));
   expect(Math.abs(after.top - before.top)).toBeLessThanOrEqual(2);
   expect(Math.abs(after.inner - before.inner)).toBeLessThanOrEqual(2);
 });
@@ -186,7 +186,7 @@ test('library-only search keeps existing custom exercises editable without offer
  await page.evaluate(async()=>{const{state,savePlan}=await import('/js/state.js');state.workouts.Test.push({name:'My legacy curl',cat:'biceps',sets:2,target:'8',rest:90,note:'Old setup'});savePlan();(await import('/js/ui/plan.js')).renderPlan();});
  const legacy=page.locator('[data-ex="My legacy curl"]');await expect(legacy).toBeVisible();await openPlanExercise(page,'My legacy curl');await legacy.locator('[data-field=note]').fill('Still editable');await legacy.locator('[data-field=note]').dispatchEvent('change');await closePlanExercise(page);
  const before=await page.evaluate(()=>localStorage.getItem('gymCustomWorkouts'));
- await page.locator('#exSearch').fill('Unique exercise that is not in the library');await expect(page.locator('.library-empty')).toContainText('No matching exercises');await expect(page.locator('[data-add-custom],[data-create-exercise]')).toHaveCount(0);
+ await page.locator('#exSearch').fill('Unique exercise that is not in the library');await expect(page.locator('.exercise-library-empty')).toContainText('No matching exercises');await expect(page.locator('[data-add-custom],[data-create-exercise]')).toHaveCount(0);
  expect(await page.evaluate(()=>localStorage.getItem('gymCustomWorkouts'))).toBe(before);
  await page.locator('#exSearch').fill('dip');await expect(page.locator('#exResults [data-add]').first()).toBeVisible();
  await page.reload();await page.locator('#loadingScreen').waitFor({state:'detached'});await tab(page,'plan');await page.locator('[data-edit=Test]').click();await openPlanExercise(page,'My legacy curl');await expect(legacy.locator('[data-field=note]')).toHaveValue('Still editable');

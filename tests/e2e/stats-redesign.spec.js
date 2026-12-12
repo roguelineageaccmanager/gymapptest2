@@ -1,11 +1,11 @@
-import { test, expect, open, tab, sheetAction } from './helpers.js';
+import { test, expect, open, tab, sheetAction, scheduleDay, prepareOfflineAccount } from './helpers.js';
 
 test.beforeEach(async ({page}) => {
   // Exercise the device's accessibility preferences with the app override off.
   await page.addInitScript(() => localStorage.setItem('gymFullVisualEffects', 'false'));
 });
 
-test.beforeEach(async ({ page }) => { await page.route('**/cloud-config.js', route => route.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {url:"",anonKey:""};' })); });
+test.beforeEach(async ({ page }) => { await prepareOfflineAccount(page); });
 test('pending account confirmation preserves the weight field; confirmed ownership clears its draft', async ({ page }) => {
   await open(page); await tab(page, 'stats'); await page.locator('[data-stats-tab=analytics]').click();
   await page.locator('#weightInput').fill('81');
@@ -72,7 +72,7 @@ test('ranked bodygraph opens muscle and exercise history, with real ranks and ke
   await page.locator('.rank-body [data-muscle=chest]').first().focus(); await page.keyboard.press('Enter');
   await expect(page.locator('[data-rank-muscle=chest]')).toHaveAttribute('open', '');
   await page.locator('[data-rank-muscle=chest] [data-strength-lift]').click();
-  await expect(page.locator('.strength-detail')).toContainText('Barbell Bench Press');
+  await expect(page.locator('.strength-detail')).toContainText('Bench Press');
   await expect(page.locator('.strength-detail')).toContainText('101.3');
   const firstPoint = page.locator('.strength-detail [data-chart-point]:not([data-lift-timeline] *)').first(); await firstPoint.focus(); await page.keyboard.press('Enter');
   await expect(page.locator('.strength-detail [data-chart-selection-output]:not([data-lift-timeline] *)')).toContainText('84 kg');
@@ -103,7 +103,7 @@ test('fixed rank colors ignore old customizations, guide stays ordered and calcu
   const before = await page.evaluate(() => localStorage.getItem('gymLogs'));
   await page.locator('[data-pick-rank-exercise]').click(); await page.locator('#rankExerciseSearch').fill('Barbell Bench'); await page.locator('[data-rank-choice="Barbell Bench Press"]').click();
   await page.locator('#rankCalculator [name=weight]').fill('80');
-  await page.getByRole('button', { name: 'Calculate rank', exact: true }).click();
+  await page.getByRole('button', { name: 'Calculate', exact: true }).click();
   await expect(page.locator('#rankCalculatorResult')).toContainText('Gold');
   expect(await page.evaluate(() => localStorage.getItem('gymLogs'))).toBe(before);
   await page.screenshot({ path: test.info().outputPath('calculator.png'), animations: 'disabled' });
@@ -152,7 +152,7 @@ test.describe('desktop rank calculator', () => {
     await expect(page.getByRole('dialog', { name: 'Rank calculator' })).toBeVisible();
     await expect.poll(async () => {
       const [submit, nav] = await Promise.all([
-        form.getByRole('button', { name: 'Calculate rank' }).boundingBox(),
+        form.getByRole('button', { name: 'Calculate' }).boundingBox(),
         page.locator('#bottomNav').boundingBox(),
       ]);
       return submit.y + submit.height - nav.y;
@@ -212,9 +212,7 @@ test('switching the weekly split moves the old row setup to history only', async
   await page.locator('[data-stats-tab=rank]').click();
   await expect(midBack.locator(twoArm)).toHaveCount(1);
   await expect(midBack.locator(oneArm)).toHaveCount(0);
-  await tab(page,'plan');
-  await page.locator('#page-plan [data-day="0"]').click();
-  await page.getByRole('option',{name:'Pull',exact:true}).click();
+  await scheduleDay(page, 0, 'Pull');
   await expect(page.locator('#page-plan [data-day="0"]')).toContainText('Pull');
   await tab(page,'stats');
   await expect(midBack.locator(twoArm)).toHaveCount(0);

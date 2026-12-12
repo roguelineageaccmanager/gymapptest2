@@ -3,6 +3,13 @@ import { openSheet } from './sheet.js';
 import { openWhatsNew } from './tutorial.js';
 
 export const LATEST_UPDATE_NOTES = [
+  'Organize workouts, schedules and training defaults in Plan.',
+  'Tap weights to scroll and pick, and log both sides as one set.',
+  'Improved exercise search, profiles and leg ranks.',
+  'Improved account sync, meal tracking and mobile layouts.',
+];
+
+const controlsNotes = [
   'Keep Customize controls reachable while tours wait.',
   'Show exercise-removal Undo at the top.',
 ];
@@ -12,9 +19,8 @@ const appearanceControlNotes = [
   'Pin workout controls below sets or float them over the workout.',
 ];
 
-const catalogueNotes = [
-  'Bench Press and common gym names are easier to find.',
-  'Added a Popular exercises section and 38 lifts and machine setups.',
+const saveNotes = [
+  'Simplified workout card buttons.',
   'Restored Glass styling when saving a workout.',
 ];
 
@@ -22,6 +28,7 @@ const iphoneNotes = [
   'Fixed iPhone wallpaper and bottom navigation while scrolling.',
   'Made iPhone form fields readable without Safari zooming in.',
   'Added Next field and Done typing above the iPhone workout keyboard.',
+  'Added workout logging help by exercise.',
 ];
 
 const cameraNotes = [
@@ -36,21 +43,49 @@ const appearanceNotes = [
 ];
 
 const previousUpdateNotes = [
-  'Talk with Gemini using text, a photo, or both.',
-  'Matching barcode, nutrition label, and Create food screens.',
-  'Search favorites and review portions before logging.',
+  'Matched the barcode, nutrition label, and Create food screens.',
   'Fixed Add friend contrast in clear themes.',
 ];
 
 export function showPatchNotes() {
   return openSheet({ title: 'Patch notes', className: 'patch-notes-sheet', body: html`
-    <section class="release-notes"><h3>v5.5.1</h3><ul>${LATEST_UPDATE_NOTES.map(note=>html`<li>${note}</li>`)}</ul></section>
+    <section class="release-notes"><h3>v5.6.0</h3><ul>${LATEST_UPDATE_NOTES.map(note=>html`<li>${note}</li>`)}</ul></section>
+    <details class="release-notes"><summary>v5.5.1</summary><ul>${controlsNotes.map(note=>html`<li>${note}</li>`)}</ul></details>
     <details class="release-notes"><summary>v5.5.0</summary><ul>${appearanceControlNotes.map(note=>html`<li>${note}</li>`)}</ul></details>
-    <details class="release-notes"><summary>v5.4.13</summary><ul>${catalogueNotes.map(note=>html`<li>${note}</li>`)}</ul></details>
+    <details class="release-notes"><summary>v5.4.13</summary><ul>${saveNotes.map(note=>html`<li>${note}</li>`)}</ul></details>
     <details class="release-notes"><summary>v5.4.12</summary><ul>${iphoneNotes.map(note=>html`<li>${note}</li>`)}</ul></details>
     <details class="release-notes"><summary>v5.4.11</summary><ul>${cameraNotes.map(note=>html`<li>${note}</li>`)}</ul></details>
     <details class="release-notes"><summary>v5.4.10</summary><ul>${appearanceNotes.map(note=>html`<li>${note}</li>`)}</ul></details>
     <details class="release-notes"><summary>v5.4.9</summary><ul>${previousUpdateNotes.map(note=>html`<li>${note}</li>`)}</ul></details>
+    <details class="release-notes"><summary>v5.4.8</summary><ul>
+      <li>Bigger Gemini chat and cleaner meal estimates.</li>
+      <li>Simplified the Meals header and faded overflowing exercise titles.</li>
+    </ul></details>
+    <details class="release-notes"><summary>v5.4.7</summary><ul>
+      <li>Sign in to log meals and weigh-ins.</li>
+      <li>Made Gemini easier to find and favorites easier to search.</li>
+    </ul></details>
+    <details class="release-notes"><summary>v5.4.6</summary><ul>
+      <li>Talk with Gemini using text, a photo, or both.</li>
+      <li>Review portions before logging and save foods as favorites.</li>
+    </ul></details>
+    <details class="release-notes"><summary>v5.4.5</summary><ul>
+      <li>Rebuilt the exercise library and simplified choosing versions.</li>
+      <li>Search finds standard lifts, gym shorthand and common nicknames.</li>
+      <li>Added wrist, cable and dumbbell variations with clearer names.</li>
+    </ul></details>
+    <details class="release-notes"><summary>v5.4.4</summary><ul>
+      <li>Added machine and cardio exercises.</li>
+      <li>Fixed loading stars and pure-black dialogs.</li>
+      <li>Tighter calendars with rank badges on the top edge.</li>
+      <li>Simplified the Add food menu.</li>
+    </ul></details>
+    <details class="release-notes"><summary>v5.4.3</summary><ul>
+      <li>Cleaner workout calendars and meal controls.</li>
+      <li>Stars without Glass and smoother star animation during workouts.</li>
+      <li>Fixed startup colors and crowded friend cards.</li>
+      <li>Rank calculator now shows endurance for high-rep sets.</li>
+    </ul></details>
     <details class="release-notes"><summary>v5.4.2</summary><ul>
       <li>Pick a Glass theme to start with animated stars and outlines. Both can be turned off in Customize → Background.</li>
       <li>Paired sets show a round number between the smaller L and R labels. Check both sides to finish the round and start your rest timer. Use Match to copy the weight and reps only if both sides did the same work.</li>

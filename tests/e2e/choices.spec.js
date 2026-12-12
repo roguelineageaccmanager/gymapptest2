@@ -1,7 +1,7 @@
-import { closePlanExercise, openPlanExercise, test, expect, open, tab } from './helpers.js';
+import { closePlanExercise, openPlanExercise, test, expect, open, tab, prepareOfflineAccount } from './helpers.js';
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/cloud-config.js', route => route.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG={};' }));
+  await prepareOfflineAccount(page);
   await page.addInitScript(() => {
     if (localStorage.getItem('choiceTestSeeded')) return;
     localStorage.setItem('choiceTestSeeded', '1');
@@ -73,5 +73,6 @@ test('choice sheets fit small screens and use saved field, button and selected c
   await page.locator('#exEquipment').click();
   await page.getByRole('option', { name: 'Plate-loaded machine', exact: true }).click();
   await expect(page.locator('#exEquipment')).toHaveText('Plate-loaded machine');
-  await expect(page.locator('#exResults [data-add]')).toHaveCount(30);
+  await expect(page.locator('#exResults [data-add]').first()).toBeVisible();
+  await expect(page.locator('[data-library-more]')).toBeVisible();
 });

@@ -6,6 +6,8 @@ test('workouts sync between two devices, including deletions', async ({ browser 
   const a = await (await newPhone(browser)).newPage();
   const errors = trackErrors(a);
   await open(a);
+  await signUp(a, user);
+  await closeSettings(a);
   await createWorkout(a, 'Push', ['Push-up']);
   await scheduleToday(a, 'Push');
   await tab(a, 'today');
@@ -16,18 +18,17 @@ test('workouts sync between two devices, including deletions', async ({ browser 
   await expect(a.locator('#sessionMain')).toHaveText('Finish workout');
   await a.locator('#sessionMain').click();
   await sheetAction(a, 'Save workout');
-  await signUp(a, user);
 
   const b = await (await newPhone(browser)).newPage();
   const errorsB = trackErrors(b);
   await open(b);
   await signIn(b, user);
   await closeSettings(b);
+  await tab(b, 'today');
   await expect(b.locator('.hero-title')).toHaveText('Push');
   await expect(b.locator('.hero-card.done')).toBeVisible();
 
   // Delete on device A, then B drops it on its next sync.
-  await closeSettings(a);
   await tab(a, 'calendar');
   const today = await a.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('gymLogs')))[0]);
   await a.locator(`[data-day="${today}"]`).click();
@@ -52,8 +53,10 @@ test('a different account signing in does not absorb the previous data', async (
   const first = newUser('one'), second = newUser('two');
   const p = await (await newPhone(browser)).newPage();
   await open(p);
-  await createWorkout(p, 'Secret routine', ['Plank']);
   await signUp(p, first);
+  await closeSettings(p);
+  await createWorkout(p, 'Secret routine', ['Plank']);
+  await p.locator('.page.active [data-open-settings]').first().click();
   await openAccountSettings(p);
   await p.locator('[data-signout]').click();
   await sheetAction(p, 'Sign out, keep data here');

@@ -76,7 +76,7 @@ it('keeps same-name legacy side settings and rep sets out of incompatible curren
  const inSplit = exercise => strengthStats(logs, weights, {Pull:[{name,...exercise}]}, '2026-01-03', {0:'Pull'});
  expect(inSplit({}).exercises[0].bestSet).toMatchObject({w:40});
  expect(inSplit({unilateral:true}).exercises[0].bestSet).toMatchObject({w:85,paired:true});
- expect(inSplit({target:'30 s'})).toMatchObject({overall:null,ranked:0,sets:3});
+ expect(inSplit({target:'30 s'})).toMatchObject({overall:null,ranked:0,sets:2});
 });
 
 it('counts old one-arm back records under the matching current variation', () => {
@@ -130,11 +130,11 @@ it('gives every setup in the split a Training rank while counting each active da
  const stats = strengthStats(logs, [], {Pull:[hang,pulldown,squat], Old:[curl]}, '2026-01-05', {0:'Pull'});
  const lifts = Object.fromEntries(stats.exercises.map(lift => [lift.name,lift]));
  expect(lifts[hang.name]).toMatchObject({trainingDays:2,trainingRank:{name:'Iron 4',lp:8},bestSeconds:35});
- expect(lifts[pulldown.name].trainingRank).toMatchObject({name:'Iron 4',lp:4});
+ expect(lifts[pulldown.name].trainingRank).toMatchObject({name:'Iron 4',lp:0});
  expect(lifts[squat.name]).toMatchObject({sets:0,trainingRank:{name:'Iron 4',lp:0}});
  expect(lifts[curl.name].trainingRank).toBeUndefined();
  expect(stats.overall).toBeNull();
- expect(bodyRegions(stats).find(region => region.id === 'lats')).toMatchObject({training:true,rank:{name:'Iron 4'}});
+ expect(bodyRegions(stats).find(region => region.id === 'lats')).toMatchObject({training:false,rank:null});
  expect(bodyRegions(stats).find(region => region.id === 'quads').rank).toBeNull();
 });
 

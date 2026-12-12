@@ -1,7 +1,7 @@
 import { friendMealsMarkup, connectFriendMeals } from './friend-meals.js';
 import { inviteToGymDate } from './gym-dates.js';
 import { segTabs } from './seg-tabs.js';
-import { capitalizedWorkoutName, deepPlain, displaySets, emptySchedule, sanitizeWorkout, sanitizeWorkoutName, workoutBadge } from '../domain/plan.js';
+import { capitalizedWorkoutName, copyName, deepPlain, displaySets, emptySchedule, sanitizeWorkout, sanitizeWorkoutName, workoutBadge } from '../domain/plan.js';
 import { CATALOG, categoryLabel } from '../domain/catalog.js';
 import { icons } from './icons.js';
 import { roleBadge } from '../cloud/roles.js';
@@ -13,14 +13,14 @@ import {rankSetupKey} from '../domain/ranks.js';
 import {announcementAdmin,loadAnnouncementRole} from '../cloud/announcements.js';
 import {sharedRankSnapshot,sharedRankStats} from '../domain/shared-ranks.js';
 import {bodygraphPanel,openStrengthLift,liftRankHeading,rankBadge,paintStrength,revealMuscleCard} from './strength.js';
-import { strengthStats, rankText } from '../domain/ranks.js';
+import { rankText } from '../domain/ranks.js';
 import { toast, html, render } from '../core/dom.js';
 import { listen } from '../core/store.js';
-import { fmtClock, fmtShort, ymd } from '../core/dates.js';
+import { fmtClock, fmtShort } from '../core/dates.js';
 import { account } from '../cloud/sync.js';
 import { loadMemberProfile, loadProfileBanners } from '../cloud/profile-banners.js';
 import { loadProfilePictures } from '../cloud/profile-pictures.js';
-import { addPlanRoutines, state, streaks } from '../state.js';
+import { addPlanRoutines, state, streaks, currentStrengthStats } from '../state.js';
 import { leaderboardStats } from '../domain/logs.js';
 import { openSheet } from './sheet.js';
 import { friendCalendar } from './calendar.js';
@@ -34,14 +34,19 @@ function duration(value) {
 }
 function ownSummary(id) {
   const st = streaks(), weight = state.weights.at(-1);
-  const strength=strengthStats(state.logs,state.weights,state.workouts,ymd(),state.schedule,state.settings.hiddenStatsExercises||[]);
+  const strength=currentStrengthStats();
   return { user_id: id, username: account.profile?.username || 'you', ...leaderboardStats(state.logs),rank_score:strength.overall?.score??null,rank_details:sharedRankSnapshot(strength),
     current_streak: st.current, best_streak: st.best, weight_kg: weight?.weight, weight_date: weight?.date,
     admin:announcementAdmin(),routines: Object.keys(state.workouts).length, exercises: Object.values(state.workouts).reduce((n, list) => n + list.length, 0) };
 }
-function profileBody(row, ranks, activity, split, calendar) {
+function profileIdentity(row) {
+  const status = activityLabel(activityFor(row.user_id));
+  return html`${bannerMarkup(row.user_id, 'profile-hero-banner')}
+    <div class="profile-identity">${presenceAvatar(row.username, 'lg', row.user_id, status)}<h3>${row.username}${roleBadge(row.user_id)||(row.admin?html`<span class="role-badge is-admin">Admin</span>`:'')}</h3></div>`;
+}
+
+function profileBody(row, ranks, split, calendar) {
   const strengthScore = ranks ? ranks.overall?.score : row.rank_score;
-  const status = activityLabel(activity);
   const cells = [
     ['Workouts', number(row.workouts_count)], ['Training time', duration(row.total_seconds)],
     ['Strength rank', strengthScore == null ? 'Unranked' : rankText(strengthScore)], ['Current streak', number(row.current_streak, ' days')],
@@ -49,8 +54,7 @@ function profileBody(row, ranks, activity, split, calendar) {
     ['Routines', number(row.routines)], ['Exercises', number(row.exercises)],
   ];
   return html`<div class="member-profile">
-    ${bannerMarkup(row.user_id, 'profile-hero-banner')}
-    <div class="profile-identity">${presenceAvatar(row.username, 'lg', row.user_id, status)}<h3>${row.username}${roleBadge(row.user_id)||(row.admin?html`<span class="role-badge is-admin">Admin</span>`:'')}</h3></div>
+    <div data-profile-identity>${profileIdentity(row)}</div>
     ${row.workouts_count == null && !ranks && !row.rank_details_failed ? html`<p class="muted small profile-sharing-note">Scores not shared.</p>` : ''}
     ${profileTabs(row.user_id, html`${ranks ? html`<section class="profile-shared-ranks" aria-label="Shared strength ranks">
       ${ranks.overall ? html`<div class="profile-overall-rank" data-rank-color="${ranks.overall.color}">${rankBadge(ranks.overall)}<b>${rankText(ranks.overall.score)}</b></div>` : html`<p class="muted small">No qualifying ranked sets yet.</p>`}
@@ -58,15 +62,13 @@ function profileBody(row, ranks, activity, split, calendar) {
     </section>` : row.rank_details_failed ? html`<p class="muted small">Could not load the body graph. <button type="button" class="link-btn inline" data-retry-profile>Try again</button></p>`
       : row.workouts_count != null ? html`<p class="muted small">No shared body graph yet. It appears after your friend syncs from an updated app.</p>` : ''}
     ${calendar}
-    <dl class="profile-stats">${cells.map(([label, value]) => html`<div><dt>${label}</dt><dd>${value}</dd>${label === 'Latest weight' && /^\d{4}-\d{2}-\d{2}$/.test(row.weight_date || '') ? html`<small class="muted">${fmtShort(row.weight_date)}</small>` : ''}</div>`)}</dl>`,
-      split?.length ? splitPanel(split, row.user_id !== account.user?.id) : '')}
+    <dl class="profile-stats">${cells.map(([label, value]) => html`<div><dt>${label}</dt><dd>${value}</dd>${label === 'Latest weight' && /^\d{4}-\d{2}-\d{2}$/.test(row.weight_date || '') ? html`<small class="muted">${fmtShort(row.weight_date)}</small>` : ''}</div>`)}</dl>
+    ${split?.length ? splitPanel(split, row.user_id !== account.user?.id) : ''}`)}
   </div>`;
 }
 
-// Stats and training plan sit behind two buttons instead of one long scroll.
-function profileTabs(userId, stats, plan) {
+function profileTabs(userId, stats) {
   const tabs = [{ label: 'Stats', body: stats }];
-  if (plan) tabs.push({ label: 'Plan', body: plan });
   // Everyone's meals show on their profile, your own included (owner's request, 7 Dec 2026).
   tabs.push({ label: 'Meals', body: friendMealsMarkup(userId) });
   return tabs.length > 1 ? segTabs('profile:' + userId, tabs) : stats;
@@ -93,9 +95,9 @@ function splitPanel(split, canCopy) {
       <span class="chev">${icons.chevron}</span></button>`)}</div></section>`;
 }
 
-function openRoutinePreview(routine, viewer) {
+async function openRoutinePreview(routine, viewer, canCopy) {
   let stop;
-  return openSheet({
+  const copy = await openSheet({
     title: routine.name,
     subtitle: 'Workout preview',
     className: 'shared-workout-preview',
@@ -109,7 +111,50 @@ function openRoutinePreview(routine, viewer) {
         ${e.note ? html`<p class="ex-note">${e.note}</p>` : ''}
       </article>`;
     })}` : html`<p class="muted">No exercises yet.</p>`,
+    actions: canCopy ? [{label:'Copy workout', tone:'primary', value:true}] : [],
     onMount(sheet, close) { stop = listen('gym:account', () => { if (account.user?.id !== viewer) close(); }); },
+  }).finally(() => stop?.());
+  if (!copy || account.user?.id !== viewer) return;
+  const label = capitalizedWorkoutName(routine.name);
+  const name = Object.hasOwn(state.workouts,label) ? copyName(label,state.workouts) : label;
+  addPlanRoutines([{name, exercises:structuredClone(routine.exercises)}]);
+  toast(name + ' copied to My workouts.');
+}
+
+function connectSplit(root, getSplit, viewer, canCopy, sheet) {
+  root.addEventListener('click', event => {
+    if (account.user?.id !== viewer) return;
+    const split = getSplit();
+    const button = event.target.closest('[data-routine-preview]');
+    const routine = button && split[Number(button.dataset.routinePreview)];
+    if (routine) void openRoutinePreview(routine, viewer, canCopy);
+    if (canCopy && split.length && event.target.closest('[data-copy-split]')) void copySplit(split, viewer, sheet);
+  });
+}
+
+export async function openSharedWorkoutPlan(member, label) {
+  const viewer = account.user?.id;
+  if (!viewer || !account.ready) return;
+  let stop;
+  await openSheet({ title:label, subtitle:'Shared workouts', className:'shared-profile-sheet',
+    body:html`<p class="muted" role="status">Loading workouts…</p>`,
+    onMount(sheet, close) {
+      const body = sheet.querySelector('.sheet-body');
+      let split = [];
+      stop = listen('gym:account', () => { if (account.user?.id !== viewer) close(); });
+      connectSplit(body, () => split, viewer, true, sheet);
+      void (async () => {
+        try {
+          const result = await supabase.rpc('shared_workout_plan', {member});
+          if (!sheet.isConnected || account.user?.id !== viewer) return;
+          if (result.error) throw result.error;
+          split = sharedRoutines(result.data);
+          render(body, split.length ? splitPanel(split, true) : html`<p class="muted">This plan is no longer shared.</p>`);
+        } catch {
+          if (sheet.isConnected && account.user?.id === viewer) render(body, html`<p class="notice error">Could not load this plan. Reopen it to try again.</p>`);
+        }
+      })();
+    },
   }).finally(() => stop?.());
 }
 
@@ -166,38 +211,54 @@ export async function openMemberProfile(userId, { removeFriend, friendAction } =
       } }] : [],
       onMount: (sheet, close) => {
         const body = sheet.querySelector('.sheet-body');
+        let currentRow = null, lastContent = '';
+        const active = () => !dismissed && sheet.isConnected && account.user?.id === viewer;
+        const refreshIdentity = () => {
+          if (!active() || !currentRow) return;
+          const identity = body.querySelector('[data-profile-identity]');
+          render(identity, profileIdentity(currentRow));
+          if (identity) paintProfileBanners(identity);
+        };
         async function refresh() {
           if (dismissed || !sheet.isConnected) return;
           if (loading) { queued = true; return; }
           if (account.user?.id !== viewer) { close(); return; }
           loading = true;
           try {
-            if(userId===viewer)await loadAnnouncementRole().catch(()=>false);
-            let row = userId === viewer ? ownSummary(viewer) : await loadMemberProfile(userId);
-            await Promise.all([loadProfilePictures([userId]), loadProfileBanners([userId])]);
-            if (dismissed || !sheet.isConnected || account.user?.id !== viewer) return;
+            const summary = userId === viewer
+              ? loadAnnouncementRole().catch(()=>false).then(() => active() ? ownSummary(viewer) : null)
+              : loadMemberProfile(userId);
+            const [row, split] = await Promise.all([
+              summary,
+              Promise.resolve(supabase.rpc('member_workout_split', {member:userId})).catch(() => ({})),
+            ]);
+            if (!active()) return;
+            splitToCopy = row ? sharedRoutines(split.data) : [];
+            currentRow = row;
+            const content = JSON.stringify([row, splitToCopy]);
+            if (content === lastContent) return;
+            lastContent = content;
             displayedRanks = sharedRankStats(row?.rank_details);
             calendar?.ranks(row?.rank_details);
-            const split = row ? await supabase.rpc('member_workout_split', {member:userId}) : {};
-            if (dismissed || account.user?.id !== viewer) return;
-            splitToCopy = sharedRoutines(split.data);
-            render(body, row ? profileBody(row, displayedRanks, activityFor(userId), splitToCopy, calendar?.markup(splitToCopy) || '') : html`<p class="muted">This profile is no longer available.</p>`);
+            render(body, row ? profileBody(row, displayedRanks, splitToCopy, calendar?.markup(splitToCopy) || '') : html`<p class="muted">This profile is no longer available.</p>`);
             if(!displayedRanks?.exercises.some(e=>rankSetupKey(e)===openLiftName))closeCalculation?.();
             calendar?.connect(body.querySelector('[data-profile-calendar]'));
             connectFriendMeals(body);
-            paintProfileBanners(body);paintStrength(body);
+            paintProfileBanners(body);paintStrength(body, {animate:false});
           } catch (error) {
-            if (!dismissed && sheet.isConnected && account.user?.id === viewer) render(body, html`<p class="notice error">${error.message}</p><button type="button" class="btn btn-soft" data-retry-profile>Try again</button>`);
+            if (active()) {
+              currentRow = null;
+              lastContent = '';
+              closeCalculation?.();
+              render(body, html`<p class="notice error">${error.message}</p><button type="button" class="btn btn-soft" data-retry-profile>Try again</button>`);
+            }
           } finally {
             loading = false;
             if (queued && !dismissed) { queued = false; refresh(); }
           }
         }
+        connectSplit(body, () => splitToCopy, viewer, userId !== viewer, sheet);
         body.addEventListener('click',event=>{
-          const preview = event.target.closest('[data-routine-preview]');
-          const routine = preview && splitToCopy[Number(preview.dataset.routinePreview)];
-          if (routine && account.user?.id === viewer) openRoutinePreview(routine, viewer);
-          if (event.target.closest('[data-copy-split]') && userId !== viewer && viewer === account.user?.id && splitToCopy.length) copySplit(splitToCopy, viewer, sheet);
           if(event.target.closest('[data-retry-profile]'))refresh();
           const muscle=event.target.closest('[data-muscle]');
           if(muscle)revealMuscleCard(body,muscle.dataset.muscle,'nearest');
@@ -207,8 +268,10 @@ export async function openMemberProfile(userId, { removeFriend, friendAction } =
         body.addEventListener('keydown',event=>{if(['Enter',' '].includes(event.key)&&event.target.closest('[data-muscle]')){event.preventDefault();event.target.closest('[data-muscle]').dispatchEvent(new MouseEvent('click',{bubbles:true}));}});
         removers.push(listen('gym:account', () => { if (account.user?.id !== viewer) close(); }));
         removers.push(listen('gym:crew-updated', refresh));
-        refreshPresence();
         refresh();
+        void loadProfilePictures([userId]).then(refreshIdentity);
+        void loadProfileBanners([userId]).then(refreshIdentity);
+        refreshPresence();
       },
     });
   } finally { dismissed = true; calendar?.close(); removers.forEach(remove => remove()); }

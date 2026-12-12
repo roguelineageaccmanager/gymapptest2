@@ -1,5 +1,5 @@
-import { test,expect,open,tab,fillPrompt,scheduleToday,startTodayWorkout,sheetAction, openPlanExercise, closePlanExercise } from './helpers.js';
-test.beforeEach(async({page})=>{await page.route('**/cloud-config.js',r=>r.fulfill({contentType:'text/javascript',body:'window.GYM_CLOUD_CONFIG={};'}));});
+import { test,expect,open,tab,fillPrompt,scheduleToday,startTodayWorkout,sheetAction, openPlanExercise, closePlanExercise, prepareOfflineAccount } from './helpers.js';
+test.beforeEach(async({page})=>{await prepareOfflineAccount(page);});
 const option=(page,name)=>page.locator('.sheet-backdrop.open').last().getByRole('option',{name,exact:true});
 async function setup(page){await open(page);await tab(page,'plan');await page.getByRole('button',{name:'New workout',exact:true}).click();await fillPrompt(page,'Equipment test');}
 test('Lower Back Machine selects the existing seated machine and retains its saved name', async ({page}) => {
@@ -14,11 +14,12 @@ test('Lower Back Machine selects the existing seated machine and retains its sav
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('gymCustomWorkouts'))['Equipment test']);
   expect(saved.map(exercise => exercise.name)).toEqual(['Seated Lumbar Extension Machine']);
 });
-async function lateral(page){
- await page.locator('#exSearch').fill('lateral raise');
- const result=page.locator('#exResults [data-add]').filter({has:page.locator('b',{hasText:/^Lateral raise$/})});
- await expect(result).toHaveCount(1);await result.click();
- await option(page,'Cable').click();await option(page,'Cable Lateral Raise').click();await option(page,'One arm').click();
+async function lateral(page) {
+ await page.locator('#exSearch').fill('Single-Arm Cable Lateral Raise');
+ const result = page.locator('#exResults [data-add="Single-Arm Cable Lateral Raises"]');
+ await expect(result).toHaveCount(1);
+ await result.click();
+ await expect(page.locator('[data-ex="Single-Arm Cable Lateral Raises"]')).toBeVisible();
 }
 test('choose a movement, cable, one arm and cuff; switch equipment without touching old logs',async({page})=>{
  await setup(page);await lateral(page);
@@ -33,7 +34,7 @@ test('choose a movement, cable, one arm and cuff; switch equipment without touch
  await page.getByRole('button',{name:'Finish workout',exact:true}).click();await sheetAction(page,'Save workout');
  const logs=await page.evaluate(()=>localStorage.getItem('gymLogs'));
  expect(Object.values(JSON.parse(logs))[0][0].exercises[0]).toMatchObject({name:'Single-Arm Cable Lateral Raises',attachment:'cuff',unilateral:true});
- await tab(page,'plan');await page.locator('[data-edit="Equipment test"]').click();
+ await tab(page,'plan');await page.getByRole('tab', { name: 'My workouts', exact: true }).click();await page.locator('[data-edit="Equipment test"]').click();
  await openPlanExercise(page,'Single-Arm Cable Lateral Raises');
  await row.locator('[data-choice=exercise-equipment]').click();await option(page,'Dumbbell').click();await option(page,'Dumbbell Lateral Raise').click();await option(page,'Both arms').click();
  row=page.locator('[data-ex="Dumbbell Lateral Raise"]');
@@ -44,11 +45,16 @@ test('choose a movement, cable, one arm and cuff; switch equipment without touch
 });
 test('cancelling setup leaves the routine intact and plate-loaded row versions stay distinct',async({page})=>{
  await setup(page);const before=await page.evaluate(()=>localStorage.getItem('gymCustomWorkouts'));
- await page.locator('#exSearch').fill('lateral raise');await page.locator('#exResults [data-add]').filter({has:page.locator('b',{hasText:/^Lateral raise$/})}).click();
+ await page.locator('#exSearch').fill('Cable Lateral Raise');
+ await page.locator('#exResults [data-add="Cable Lateral Raise"]').click();
+ await expect(page.getByRole('option',{name:/^One arm/})).toBeVisible();
  await page.keyboard.press('Escape');expect(await page.evaluate(()=>localStorage.getItem('gymCustomWorkouts'))).toBe(before);
- await page.locator('#exSearch').fill('row');await page.locator('#exResults [data-add]').filter({has:page.locator('b',{hasText:/^Row$/})}).click();await option(page,'Plate-loaded machine').click();
- for(const name of ['Plate-Loaded Row','Plate-Loaded Low Row','Machine High Row'])await expect(option(page,name)).toBeVisible();
- await option(page,'Plate-Loaded Low Row').click();await option(page,'Both arms').click();await expect(page.locator('[data-ex="Plate-Loaded Low Row"]')).toBeVisible();
+ await page.locator('#exSearch').fill('row');await page.locator('#exResults [data-add]').filter({has:page.locator('b',{hasText:/^Row$/})}).click();
+ const versions = page.locator('.sheet-backdrop.open [role=option]');
+ for (const name of ['Plate-Loaded Row','Plate-Loaded Low Row','Machine High Row']) {
+   await expect(versions.getByText(name, {exact:true})).toBeVisible();
+ }
+ await versions.getByText('Plate-Loaded Low Row', {exact:true}).click();await option(page,'Both arms').click();await expect(page.locator('[data-ex="Plate-Loaded Low Row"]')).toBeVisible();
 });
 
 test('cable wrist extensions can save and clear their attachment', async ({ page }) => {
@@ -111,7 +117,10 @@ test('setup controls align on a narrow phone and Smith machine is named as equip
  await closePlanExercise(page);
  await page.locator('#exSearch').fill('smith machine shoulder press');
  const smith=page.locator('#exResults [data-add="Smith Machine Shoulder Press"]');await expect(smith.locator('b')).toHaveText('Smith Machine Shoulder Press');
- await smith.click();const press=await openPlanExercise(page,'Smith Machine Shoulder Press');
+ await smith.click();
+ const smithSide = page.getByRole('option',{name:/^Both arms/});
+ if (await smithSide.isVisible()) await smithSide.click();
+ const press=await openPlanExercise(page,'Smith Machine Shoulder Press');
  await expect(page.locator('#page-plan h1')).toHaveText('Smith Machine Shoulder Press');await expect(press.locator('[data-choice=exercise-equipment]')).toHaveText('Smith machine');
  await expect(press.locator('[data-choice=attachment]')).toHaveCount(0);
  const [smithEquipment, smithWarmup] = await boxes(press, ['[data-choice=exercise-equipment]', '.warmup-toggle']);
@@ -120,7 +129,7 @@ test('setup controls align on a narrow phone and Smith machine is named as equip
 
 test('single-leg calf presses save with two sets per leg; removal confirms, cancels and preserves history',async({page})=>{
  await setup(page);const history=await page.evaluate(()=>localStorage.getItem('gymLogs'));
- await page.locator('#exSearch').fill('Leg Press Calf Raise');await page.locator('[data-add="Leg Press Calf Raise"]').click();await option(page,'One leg').click();
+ await page.locator('#exSearch').fill('Leg Press Calf Raise');await page.locator('[data-add="Leg Press Calf Raise"]').click();await page.getByRole('option',{name:/^One leg/}).click();
  await openPlanExercise(page,'Single-Leg Leg Press Calf Raise');
  const row=page.locator('[data-ex="Single-Leg Leg Press Calf Raise"]');await expect(row.locator('.ex-edit-fields output')).toHaveText('2');
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('gymCustomWorkouts'))['Equipment test'][0])).toMatchObject({sets:4,unilateral:true});

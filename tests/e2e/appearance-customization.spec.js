@@ -1,6 +1,6 @@
-import { test, expect, open, tab } from './helpers.js';
+import { test, expect, open, tab, prepareOfflineAccount } from './helpers.js';
 test('custom wallpaper and transparent controls persist across sections',async({page})=>{
- await page.route('**/cloud-config.js',r=>r.fulfill({contentType:'text/javascript',body:'window.GYM_CLOUD_CONFIG={};'}));
+ await prepareOfflineAccount(page);
  await open(page);
  const settings=page.locator('#page-today [data-open-settings]');
  await settings.click();
@@ -30,7 +30,7 @@ test('custom wallpaper and transparent controls persist across sections',async({
 });
 
 test('theme library, Back navigation and separate calendar settings',async({page})=>{
-  await page.route('**/cloud-config.js',r=>r.fulfill({contentType:'text/javascript',body:'window.GYM_CLOUD_CONFIG={};'}));
+  await prepareOfflineAccount(page);
   await open(page);
   await page.locator('#page-today [data-open-settings]').click();
   await page.locator('[data-customize="appearance"]').click();
@@ -62,7 +62,7 @@ test('theme library, Back navigation and separate calendar settings',async({page
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 test('workout progress advances along header and phone Back closes workout',async({page})=>{
-  await page.route('**/cloud-config.js',r=>r.fulfill({contentType:'text/javascript',body:'window.GYM_CLOUD_CONFIG={};'}));
+  await prepareOfflineAccount(page);
   await page.addInitScript(()=>localStorage.setItem('gymCustomWorkouts',JSON.stringify({Push:[{name:'Leg Press',sets:2,target:'8-12'}]})));
   await open(page);
   await page.evaluate(async()=>{const {openSession}=await import('/js/ui/session.js');const {ymd}=await import('/js/core/dates.js');openSession('Push',ymd(new Date()));});
@@ -100,7 +100,7 @@ test('workout progress advances along header and phone Back closes workout',asyn
 });
 
 test('stars and outlines are independent of Glass and Start stays readable', async ({page}) => {
-  await page.route('**/cloud-config.js', route => route.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG={};' }));
+  await prepareOfflineAccount(page);
   await page.addInitScript(() => {
     if (localStorage.getItem('gymSettings')) return;
     localStorage.setItem('gymSettings', JSON.stringify({

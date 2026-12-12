@@ -8,8 +8,8 @@ import { APP_VERSION } from '../../js/version.js';
 const walk = (dir) => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? walk(join(dir, f)) : [join(dir, f)]));
 
 describe('project', () => {
-  it('rolls over to the next minor series after patch 10', () => {
-    expect(APP_VERSION).toMatch(/^\d+\.\d+\.(?:[0-9]|10)$/);
+  it('uses a bundled minor release version', () => {
+    expect(APP_VERSION).toMatch(/^\d+\.\d+\.0$/);
   });
   it('uses one version everywhere', () => {
     expect(JSON.parse(readFileSync('Version', 'utf8')).version).toBe(APP_VERSION);

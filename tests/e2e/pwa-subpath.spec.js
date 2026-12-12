@@ -1,8 +1,8 @@
-import { test, expect } from './helpers.js';
+import { test, expect, openSignedIn } from './helpers.js';
 test.skip(({ baseURL }) => !baseURL?.endsWith(':4175/gymapptest2/'), 'Runs in the dedicated subpath/worker project.');
 
 test('one worker caches the full app at the GitHub Pages subpath and opens offline', async ({ page, context }) => {
-  await page.goto('./');
+  await openSignedIn(page, './');
   await page.locator('#loadingScreen').waitFor({ state: 'detached' });
   await page.evaluate(async () => navigator.serviceWorker.register((await import('./js/core/dom.js')).scriptURL('sw.js'), { scope: './', updateViaCache: 'none' }));
   const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);

@@ -1,4 +1,4 @@
-import { openAccountSettings, test, expect, open, tab, createWorkout, scheduleToday, startTodayWorkout, sheetAction, openPlanExercise } from './helpers.js';
+import { openAccountSettings, test, expect, open, tab, createWorkout, scheduleDay, scheduleToday, startTodayWorkout, sheetAction, openPlanExercise, prepareOfflineAccount } from './helpers.js';
 
 test('profile banners save images and colors and profiles open from leaderboard and friends', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('gymSettings', JSON.stringify({ buttonColor: '#000000', buttonTextColor: '#ff88cc', borderColor: '#445566' })));
@@ -31,6 +31,7 @@ test('profile banners save images and colors and profiles open from leaderboard 
     state.schedule[mondayIndex(new Date().getDay())] = 'Push';
     supabase.auth.getSession = async () => ({ data: { session: { user: { id: uid }, access_token: 'banner-test-token' } } });
     supabase.channel = () => ({ on() { return this; }, subscribe() { return this; }, unsubscribe() {} });
+    window.dispatchEvent(new CustomEvent('gym:account'));
   }, id);
   await page.locator('.page.active [data-open-settings]').click();
   await expect(page.locator('.profile-edit-actions button')).toHaveText(['Edit picture', 'Edit banner']);
@@ -81,8 +82,7 @@ test('profile banners save images and colors and profiles open from leaderboard 
   await page.locator('#crew-tab-friends').click(); await page.locator('.friend-profile-link').click();
   await expect(page.locator('.member-profile-sheet .profile-identity')).toContainText('blake');
   await expect(page.locator('.member-profile-sheet .presence-dot')).toHaveAttribute('aria-label', 'In workout · Full Body');
-  await page.getByRole('tab', { name: 'Plan', exact: true }).click();
-  await page.locator('[data-routine-preview]').click();
+  await page.locator('.member-profile-sheet [data-routine-preview]').click();
   await expect(page.locator('.shared-workout-preview')).toContainText('2 sets · 8–12');
   await page.goBack();
   const memberSheet = page.locator('.member-profile-sheet');
@@ -192,35 +192,12 @@ test('ongoing workout status follows real sessions and rest timers save per acco
 });
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/cloud-config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {};' }));
+  await prepareOfflineAccount(page);
 });
 
-test('friends manage all or individual routine sharing and exercise suggestions avoid native popups', async ({ page }) => {
-  const id = '00000000-0000-4000-8000-000000000001'; let shares = [];
-  await page.route('**/cloud-config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG = {url:location.origin,anonKey:"mock-key"};' }));
-  await page.route('**/rest/v1/**', r => r.fulfill({ contentType: 'application/json', body: '[]' }));
-  await page.route('**/rest/v1/shared_workouts*', r => {
-    const request = r.request();
-    if (request.method() === 'POST') { shares.push({ ...request.postDataJSON(), id: crypto.randomUUID(), created_at: new Date().toISOString() }); return r.fulfill({ status: 201, body: '' }); }
-    if (request.method() === 'DELETE') { const remove = new URL(request.url()).searchParams.get('id').slice(3); shares = shares.filter(s => s.id !== remove); return r.fulfill({ status: 204 }); }
-    return r.fulfill({ contentType: 'application/json', body: JSON.stringify(shares) });
-  });
+test('exercise suggestions use accessible app controls', async ({ page }) => {
   await open(page);
-  await createWorkout(page, 'Push', ['Dips']); await createWorkout(page, 'Pull', ['Lat Pulldown']);
-  await page.evaluate(async uid => {
-    const { account } = await import('/js/cloud/sync.js'), { supabase } = await import('/js/cloud/client.js'); account.user = { id: uid, email: 'local@example.test' }; account.profile = { username: 'avery' }; account.ready = true;
-    supabase.auth.getSession = async () => ({ data: { session: { user: { id: uid }, access_token: 'routine-test-token' } } });
-    supabase.channel = () => ({ on() { return this; }, subscribe() { return this; }, unsubscribe() {} });
-  }, id);
-  await tab(page, 'today'); await tab(page, 'plan');
-  await page.locator('[data-manage-routine-sharing]').click();
-  await page.locator('[data-share-all]').check(); await sheetAction(page, 'Save sharing');
-  await expect.poll(() => shares.length).toBe(2);
-  await expect(page.locator('[data-key="shared-list"]')).toContainText('Push');
-  await page.locator('[data-manage-routine-sharing]').click();
-  await page.locator('.sheet-backdrop.open [data-share-routine="Pull"]').uncheck(); await sheetAction(page, 'Save sharing');
-  await expect.poll(() => shares.map(s => s.title)).toEqual(['Push']);
-  await tab(page, 'crew'); await expect(page.locator('#page-crew [data-key="shared-title"]')).toHaveCount(0);
+  await createWorkout(page, 'Push', ['Dips']);
   await page.locator('.page.active [data-open-settings]').click();
   await page.locator('#exerciseBoardName').fill('Dip');
   await expect(page.locator('#exerciseBoardName')).not.toHaveAttribute('list');
@@ -236,6 +213,7 @@ test('friend rows show next workout and day instead of a remove icon', async ({ 
   await open(page);
   await page.evaluate(async () => {
     const { account } = await import('/js/cloud/sync.js'); account.user = { id: '00000000-0000-4000-8000-000000000001' }; account.ready = true;
+    window.dispatchEvent(new CustomEvent('gym:account'));
   });
   await tab(page, 'crew');
   await expect(page.locator('#crew-tab-ranking')).toHaveAttribute('aria-selected', 'true');
@@ -300,6 +278,7 @@ test('saved themes share with everyone and gallery themes preserve training sett
     supabase.auth.getSession = async () => ({ data: { session: { user: { id: uid }, access_token: 'theme-test-token' } } });
     supabase.channel = () => ({ on() { return this; }, subscribe() { return this; }, unsubscribe() {} });
     const { state } = await import('/js/state.js'); state.settings.weightStep = 2.5;
+    window.dispatchEvent(new CustomEvent('gym:account'));
   }, me);
   await page.locator('.page.active [data-open-settings]').click();
   await page.locator('[data-customize="appearance"]').click();
@@ -340,6 +319,7 @@ test('account profile pictures crop, display for friends and can be removed', as
     const { account } = await import('/js/cloud/sync.js'), { supabase } = await import('/js/cloud/client.js');
     account.user = { id: uid, email: 'local@example.test' }; account.profile = { username: 'avery' }; account.ready = true;
     supabase.auth.getSession = async () => ({ data: { session: { user: { id: uid }, access_token: 'picture-test-token' } }, error: null });
+    window.dispatchEvent(new CustomEvent('gym:account'));
   }, id);
   await page.locator('.page.active [data-open-settings]').click();
   await page.locator('[data-edit-picture]').click();
@@ -516,11 +496,7 @@ test('view, confirmed start and cancel keep workout history safe', async ({ page
 test('future previews cannot change drafts or a running workout; today starts after confirmation', async ({ page }) => {
   await open(page);
   await createWorkout(page, 'Push', ['Dips']);
-  await scheduleToday(page, 'Push');
-  for (let day = 0; day < 7; day++) {
-    await page.locator(`[data-day="${day}"]`).click();
-    await page.locator('.sheet-backdrop.open').getByRole('option', { name: 'Push', exact: true }).click();
-  }
+  for (let day = 0; day < 7; day++) await scheduleDay(page, day, 'Push');
   await tab(page, 'today');
   await startTodayWorkout(page);
   await expect(page.locator('#sessionMain')).toHaveText('Finish workout');
@@ -600,6 +576,7 @@ test('leaderboard rank emblems and borders follow strength rank across board cat
     account.user = { id: '00000000-0000-4000-8000-000000000001', email: 'local@example.test' };
     account.profile = { username: 'avery' };
     account.ready = true;
+    window.dispatchEvent(new CustomEvent('gym:account'));
   });
   await tab(page, 'crew');
   await page.locator('#crew-tab-ranking').click();
@@ -708,11 +685,10 @@ test('shared appearance colors cover icon buttons, selected controls, fields and
   await expect(page.locator('#weightInput')).toHaveCSS('background-color', 'rgb(34, 51, 68)');
   await createWorkout(page, 'Upper', ['Dips']);
   await expect(page.locator('[data-edit="Upper"] .routine-mark')).toHaveCSS('background-color', 'rgb(170, 102, 68)');
-  await page.evaluate(async () => { const { account } = await import('/js/cloud/sync.js'); account.user = { id: '00000000-0000-4000-8000-000000000001' }; });
   await page.locator('[data-edit="Upper"]').click();
   await expect(page.locator('#page-plan .editor-top .eyebrow')).toHaveCount(0);
   await expect(page.locator('#page-plan .editor-top h1')).toHaveText('Upper');
-  for (const selector of ['[data-rename]', '[data-share]']) await expect(page.locator(selector)).toHaveCSS('background-color', 'rgb(52, 52, 86)');
+  await expect(page.locator('[data-rename]')).toHaveCSS('background-color', 'rgb(52, 52, 86)');
   await openPlanExercise(page,'Dips');
   for (const selector of ['[data-field="target"]', '[data-field="note"]', '[data-field="rest"]', '.stepper']) await expect(page.locator('[data-ex="Dips"] ' + selector)).toHaveCSS('background-color', 'rgb(34, 51, 68)');
   await page.reload();
@@ -1083,6 +1059,7 @@ test('Stats Progress posts resized friend-only pictures, keeps failed uploads an
     const canvas = document.createElement('canvas'); canvas.width = 8; canvas.height = 12; return canvas.toDataURL('image/jpeg');
   }, id);
   photos.push({ id: '00000000-0000-4000-8000-000000000003', user_id: friend, image_data: image, photo_date: '2026-10-20', caption: 'Week one', created_at: '2026-10-20T12:00:00Z', owner: { username: 'blake' } });
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('gym:account')));
   await tab(page, 'stats'); await page.locator('[data-stats-tab=analytics]').click(); await expect(page.locator('[data-stats-tab]')).toHaveText(['Your rank', 'Calendar', 'Analytics', 'Progress']);
   await page.locator('[data-stats-tab=progress]').click();
   await expect(page.locator('[data-stats-tab=progress]')).toHaveAttribute('aria-selected', 'true');

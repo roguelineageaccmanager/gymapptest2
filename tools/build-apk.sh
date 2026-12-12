@@ -240,6 +240,25 @@ else
   ls -la "$OUT/rat-tracker.apk"
 fi
 
+# Capacitor's packaged runtime must match the web source prepared for Android.
+# Android may store a .gz asset under its uncompressed filename.
+APK="$OUT/rat-tracker.apk"
+if [ "$RELEASE" = 1 ]; then APK="$OUT/rat-tracker-unsigned.apk"; fi
+PACKAGE_DIR="$OUT/apk-contents"
+unzip -qq "$APK" 'assets/public/*' -d "$PACKAGE_DIR"
+while IFS= read -r -d '' source; do
+  asset="${source#"$OUT/www/"}"
+  packaged="$PACKAGE_DIR/assets/public/$asset"
+  if [ -f "$packaged" ]; then
+    cmp -s "$source" "$packaged" || { echo "APK asset differs: $asset" >&2; exit 1; }
+  elif [[ "$asset" == *.gz ]] && [ -f "${packaged%.gz}" ]; then
+    gzip -dc "$source" | cmp -s - "${packaged%.gz}" || { echo "APK asset differs: $asset" >&2; exit 1; }
+  else
+    echo "Missing APK asset: $asset" >&2
+    exit 1
+  fi
+done < <(find "$OUT/www" -type f -print0)
+
 # Check the finished binary so permissions contributed by plugins are covered too.
 if [ "$RELEASE" = 1 ]; then
   AAPT="$(find "${ANDROID_HOME:?}/build-tools" -type f -name aapt | sort -V | tail -1)"

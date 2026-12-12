@@ -1,4 +1,4 @@
-import { test,expect,open,tab,createWorkout,scheduleToday,startTodayWorkout, openPlanExercise, closePlanExercise } from './helpers.js';
+import { test,expect,open,tab,createWorkout,scheduleToday,startTodayWorkout,sheetAction, openPlanExercise, closePlanExercise, prepareOfflineAccount } from './helpers.js';
 
 test.beforeEach(async ({page}) => {
   // Exercise the device's accessibility preferences with the app override off.
@@ -7,7 +7,7 @@ test.beforeEach(async ({page}) => {
 
 
 test('warm-ups sit above working controls and full-width workout actions never overlap',async({page})=>{
- await page.route('**/cloud-config.js',r=>r.fulfill({contentType:'text/javascript',body:'window.GYM_CLOUD_CONFIG={};'}));
+ await prepareOfflineAccount(page);
  await open(page);await createWorkout(page,'Push',['Barbell Bench Press']);await page.locator('[data-edit=Push]').click();await openPlanExercise(page,'Barbell Bench Press');await page.getByRole('checkbox',{name:'Warm-up sets for Barbell Bench Press',exact:true}).check();
  const warm=await page.locator('.warmup-count').boundingBox(),work=await page.locator('.ex-edit-fields').boundingBox();expect(warm.y+warm.height).toBeLessThanOrEqual(work.y);
  await closePlanExercise(page);await page.goBack();await scheduleToday(page,'Push');await tab(page,'today');await startTodayWorkout(page);
@@ -16,10 +16,7 @@ test('warm-ups sit above working controls and full-width workout actions never o
 });
 
 test('the floating workout header stays centered and visible while logging sets', async ({ page }) => {
-  await page.route('**/cloud-config.js', route => route.fulfill({
-    contentType: 'text/javascript',
-    body: 'window.GYM_CLOUD_CONFIG={};',
-  }));
+  await prepareOfflineAccount(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 320, height: 600 });
   await page.addInitScript(() => localStorage.setItem('gymSettings', JSON.stringify({ glassSurfaces: true, navOpacity: 85 })));
@@ -65,7 +62,8 @@ test('the floating workout header stays centered and visible while logging sets'
   expect(wide.width).toBeLessThanOrEqual(640);
   expect(wide.x * 2 + wide.width).toBeCloseTo(1000, 0);
 
-  const weight = list.getByRole('spinbutton', { name: 'Barbell Bench Press, set 1, weight in kg', exact: true });
+  const bench = list.locator('.ex-card').filter({ has: page.getByRole('heading', { name: 'Bench Press', exact: true }) });
+  const weight = bench.locator('.work-sets input.w').first();
   await page.setViewportSize({ width: 320, height: 360 });
   await weight.fill('40');
   await expect(weight).toBeInViewport();
@@ -73,10 +71,7 @@ test('the floating workout header stays centered and visible while logging sets'
 });
 
 test('workout motion starts on open and a set logs with either motion preference', async ({ page }) => {
-  await page.route('**/cloud-config.js', route => route.fulfill({
-    contentType: 'text/javascript',
-    body: 'window.GYM_CLOUD_CONFIG={};',
-  }));
+  await prepareOfflineAccount(page);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await open(page);
   await createWorkout(page, 'Push', ['Barbell Bench Press']);
@@ -123,10 +118,7 @@ test('workout motion starts on open and a set logs with either motion preference
 });
 
 test('flat page headers leave room for a pinned update banner', async ({ page }) => {
-  await page.route('**/cloud-config.js', route => route.fulfill({
-    contentType: 'text/javascript',
-    body: 'window.GYM_CLOUD_CONFIG={};',
-  }));
+  await prepareOfflineAccount(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 320, height: 620 });
   await open(page);
@@ -167,30 +159,30 @@ test('flat page headers leave room for a pinned update banner', async ({ page })
 });
 
 test('split-day and Train anyway use the themed workout picker with keyboard focus', async ({ page }) => {
-  await page.route('**/cloud-config.js', route => route.fulfill({
-    contentType: 'text/javascript',
-    body: 'window.GYM_CLOUD_CONFIG={};',
-  }));
+  await prepareOfflineAccount(page);
   await page.setViewportSize({ width: 320, height: 620 });
   await open(page);
   await createWorkout(page, 'Legs', ['Leg Press']);
+  await page.getByRole('tab', {name:'Schedule',exact:true}).click();
   const today = (new Date().getDay() + 6) % 7;
   const day = page.locator(`#page-plan [data-day="${today}"]`);
   const sheet = page.locator('.sheet-backdrop.open .choice-sheet');
   await day.click();
-  const rest = sheet.getByRole('option', { name: 'Rest day', exact: true });
-  const legs = sheet.getByRole('option', { name: 'Legs', exact: true });
-  await expect(rest).toBeFocused();
-  await page.keyboard.press('ArrowDown');
+  const pick = page.locator('.sheet-backdrop.open:not(.closing) .schedule-day-sheet [data-schedule-pick]');
+  const legs = sheet.getByRole('option', { name: /^Legs(?: |$)/ });
+  await expect(pick).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(legs).toBeFocused();
   await page.keyboard.press('Enter');
+  await sheetAction(page, 'Save schedule');
   await expect(day).toHaveAccessibleName(/: Legs$/);
   await expect(day).toBeFocused();
 
   await day.click();
-  await expect(legs).toHaveAttribute('aria-selected', 'true');
-  await rest.click();
-  await expect(day).toHaveAccessibleName(/: Rest$/);
+  await pick.click();
+  await sheet.getByRole('option', { name: 'Rest day', exact: true }).click();
+  await sheetAction(page, 'Save schedule');
+  await expect(day).toHaveAccessibleName(/: Rest day$/);
   await tab(page, 'today');
   await expect(page.locator('.tab-slide-stage')).toHaveCount(0);
   await page.getByRole('button', { name: 'Train anyway' }).click();
@@ -237,14 +229,12 @@ test('Progress preloads and incoming requests notify from Calendar', async ({ pa
   await expect(page.getByRole('tab', {name:'Calendar', exact:true})).toHaveAttribute('aria-selected','true');
   await tab(page, 'stats');
   await page.getByRole('tab', { name: 'Progress' }).click();
-  await expect(page.getByText('No progress pictures yet.')).toBeVisible();
+  await expect(page.getByText('No progress pictures yet', { exact: true })).toBeVisible();
   expect(progressReads).toBe(1);
 });
 
 test('glass surfaces can be enabled and disabled independently of the bottom bar', async ({ page }) => {
-  await page.route('**/cloud-config.js', route => route.fulfill({
-    contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG={};',
-  }));
+  await prepareOfflineAccount(page);
   await open(page);
   await page.locator('#page-today [data-open-settings]').click();
   await page.locator('[data-customize="appearance"]').click();
@@ -283,7 +273,7 @@ test('glass surfaces can be enabled and disabled independently of the bottom bar
     await expect(shortcut).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(shortcut).toHaveCSS('background-image', 'none');
   }
-  for (const row of [plan.locator('.plan-week'), plan.locator('.week-slot').first(), plan.locator('.rest-alert-option')]) {
+  for (const row of [plan.locator('.plan-week'), plan.locator('.schedule-day-row').first(), plan.locator('.rest-alert-option')]) {
     await expect(row).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(row).toHaveCSS('background-image', 'none');
   }
@@ -297,14 +287,14 @@ test('glass surfaces can be enabled and disabled independently of the bottom bar
   expect(await dim.evaluate(el => getComputedStyle(el, '::before').backgroundColor)).toBe('rgba(0, 0, 0, 0.72)');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await plan.locator('.week-slot').first().click();
+  await plan.getByRole('tab', {name:'Schedule',exact:true}).click();
+  await plan.locator('.schedule-day-row').first().click();
+  await page.locator('.sheet-backdrop.open:not(.closing) .schedule-day-sheet [data-schedule-pick]').click();
   await expect(page.locator('.choice-sheet')).toHaveCSS('backdrop-filter', 'none');
 });
 
 test('workout header stays in place with glass surfaces enabled', async ({ page }) => {
-  await page.route('**/cloud-config.js', route => route.fulfill({
-    contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG={};',
-  }));
+  await prepareOfflineAccount(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 375, height: 540 });
   await page.addInitScript(() => localStorage.setItem('gymCustomWorkouts', JSON.stringify({
@@ -344,9 +334,7 @@ test('workout header stays in place with glass surfaces enabled', async ({ page 
 });
 
 test('Coming up groups days by Monday, merges rest days and has no row dividers', async ({ page }) => {
-  await page.route('**/cloud-config.js', route => route.fulfill({
-    contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG={};',
-  }));
+  await prepareOfflineAccount(page);
   await page.clock.setFixedTime(new Date(2026, 10, 27, 12));
   await page.addInitScript(() => {
     localStorage.setItem('gymCustomWorkouts', JSON.stringify({ Push: [{ name: 'Barbell Bench Press', sets: 2 }] }));
@@ -357,7 +345,7 @@ test('Coming up groups days by Monday, merges rest days and has no row dividers'
   // One week ahead: Sat–Sun rest, then Monday's Push and Tue–Fri rest.
   await expect(weeks.locator('h3')).toHaveText(['23 Nov – 29 Nov', '30 Nov – 6 Dec']);
   await expect(page.getByRole('heading', { name: 'Coming up' })).toHaveClass('sr-only');
-  await expect(weeks.nth(1)).toHaveCSS('border-top-width', '1px');
+  await expect(weeks.nth(1)).toHaveCSS('border-top-width', '0px');
   await expect(weeks.first().locator('.up-row')).toHaveText([/Sat–Sun\s*28–29 Nov\s*Rest\s*2 days/]);
   await expect(weeks.nth(1).locator('.up-row')).toHaveCount(2);
   await expect(weeks.nth(1).locator('.up-rest-group')).toContainText('Tue–Fri');

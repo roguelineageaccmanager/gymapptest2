@@ -1,3 +1,5 @@
+import { bodyLoadMode, effectiveLoadKg, loggingWeightLabel } from '../domain/exercise-logging.js';
+import { rankModel } from '../domain/rank-models.js';
 import { macroLine } from './friend-meals.js';
 import { segTabs, resetSegTabs } from './seg-tabs.js';
 import {setupText} from '../domain/set-setup.js';
@@ -8,7 +10,7 @@ import { attachmentLabel, gripLabel } from '../domain/attachments.js';
 import { isSecondsTarget } from '../domain/measurement.js';
 import { $, html, render, on, toast } from '../core/dom.js';
 import { ymd, parseYmd, fmtLong, mondayIndex, MONTHS, DOW_LETTER, fmtDuration, fmtClock } from '../core/dates.js';
-import { state, setBypass, deleteSession, restoreSession } from '../state.js';
+import { state, setBypass, deleteSession, restoreSession, currentStrengthStats } from '../state.js';
 import { account } from '../cloud/sync.js';
 import { sessionKey, canonicalLogDate, usesSideRows } from '../domain/logs.js';
 import { activityYears, yearActivity } from '../domain/calendar.js';
@@ -20,7 +22,7 @@ import { icons } from './icons.js';
 import { chooseOption } from './choice.js';
 import { rankBadge } from './strength.js';
 import { foodOn, foodDays, foodKcal } from './diet.js';
-import { strengthStats, rankFromScore } from '../domain/ranks.js';
+import { rankFromScore } from '../domain/ranks.js';
 import { sharedRankDays } from '../domain/shared-ranks.js';
 
 const MONTHS_AHEAD = 6;
@@ -31,15 +33,22 @@ let shownYears = 10, calendarOwner, rankCache;
 
 /** Overall rank on each day that was trained: the strength rank as it stood after that day. */
 function dayRanks() {
-  const key = [state.logs, state.workouts, state.schedule, state.settings.hiddenStatsExercises];
-  if (!rankCache || !key.every((value, i) => value === rankCache.key[i])) {
-    const ranks = new Map();
-    try {
-      for (const point of strengthStats(state.logs, [], state.workouts, ymd(), state.schedule, state.settings.hiddenStatsExercises || []).history) ranks.set(point.date, rankFromScore(point.w));
-    } catch { /* ranks are a bonus; the calendar still works without them */ }
-    rankCache = { key, ranks };
-  }
-  return rankCache.ranks;
+  try {
+    const {history} = currentStrengthStats();
+    if (rankCache?.history !== history) {
+      rankCache = {history,ranks:new Map(history.map(point=>[point.date,rankFromScore(point.w)]))};
+    }
+    return rankCache.ranks;
+  } catch { return new Map(); }
+}
+
+const SHORT_RANKS = { platinum: 'Plat', emerald: 'Emrld', diamond: 'Dia', grandmaster: 'GM', challenger: 'Chall' };
+function dayContent(day, rank, summary) {
+  const tier = rank && (SHORT_RANKS[rank.id] || rank.tierName);
+  return html`<span class="cal-day-content" aria-hidden="true">
+    ${rank ? html`<span class="cal-day-rank">${rankBadge(rank, 'cal')}<span class="cal-rank">${tier}${rank.division ? ' ' + rank.division : ''}</span></span>` : ''}
+    <span class="cal-num">${day}</span>${summary}
+  </span>`;
 }
 
 function monthGrid(y, m, today, chosen, ranks = new Map(), ate = new Set()) {
@@ -54,28 +63,27 @@ function monthGrid(y, m, today, chosen, ranks = new Map(), ate = new Set()) {
     logs.forEach((s) => { count++; seconds += s.duration || 0; });
     const logged = logs.length > 0, bypass = !logged && !!state.bypass[ds];
     const names = [...new Set(logs.map(session => session.day))];
-    const badges = [...new Set(names.map(name => workoutBadge(name, state.settings)))].join(' · ');
-    // A trained day shows its workout letters under the number (no time); other days keep their tag.
+    const marks = [...new Set(names.map(name => workoutBadge(name,state.settings)))];
+    const badges = marks.length > 1 ? marks[0] + '+' + (marks.length - 1) : marks[0] || '';
+    // Keep the day number readable. Details remain available by opening the date.
     const tag = logged ? (badges ? '' : short(logs[0].day)) : bypass ? 'Bypass' : planned ? short(planned) : '';
     const secs = logs.reduce((n, s) => n + (s.duration || 0), 0);
     const rank = logged ? ranks.get(ds) : null, food = ate.has(ds);
     const cls = ['cal-cell', planned ? 'planned' : 'rest', logged ? 'logged' : '', rank ? 'ranked' : '', food ? 'ate' : '', bypass ? 'bypass' : '', ds === today ? 'today' : '', ds > today ? 'future' : ''].filter(Boolean).join(' ');
-    const label = fmtLong(ds) + ': ' + (logged ? 'trained ' + names.join(', ') + (rank ? ', rank ' + rank.name : '') : bypass ? 'bypass day' : planned || 'rest day') + (food ? ', food logged' : '');
+    const label = fmtLong(ds) + ': ' + (logged ? 'trained ' + names.join(', ') + (rank ? ', rank ' + rank.name : '') : bypass ? 'bypass day' : planned || 'rest day') + (secs ? ', ' + fmtDuration(secs) : '') + (food ? ', food logged' : '');
     // One tab stop per month (today, else the 1st); arrow keys move between days.
     // A day the user moved to keeps the month's tab stop across re-renders.
     const month = ds.slice(0, 7);
     const stop = chosen[month] ? ds === chosen[month] : ds === today || (d === 1 && !today.startsWith(month));
-    cells.push(html`<button type="button" class="${cls}" data-day="${ds}" data-key="day-${ds}"${rank ? html` data-rank-color="${rank.color}" data-rank-step="${rank.division || 0}"` : ''} tabindex="${stop ? '0' : '-1'}"><span class="sr-only">${label}</span>${rank ? html`${rankBadge(rank, 'cal')}<span class="cal-rank" aria-hidden="true">${rankShort(rank)}</span>` : ''}<span class="cal-num" aria-hidden="true">${d}</span>${badges ? html`<span class="cal-workout-badge" aria-hidden="true">${badges}</span>` : ''}${tag ? html`<span class="cal-tag" aria-hidden="true">${tag}</span>` : ''}${logged && secs ? html`<span class="cal-time" aria-hidden="true">${shortTime(secs)}</span>` : ''}</button>`);
+    const summary = html`${badges ? html`<span class="cal-workout-badge">${badges}</span>` : tag ? html`<span class="cal-tag">${tag}</span>` : ''}
+      ${logged && secs ? html`<span class="cal-time">${shortTime(secs)}</span>` : ''}`;
+    cells.push(html`<button type="button" class="${cls}" data-day="${ds}" data-key="day-${ds}"${rank ? html` data-rank-color="${rank.color}" data-rank-step="${rank.division || 0}"` : ''} tabindex="${stop ? '0' : '-1'}"><span class="sr-only">${label}</span>${dayContent(d, rank, summary)}${food ? html`<span class="cal-food" aria-hidden="true"></span>` : ''}</button>`);
   }
   return html`<section class="cal-month" data-month="${y}-${m}" data-key="month-${y}-${m}">
     <header class="cal-month-head"><h2>${MONTHS[m]} ${y}</h2><small>${count ? count + (count === 1 ? ' workout · ' : ' workouts · ') + fmtDuration(seconds) : ''}</small></header>
     <div class="cal-dow" aria-hidden="true">${DOW_LETTER.map((l) => html`<span>${l}</span>`)}</div>
     <div class="cal-grid" data-grid role="group" aria-label="${MONTHS[m]} ${y}, use the arrow keys to move between days">${cells}</div></section>`;
 }
-
-// Short rank names that fit a day cell: "Plat 3", "GM", "Gold 1".
-const RANK_SHORT = { platinum: 'Plat', emerald: 'Emrld', diamond: 'Dia', master: 'Master', grandmaster: 'GM', challenger: 'Chall' };
-const rankShort = rank => (RANK_SHORT[rank.id] || rank.tierName || rank.name) + (rank.division ? ' ' + rank.division : '');
 
 function shortTime(sec) {
   const m = Math.round(sec / 60);
@@ -155,9 +163,16 @@ function historySets(exercise, sets) {
   const perSide = usesSideRows(exercise);
   return html`<ol class="log-sets">${sets.map((set, index) => {
     const side = set.setup ? (set.setup.side ? set.setup.side+' · ' : '') : perSide ? (index % 2 ? 'R' : 'L') + (Math.floor(index / 2) + 1) + ' · ' : '';
-    let result = timed
-      ? (set.r || '–') + ' s' + (Number(set.w) > 0 ? ' · ' + set.w + ' kg added' : '')
-      : (set.w || '–') + ' kg × ' + (set.r || '–') + ' reps';
+    const mode = bodyLoadMode(exercise.name);
+    const unit = loggingWeightLabel({...exercise,unilateral:set.setup?.unilateral ?? perSide}, rankModel(exercise.name).unit).replaceAll(' / ', '/');
+    const load = effectiveLoadKg(exercise, set.w);
+    const added = set.w === '' ? '' : `${set.w} ${unit}`;
+    const weight = mode === 'assisted' ? (set.w === '' ? '' : `${set.w} kg assistance`)
+      : mode === 'full' || mode === 'context' ? (Number(set.w) > 0 ? `${set.w} kg added` : '')
+      : mode === 'band' ? '' : added;
+    const estimate = !timed && set.done && exercise.bodyWeightKg != null && load > 0 &&
+      (mode === 'assisted' || mode === 'full') ? ` · ${+load.toFixed(2)} kg effective load` : '';
+    let result = `${set.r || '–'} ${timed ? 's' : 'reps'}${weight ? ' · ' + weight : ''}${estimate}`;
     if (perSide && set.w === '' && set.r === '' && !set.done) result = 'No entry';
     return html`<li><span>${side}${result}${set.setup ? ' · '+setupText(set.setup) : ''}${set.note ? html`<small>${set.note}</small>` : ''}</span>${set.done ? html`<i aria-label="done">${icons.check}</i>` : ''}</li>`;
   })}</ol>`;
@@ -205,6 +220,7 @@ export async function openDay(ds) {
           <header class="log-head"><h3>${s.day}</h3><small>${s.duration ? fmtClock(s.duration) : ''}</small></header>
 
           ${s.exercises.map((e) => html`<div class="log-ex"><b>${exerciseDisplayName(e.name)}${e.attachment && e.attachment!=='none' ? ' · '+attachmentLabel(e) : ''}${gripLabel(e) ? ' · '+gripLabel(e) : ''}</b>
+            ${e.bodyWeightKg != null ? html`<p class="muted small">Body weight ${e.bodyWeightKg} kg</p>` : ''}
             ${e.warmups?.length ? html`<section class="log-warmups" aria-label="Warm-ups"><small class="muted">Warm-ups</small>${historySets(e, e.warmups)}</section>` : ''}
             ${e.sets.length ? html`${e.warmups?.length ? html`<small class="muted">Working sets</small>` : ''}${historySets(e, e.sets)}` : ''}</div>`)}
           <div class="btn-row">
@@ -289,7 +305,7 @@ export function initCalendar() {
   });
 }
 
-export function friendCalendar(member, viewer) {
+export function friendCalendar(member, viewer, { readMonth } = {}) {
   const now = new Date();
   let month = new Date(now.getFullYear(), now.getMonth(), 1);
   let schedule = new Map(), days = new Map();
@@ -312,9 +328,11 @@ export function friendCalendar(member, viewer) {
       const count = Number(result?.counts?.get(key)) || 0;
       const planned = schedule.get(mondayIndex(date.getDay()));
       const names = [...new Set(result?.names?.get(key) || [])];
-      const tag = count ? (names.length === 1 && count === 1 ? names[0] : names.length ? names.join(' + ') : count === 1 ? 'Trained' : count + ' workouts') : planned || '';
+      const tag = count ? (names.length ? names.join(' + ') : count === 1 ? 'Trained' : count + ' workouts') : planned || '';
+      const visibleTag = names.length > 1 ? workoutBadge(names[0], state.settings) + '+' + (names.length - 1) : tag;
       const rank = count && days.has(key) ? rankFromScore(days.get(key)) : null;
-      return html`<span class="cal-cell ${count ? 'logged' : planned ? 'planned' : 'rest'}${rank ? ' ranked' : ''}${key === today ? ' today' : ''}"${rank ? html` data-rank-color="${rank.color}" data-rank-step="${rank.division || 0}"` : ''} title="${fmtLong(key)}${tag ? ' · ' + tag : ''}${rank ? ' · ' + rank.name : ''}">${rank ? html`${rankBadge(rank, 'cal')}<span class="cal-rank" aria-hidden="true">${rankShort(rank)}</span>` : ''}<span class="cal-num">${day}</span><span class="cal-tag">${tag}</span></span>`;
+      const description = fmtLong(key) + (tag ? ' · ' + tag : '') + (rank ? ' · ' + rank.name : '');
+      return html`<span class="cal-cell ${count ? 'logged' : planned ? 'planned' : 'rest'}${rank ? ' ranked' : ''}${key === today ? ' today' : ''}"${rank ? html` data-rank-color="${rank.color}" data-rank-step="${rank.division || 0}"` : ''} title="${description}"><span class="sr-only">${description}</span>${dayContent(day, rank, visibleTag ? html`<span class="cal-tag">${visibleTag}</span>` : '')}</span>`;
     });
     return html`<section class="friend-month" data-key="friend-month-${key}"${key === ymd(month) ? html` data-current-month` : ''} aria-label="${title}">
       <h4>${title}</h4>
@@ -331,21 +349,24 @@ export function friendCalendar(member, viewer) {
     if (loaded.has(key)) return;
     loaded.set(key, {});
     try {
-      // Your own profile reads this phone's workouts, so unsynced ones show too.
-      if (member === viewer) {
+      if (readMonth) {
+        loaded.set(key,await readMonth(key));
+      } else if (member === viewer) {
+        // Your own profile reads this phone's workouts, so unsynced ones show too.
         const days = Object.entries(state.logs).filter(([date, list]) => date.startsWith(key.slice(0, 7)) && list?.length);
         loaded.set(key, { counts: new Map(days.map(([date, list]) => [date, list.length])), names: new Map(days.map(([date, list]) => [date, list.map(session => String(session.day || '').slice(0, 40)).filter(Boolean)])) });
         if (rail?.isConnected && account.user?.id === viewer) { render(rail, html`${months()}`); paint(); }
         return;
+      } else {
+        // Newer database: workout names per day; older one: counts only.
+        let {data, error} = await supabase.rpc('member_calendar_days', {member, month_start: key});
+        if (error) ({data, error} = await supabase.rpc('member_calendar', {member, month_start: key}));
+        if (error) throw error;
+        loaded.set(key, {
+          counts: new Map((data || []).map(row => [row.workout_date, row.workouts])),
+          names: new Map((data || []).map(row => [row.workout_date, (Array.isArray(row.names) ? row.names : []).filter(Boolean)])),
+        });
       }
-      // Newer database: workout names per day; older one: counts only.
-      let {data, error} = await supabase.rpc('member_calendar_days', {member, month_start: key});
-      if (error) ({data, error} = await supabase.rpc('member_calendar', {member, month_start: key}));
-      if (error) throw error;
-      loaded.set(key, {
-        counts: new Map((data || []).map(row => [row.workout_date, row.workouts])),
-        names: new Map((data || []).map(row => [row.workout_date, (Array.isArray(row.names) ? row.names : []).filter(Boolean)])),
-      });
     } catch {
       loaded.set(key, {error: true});
     }

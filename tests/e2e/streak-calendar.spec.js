@@ -1,9 +1,9 @@
-import { test, expect, open, tab, sheetAction } from './helpers.js';
+import { test, expect, open, tab, sheetAction, prepareOfflineAccount } from './helpers.js';
 
 test.use({ timezoneId: 'Europe/Vienna', isMobile: true, hasTouch: true, viewport: { width: 393, height: 851 } });
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: new Date('2026-11-07T11:00:00+01:00') });
-  await page.route('**/cloud-config.js', route => route.fulfill({ contentType: 'text/javascript', body: 'window.GYM_CLOUD_CONFIG={};' }));
+  await prepareOfflineAccount(page);
   await page.addInitScript(() => {
     if (localStorage.getItem('streakCalendarSeeded')) return;
     localStorage.setItem('streakCalendarSeeded', '1');

@@ -6,10 +6,10 @@ import { nextPlannedWorkout } from '../domain/plan.js';
 import { exerciseBest } from '../domain/exercises.js';
 // Friends tab: announcements, friends and the leaderboard. All server traffic runs in
 // the background; results patch the page in place (render() keeps focus).
-import { $, html, render, on, toast, toastLater, busyAttr } from '../core/dom.js';
+import { $, html, render, on, toast, toastLater, busyAttr, reducedMotion } from '../core/dom.js';
 import { listen, emit } from '../core/store.js';
 import { ymd } from '../core/dates.js';
-import { refresh, currentPage, switchSectionTab, go } from '../core/router.js';
+import { refresh, currentPage, switchSectionTab, go, pushLayer } from '../core/router.js';
 import { state } from '../state.js';
 import { supabase, cloudConfigured } from '../cloud/client.js';
 import { account } from '../cloud/sync.js';
@@ -39,6 +39,8 @@ const crew = {
 };
 
 const me = () => account.user && account.user.id;
+let announcementReturn = 'ranking';
+let closeAnnouncementLayer = null;
 const pending = new Set(); // keys of actions in flight, to block double taps
 
 // ---------- data ----------
@@ -124,6 +126,7 @@ async function loadTabData() {
 }
 
 function clearCrew() {
+  closeCrewAnnouncements(false,true);
   leaderboardRequest = null;
   leaderboardOwner = null;
   Object.assign(crew, { tab: 'ranking', friendships: null, nextWorkouts: [], leaderboard: null, shared: null, sharedThemes: null, error: '', loadedFor: null });
@@ -135,7 +138,7 @@ export function previewFriendRequest() {
   crew.friendships ||= { incoming: [], outgoing: [], friends: [] };
   if (!crew.friendships.incoming.some(r => r.id === 'preview-request')) crew.friendships.incoming.unshift({ id: 'preview-request', username: 'alex', userId: '' });
   updateBadge();
-  toast('Friend request from @alex', { action: { label: 'See', onClick: () => { crew.tab = 'friends'; if (currentPage() === 'crew') renderCrew(); else go('crew'); } } });
+  toast('Friend request from @alex', { action: { label: 'See', onClick: () => { closeCrewAnnouncements(false,true); crew.tab = 'friends'; if (currentPage() === 'crew') renderCrew(); else go('crew'); } } });
   return !!account.user;
 }
 
@@ -189,6 +192,14 @@ export function renderCrew() {
         <p>Compare lifts and share your progress.</p>
         <button type="button" class="btn btn-primary" data-open-settings>Get started</button>
       </div>`);
+    return;
+  }
+  if (crew.tab === 'announcements') {
+    render(page, html`<header class="top editor-top" data-view="announcements">
+      <button type="button" class="icon-btn" data-back-announcements aria-label="Back to Friends">${icons.back}</button>
+      <h1 class="h1-sm" tabindex="-1">Announcements</h1>
+    </header>${announcementsPanel()}`);
+    paintProfileBanners(page);
     return;
   }
   if (crew.loadedFor !== me() && !loading) refreshCrew();
@@ -317,6 +328,18 @@ function rankingPanel() {
     </div>`;
 }
 
+export function trainingNowCard(training) {
+  if (!training.length) return '';
+  const shown = training.slice(0,2);
+  return html`<button type="button" class="teaser crew-live" data-crew-jump="friends" data-key="crew-live"
+    aria-label="Training now, ${training.length} ${training.length === 1 ? 'friend' : 'friends'}">
+    <span class="crew-live-avatars" aria-hidden="true">${shown.map(f=>profileAvatar(f.username,'sm',f.userId))}</span>
+    <span class="teaser-copy"><small>Training now</small><span class="crew-live-summary"><b>${shown.map(f=>f.username).join(', ')}</b>
+      ${training.length > shown.length ? html`<span class="crew-live-more" aria-hidden="true">+${training.length-shown.length}</span>` : ''}</span></span>
+    <span class="chev">${icons.chevron}</span>
+  </button>`;
+}
+
 // Above the leaderboard: who is training now, friend requests and the next gym date.
 function todayStrip() {
   const friends = crew.friendships?.friends || [];
@@ -325,8 +348,7 @@ function todayStrip() {
   const date = gymDatesTeaser();
   if (!training.length && !incoming && !date) return '';
   return html`<section class="crew-today" data-key="crew-today" aria-label="Today with friends">
-    ${training.length ? html`<button type="button" class="teaser crew-live" data-crew-jump="friends" data-key="crew-live"><span class="crew-live-avatars" aria-hidden="true">${training.slice(0, 3).map(f => profileAvatar(f.username, 'sm', f.userId))}</span>
-      <span class="teaser-copy"><small>Training now</small><b>${training.slice(0, 2).map(f => f.username).join(', ')}${training.length > 2 ? ' +' + (training.length - 2) : ''}</b></span><span class="chev">${icons.chevron}</span></button>` : ''}
+    ${trainingNowCard(training)}
     ${incoming ? html`<button type="button" class="teaser crew-requests" data-crew-jump="friends" data-key="crew-requests"><span class="teaser-icon">${icons.users}</span>
       <span class="teaser-copy"><small>Friend requests</small><b>${incoming} waiting for you</b></span><span class="chev">${icons.chevron}</span></button>` : ''}
     ${date}
@@ -427,13 +449,10 @@ export function initCrew() {
     if (crew.tab !== 'friends') { crew.tab = 'friends'; renderCrew(); loadTabData(); }
     const input = $('friendName'); input?.scrollIntoView({ block: 'center', behavior: 'smooth' }); input?.focus({ preventScroll: true });
   });
+  on(page, 'click', '[data-back-announcements]', () => closeCrewAnnouncements());
   on(page, 'click', '[data-crew-tab]', (e, b) => {
     if(!SECTIONS.some(([id])=>id===b.dataset.crewTab))return;
-    if (b.dataset.crewTab === 'announcements') {
-      crew.tab = crew.tab === 'announcements' ? 'ranking' : 'announcements'; renderCrew(); loadTabData();
-      $('crew-tab-announcements')?.focus({ preventScroll: true });
-      return;
-    }
+    if (b.dataset.crewTab === 'announcements') { showCrewAnnouncements(); return; }
     switchSectionTab(b, () => { crew.tab = b.dataset.crewTab; renderCrew(); }, 'crew-panel', renderIntermediateCrew);
     $('crew-tab-' + crew.tab)?.focus({ preventScroll: true });
     loadTabData();
@@ -542,5 +561,43 @@ listen('gym:banners', () => { if (currentPage() === 'crew') renderCrew(); });
 listen('gym:announcements',()=>{if(currentPage()==='crew'&&crew.tab==='announcements')renderCrew();paintAnnouncementDots();});
 listen('gym:roles',()=>{if(currentPage()==='crew')renderCrew();});
 listen('gym:dates',()=>{updateBadge();if(currentPage()==='crew'&&crew.tab==='dates')renderCrew();});
-listen('gym:open-dates',()=>{crew.tab='dates';if(currentPage()==='crew')renderCrew();else go('crew');});
-listen('gym:open-announcements',()=>{crew.tab='announcements';if(currentPage()==='crew')renderCrew();else go('crew');paintAnnouncementDots();});
+listen('gym:open-dates',()=>{closeCrewAnnouncements(false,true);crew.tab='dates';if(currentPage()==='crew')renderCrew();else go('crew');});
+let announcementScroll = 0, announcementMotion;
+function renderAnnouncementNavigation(scroll, direction) {
+  announcementMotion?.cancel();
+  renderCrew();
+  window.scrollTo({top:scroll,behavior:'instant'});
+  const page = $('page-crew');
+  if (!reducedMotion()) announcementMotion = page.animate?.([
+    {opacity:.72, transform:`translateX(${direction * 8}px)`},
+    {opacity:1, transform:'translateX(0)'},
+  ],{duration:155,easing:'ease-out'});
+}
+function showCrewAnnouncements() {
+  if (!me()) { go('crew'); return; }
+  if (crew.tab !== 'announcements') {
+    announcementScroll = currentPage() === 'crew' ? window.scrollY : 0;
+    announcementReturn = crew.tab;
+    crew.tab = 'announcements';
+    if (currentPage() === 'crew') renderAnnouncementNavigation(0,1); else go('crew');
+    closeAnnouncementLayer = pushLayer(() => closeCrewAnnouncements(true));
+    document.querySelector('#page-crew [data-view="announcements"] h1')?.focus({preventScroll:true});
+  }
+  void refreshAnnouncements();
+}
+
+function closeCrewAnnouncements(fromBack = false, leaving = false) {
+  if (crew.tab !== 'announcements') return;
+  crew.tab = announcementReturn;
+  const close = closeAnnouncementLayer;
+  closeAnnouncementLayer = null;
+  if (!fromBack) close?.();
+  if (!leaving && currentPage() === 'crew') {
+    renderAnnouncementNavigation(announcementScroll,-1);
+    void loadTabData();
+    $('crew-tab-announcements')?.focus({preventScroll:true});
+  }
+}
+
+export function onCrewHidden() { announcementMotion?.cancel(); closeCrewAnnouncements(false,true); }
+listen('gym:open-announcements', showCrewAnnouncements);
