@@ -63,7 +63,7 @@ jobs:
           def shell(*args):
               return adb("shell", *args)
 
-          def control(*names, edit=False):
+          def control(*names, edit=False, scroll=False):
               for _ in range(10):
                   try:
                       shell("uiautomator", "dump", "/sdcard/gym-review.xml")
@@ -71,15 +71,19 @@ jobs:
                       for node in nodes:
                           a = node.attrib
                           if (edit and a.get("class") == "android.widget.EditText") or any(a.get(k) in names for k in ("text","content-desc")):
-                              return a
+                              x1,y1,x2,y2=map(int,re.findall(r"\d+",a["bounds"]))
+                              if x2>x1 and y2>y1:
+                                  return a
                   except (subprocess.CalledProcessError, ElementTree.ParseError):
                       pass
+                  if scroll:
+                      shell("input","swipe","155","480","155","175","360")
                   time.sleep(1)
               print(shell("cat", "/sdcard/gym-review.xml"), flush=True)
               raise RuntimeError(f"Could not find {names or 'an input field'}")
 
-          def tap(*names, edit=False):
-              a=control(*names, edit=edit)
+          def tap(*names, edit=False, scroll=False):
+              a=control(*names, edit=edit, scroll=scroll)
               x1,y1,x2,y2=map(int,re.findall(r"\d+",a["bounds"]))
               shell("input","tap",str((x1+x2)//2),str((y1+y2)//2))
 
@@ -115,7 +119,7 @@ jobs:
           launch()
           tap("Skip tour")
           tap("Set up my plan", "Plan", "Plan, 7 choices to make")
-          tap("New workout")
+          tap("New workout", scroll=True)
           tap(edit=True)
           shell("input","text",label)
           tap("Create")
@@ -124,6 +128,7 @@ jobs:
                   break
               time.sleep(1)
           else:
+              print(shell("find",f"/data/user/0/{app}/app_webview","-name","*.log"), flush=True)
               raise RuntimeError("Old APK did not persist the synthetic workout")
           shell("am","force-stop",app)
           print(adb("install","-r",str(root/"new"/"rat-tracker.apk")), flush=True)
