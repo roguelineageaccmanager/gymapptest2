@@ -20,7 +20,14 @@ RELEASE="${ANDROID_UNSIGNED_RELEASE:-0}"
 cd "$ROOT"
 rm -rf "$OUT" && mkdir -p "$OUT/www"
 cp index.html Version manifest.json cloud-config.js rest.png snake-loading.gif snake-still.png icon-192.png icon-512.png icon-192-maskable.png icon-512-maskable.png "$OUT/www/"
-cp -r css js vendor fonts "$OUT/www/"
+# The direct Android release has a newer client than the hosted 5.6.0 site.
+# Keep the official version, cloud configuration, native project and signing.
+APP_VER="$(node -e "console.log(JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).version)" "$ROOT/Version")"
+if [ "${ANDROID_DISTRIBUTION:-github}" = github ] && [ "$APP_VER" = 5.6.0 ]; then
+  bash tools/android/release-client.sh "$OUT"
+else
+  cp -r css js vendor fonts "$OUT/www/"
+fi
 
 # Test builds can point the app at another Supabase project (e.g. the local one).
 # The page's Content-Security-Policy is widened to that address only.
@@ -118,7 +125,7 @@ test -f "$PKG_DIR/MainActivity.java" || { echo "ERROR: MainActivity.java not fou
 cp "$ROOT/tools/android/WorkoutStatusPlugin.java" "$ROOT/tools/android/WorkoutStatusService.java" "$PKG_DIR/"
 cp "$ROOT/tools/android/KeyboardLayout.java" "$ROOT/tools/android/ProgressPhotoPlugin.java" "$ROOT/tools/android/ChatPushPlugin.java" "$ROOT/tools/android/ChecklistReminderReceiver.java" "$PKG_DIR/"
 mkdir -p "$RES/drawable" "$RES/raw"
-cp "$ROOT"/js/audio/rest_*.wav "$RES/raw/"
+cp "$OUT"/www/js/audio/rest_*.wav "$RES/raw/"
 # Monochrome ouroboros notification glyphs come from tools/android/res/drawable-*.
 
 
@@ -206,7 +213,6 @@ sed -i 's#android:allowBackup="true"#android:allowBackup="false" android:dataExt
 grep -q 'android:allowBackup="false"' "$MANIFEST" || { echo "ERROR: could not turn off backups in the manifest" >&2; exit 1; }
 
 # --- Version numbers: versionCode goes up with every CI build ---
-APP_VER="$(node -e "console.log(JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).version)" "$ROOT/Version")"
 # Local builds use minutes since 2026 so `adb install -r` always works on test devices.
 CODE="${GITHUB_RUN_NUMBER:-$(( ( $(date +%s) - 1767225600 ) / 60 ))}"
 sed -i "s/versionCode [0-9]*/versionCode $CODE/; s/versionName \"[^\"]*\"/versionName \"$APP_VER\"/" android/app/build.gradle

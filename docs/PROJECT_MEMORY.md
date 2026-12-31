@@ -1,5 +1,10 @@
 # Gym app project memory
 
+## Direct Android 5.6.0 build from client b855e19f
+
+- The GitHub APK uses the pinned client from `gymapptest2-preview` including exercise artwork. It keeps the official account requirement, production configuration, version name, native plugins and signing process. Android updates by the increasing workflow build number. The hosted app and database are unchanged.
+- Staged the package locally and checked the account gate with external requests blocked. No demo controls appeared. The next version must include these client changes in its source or explicitly update the Android client pin before release.
+
 Last updated: 2026-10-27 (Europe/Vienna).
 
 ## Scope and working agreement
